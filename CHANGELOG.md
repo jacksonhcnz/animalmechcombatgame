@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.4.1
+
+- **The sniper rifle fires when you click, not when you let go.** Scoped in with the tail lined up, a click fires straight away.
+  - One shot per click: holding the button down doesn't keep firing.
+  - A click made while the raptor is still turning to line up does nothing, so click again once it's lined up.
+
 ## 0.4.0
 
 - **New map: Mesa Basin** (from GitHub). A wide basin between two end walls, with a big flat-topped mesa near each end reached by long ramps, sixteen smaller mesas, rolling ground, dry washes and boulder fields.

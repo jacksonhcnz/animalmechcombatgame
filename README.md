@@ -35,7 +35,7 @@ Open the project in Godot 4.7 and press Play. Click the window to capture the mo
 | Flying mech, jet (VTOL at speed): nose down / up, bank, rudder | W / S, A / D, Q / E | Left stick |
 | Drop the pterodactyl's bomb | B | D-pad down |
 | Raptor sniper rifle (equipment): scope on / off (the mech turns tail first) | F | X |
-| Scoped: click and release to fire, wheel to zoom, moving leaves the scope | Fire button, mouse wheel, W A S D | Trigger |
+| Scoped: click to fire, wheel to zoom, moving leaves the scope | Fire button, mouse wheel, W A S D | Trigger |
 | Aim head and weapons | Mouse | Right stick |
 | Centre the aim | Z | Right stick click |
 | Fire primary / secondary | Left / right mouse button | Right / left trigger |

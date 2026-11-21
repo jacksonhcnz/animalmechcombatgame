@@ -90,11 +90,17 @@ func _run() -> void:
 	var held := wrapf(raptor.rotation.y + raptor.aim_yaw - world_aim, -PI, PI)
 	_check(absf(held) < 0.05, "the aim stays fixed in the world while the body swings (off by %.3f)" % held)
 	raptor.controls.fire_primary = true
-	await _frames(20)
-	_check(seen.is_empty(), "the sniper does not fire while the button is held")
+	await _frames(2)
+	_check(seen.size() == 1 and sniper.ammo == ammo - 1, "once aligned the sniper fires as soon as the button is clicked")
+	await _frames(120)
+	_check(seen.size() == 1, "holding the button does not fire again")
 	raptor.controls.fire_primary = false
 	await _frames(2)
-	_check(seen.size() == 1 and sniper.ammo == ammo - 1, "once aligned the sniper fires when the button is let go")
+	_check(seen.size() == 1, "letting go does not fire")
+	raptor.controls.fire_primary = true
+	await _frames(2)
+	raptor.controls.fire_primary = false
+	_check(seen.size() == 2, "the next click fires the next shot")
 
 	raptor.zoom_scope(2.0)
 	_check(raptor.scope_zoom > float(sniper.def["scope"]["start_zoom"]), "the wheel zooms in")

@@ -903,21 +903,15 @@ func _handle_fire(delta: float) -> void:
 					wanted = controls.fire_bomb
 		var usable := weapon.ready_to_fire() and weapon.has_ammo(rules) and damage.mount_online(weapon.mount_id)
 		if weapon.is_scoped():
-			# With the scope up, a press of either fire button takes aim and letting go fires
-			# (if the tail is on the aim).
+			# With the scope up, clicking either fire button fires at once (if the tail is on the
+			# aim). One shot per click: holding the button does not fire again, and a button
+			# already held when the scope came up does not fire.
 			wanted = controls.fire_primary or controls.fire_secondary
 			var fresh_press := wanted and not weapon.button_was_down
-			var released := weapon.button_was_down and not wanted
 			weapon.button_was_down = wanted
-			if not sniping:
-				weapon.sniper_armed = false
-			elif fresh_press:
-				weapon.sniper_armed = true
-			elif released and weapon.sniper_armed:
-				weapon.sniper_armed = false
-				if usable and sniper_aligned():
-					weapon.consume(rules)
-					_fire(weapon)
+			if sniping and fresh_press and usable and sniper_aligned():
+				weapon.consume(rules)
+				_fire(weapon)
 			continue
 		if weapon.is_charged():
 			# Hold to cock it, let go to fire. The longer the hold, the higher the burst.
