@@ -6,7 +6,7 @@ extends Control
 
 const TABS: Array[String] = ["Visuals", "Controls", "Audio", "Gameplay"]
 const TAB_KEYS := {
-	"Visuals": ["display_mode", "resolution", "quality", "fps_limit", "vsync", "motion_blur", "show_fps", "show_minimap"],
+	"Visuals": ["display_mode", "resolution", "quality", "fps_limit", "vsync", "motion_blur", "show_fps", "show_minimap", "hud_plain_text"],
 	"Controls": ["mouse_sens", "invert_y", "bindings"],
 	"Audio": ["master_volume", "music_volume", "effects_volume", "voice_volume", "output_device", "mute_unfocused"],
 	"Gameplay": ["hud_scale", "subtitles", "camera_shake", "damage_numbers", "color_vision", "sprint_mode", "ground_handling", "flight_handling"],
@@ -399,6 +399,7 @@ func _build_visuals(box: Control) -> void:
 	_row(box, "Motion blur", "Blur the view during movement.", _switch("motion_blur"))
 	_row(box, "FPS counter", "Show frames per second in the corner.", _switch("show_fps"))
 	_row(box, "Sound minimap", "Show a radar of the sounds around you in the top-right corner.", _switch("show_minimap"))
+	_row(box, "HUD as plain text", "Show health and weapons as lists of text instead of the mech and weapon pictures.", _switch("hud_plain_text"))
 
 
 func _build_controls(box: Control) -> void:

@@ -15,6 +15,9 @@ var _crosshair: Control
 var _scope: ScopeOverlay
 var _parts_label: Label
 var _weapons_label: Label
+## The picture versions of the two readouts (shown unless "HUD as plain text" is on).
+var _diagram: MechDiagram
+var _rack: WeaponRack
 var _info_label: Label
 var _timer_label: Label
 var _score_label: Label
@@ -50,6 +53,12 @@ func _ready() -> void:
 	_score_label.offset_top = 56.0
 	_parts_label = _make_label(_panels, Control.PRESET_BOTTOM_LEFT, HORIZONTAL_ALIGNMENT_LEFT)
 	_weapons_label = _make_label(_panels, Control.PRESET_BOTTOM_RIGHT, HORIZONTAL_ALIGNMENT_RIGHT)
+	_diagram = MechDiagram.new()
+	_diagram.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panels.add_child(_diagram)
+	_rack = WeaponRack.new()
+	_rack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panels.add_child(_rack)
 	_minimap = Minimap.new()
 	var map_size := Minimap.RADIUS * 2.0 + 8.0
 	_minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -91,6 +100,9 @@ func bind(mech: Mech, rules: Ruleset) -> void:
 	_rules = rules
 	_timer_value = -1.0
 	_message_label.text = ""
+	_diagram.bind(mech, rules != null and rules.location_damage)
+	_rack.bind(mech, rules)
+	_layout = ""
 	_apply_rules()
 
 
@@ -153,8 +165,16 @@ func _process(_delta: float) -> void:
 			"third-person" if _mech.view_third_person else "cockpit",
 		]
 		_timer_label.text = _format_time(_timer_value) if _timer_value >= 0.0 else ""
-		_parts_label.text = _parts_text()
-		_weapons_label.text = _weapons_text()
+		var plain: bool = Settings.get_value("hud_plain_text")
+		_parts_label.visible = plain
+		_weapons_label.visible = plain
+		_diagram.visible = not plain
+		_rack.visible = not plain
+		if plain:
+			_parts_label.text = _parts_text()
+			_weapons_label.text = _weapons_text()
+		else:
+			_rack.footer = _flight_text()
 	if debug_visible:
 		_debug_label.text = "DEBUG (developer overlay)\nFPS %d\nBalance version %d\nTeam %d\n%s" % [
 			Engine.get_frames_per_second(),
@@ -213,6 +233,7 @@ func _update_layout() -> void:
 	if key == _layout:
 		return
 	_layout = key
+	_place_pictures(wanted, height)
 	if wanted == "corners":
 		for label in [_parts_label, _weapons_label]:
 			label.clip_text = false
@@ -243,6 +264,36 @@ func _update_layout() -> void:
 	for label in [_parts_label, _weapons_label]:
 		label.offset_left = 0.0
 		label.offset_right = 0.0
+
+
+## Puts the health picture bottom left and the weapon cards bottom right, or in the cockpit
+## console's two bays.
+func _place_pictures(wanted: String, height: float) -> void:
+	if wanted == "corners":
+		var tall := clampf(height * 0.3, 190.0, 330.0)
+		_diagram.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		_diagram.offset_left = 16.0
+		_diagram.offset_right = 16.0 + tall * 1.45
+		_diagram.offset_top = -16.0 - tall
+		_diagram.offset_bottom = -16.0
+		_rack.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		_rack.offset_left = -16.0 - tall * 0.95
+		_rack.offset_right = -16.0
+		_rack.offset_top = -16.0 - tall
+		_rack.offset_bottom = -16.0
+		return
+	var top := CockpitInterior.console_top(_mech.def["cockpit_frame"])
+	for picture: Control in [_diagram, _rack]:
+		picture.anchor_top = top + 0.03
+		picture.anchor_bottom = 0.96
+		picture.offset_left = 0.0
+		picture.offset_right = 0.0
+		picture.offset_top = 0.0
+		picture.offset_bottom = 0.0
+	_diagram.anchor_left = 0.2
+	_diagram.anchor_right = 0.5
+	_rack.anchor_left = 0.54
+	_rack.anchor_right = 0.8
 
 
 func _apply_rules() -> void:
@@ -289,6 +340,15 @@ func _weapons_text() -> String:
 		if weapon.is_scoped():
 			cocked = "  [wheel zooms, click to fire, F or move to leave]" if _mech.sniping else "  [F to scope]"
 		lines.append("%s  %s%s%s" % [weapon.def["name"], ammo_text, cocked, "" if online else "  OFFLINE"])
+	var flight := _flight_text()
+	if flight != "":
+		lines.append(flight)
+	return "\n".join(lines)
+
+
+## Airspeed, altitude and boost, for a flying mech (empty otherwise).
+func _flight_text() -> String:
+	var lines: Array[String] = []
 	if _mech.is_flying():
 		var warning := "   STALL" if _mech.stalled else ("   HOVER" if _mech.vtol_hover else "")
 		lines.append("Airspeed %d   Altitude %d m%s" % [roundi(maxf(_mech.air_speed, 0.0)), roundi(_mech.global_position.y), warning])

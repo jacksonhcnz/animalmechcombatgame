@@ -2,6 +2,17 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.5.0
+
+- **New picture HUD.** It replaces the lists of health and weapon text:
+  - **Health:** a black silhouette of your own mech, with a line from each area out to its health number. The areas are each leg, arm or wing with its joints, the body, the guns with their mounting, the head and the tail.
+    - A number turns orange when that area is hurt, and red once any part of it is knocked out. Knocked-out parts go grey in the silhouette.
+    - Walkers are shown from the side and the Pterodactyl from above.
+  - **Weapons:** a black silhouette of each weapon with the ammo left written large over it, and its name above. Melee weapons show the limb they strike with. A bar shows while a weapon charges.
+  - **Look:** no boxes. The silhouettes, lines and text have a thin white outline, so they show up against the scene and the cockpit console.
+  - In the cockpit the pictures sit in the console's two bays. In third person they sit in the bottom corners.
+- **New option: Options > Visuals > HUD as plain text.** It brings back the old text lists of every part and weapon.
+
 ## 0.4.1
 
 - **The sniper rifle fires when you click, not when you let go.** Scoped in with the tail lined up, a click fires straight away.

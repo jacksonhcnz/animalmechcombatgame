@@ -8,6 +8,7 @@ An open-source, multiplayer tournament game where players pilot animal-shaped me
 
 - Three starting mechs: Lion (four-legged), Velociraptor (two-legged) and Pterodactyl (flying). Names are working names.
 - Cockpit view and third-person view, plus a hardcore mode with no HUD and forced cockpit view.
+- A picture HUD: a silhouette of your mech with each area's health (each limb with its joints, the body, the guns, the head, the tail), and a silhouette of each weapon with its ammo over it. Options > Visuals > HUD as plain text switches to text lists.
 - A point system for tuning each mech (speed, carry, armaments, flight time) and a loadout system with weapons, equipment and perks.
 - Location-based damage: joints can be crippled and weapons or equipment can be knocked offline.
 - Timed matches: 1v1, 2v2 and 3v3, with a test range and large open maps.
@@ -98,4 +99,4 @@ The main menu and loadout screen share one look (`scripts/ui/ui_kit.gd`): a dark
 
 ### Options
 
-**Options** on the main menu opens Visuals, Controls, Audio and Gameplay tabs (`scripts/ui/options_menu.gd`). Changes wait in a draft until **Apply settings** (Cancel throws them away, **Reset tab to defaults** restores one tab). Display changes ask you to keep them and go back on their own after 10 seconds. Settings are saved to `settings.json` in the game's user folder (`scripts/core/settings.gd`). Working today: display mode, resolution, V-sync, frame rate limit, FPS counter, graphics quality (Low: no shadows, Medium: two shadow cascades, High: four, plus 2x anti-aliasing), mouse sensitivity, invert Y, key and mouse rebinding, volume buses, output device, mute when unfocused, HUD scale and sprint hold/toggle. Saved but not used yet: motion blur, subtitles, camera shake, damage numbers and colour vision.
+**Options** on the main menu opens Visuals, Controls, Audio and Gameplay tabs (`scripts/ui/options_menu.gd`). Changes wait in a draft until **Apply settings** (Cancel throws them away, **Reset tab to defaults** restores one tab). Display changes ask you to keep them and go back on their own after 10 seconds. Settings are saved to `settings.json` in the game's user folder (`scripts/core/settings.gd`). Working today: display mode, resolution, V-sync, frame rate limit, FPS counter, graphics quality (Low: no shadows, Medium: two shadow cascades, High: four, plus 2x anti-aliasing), mouse sensitivity, invert Y, key and mouse rebinding, volume buses, output device, mute when unfocused, HUD scale, HUD as plain text (health and weapons as text lists instead of pictures), sprint hold/toggle, ground and flying mech handling. Saved but not used yet: motion blur, subtitles, camera shake, damage numbers and colour vision.
