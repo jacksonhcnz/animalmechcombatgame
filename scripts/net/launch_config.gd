@@ -68,6 +68,8 @@ static func from_args(args: PackedStringArray) -> bool:
 			name_from_args = true
 		elif arg.begins_with("--mech="):
 			mech_id = arg.trim_prefix("--mech=")
+			if mech_id == "hawk":
+				mech_id = "pterodactyl"  # its old id
 		elif arg.begins_with("--primary="):
 			loadout["primary"] = arg.trim_prefix("--primary=")
 		elif arg.begins_with("--secondary="):

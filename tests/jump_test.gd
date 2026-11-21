@@ -93,8 +93,8 @@ func _run() -> void:
 	_check(not no_jump.can_jump(), "a ruleset can switch jumping off")
 
 	# Flying mechs do not jump.
-	var hawk := await _start("hawk")
-	_check(not hawk.can_jump(), "flying mechs do not jump")
+	var pterodactyl := await _start("pterodactyl")
+	_check(not pterodactyl.can_jump(), "flying mechs do not jump")
 
 	# The landing dip pushes the body down, then it recovers.
 	var dip_lion := await _start("lion")

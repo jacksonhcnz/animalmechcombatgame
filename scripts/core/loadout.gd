@@ -21,7 +21,7 @@ static func options(slot: String, mech_id: String = "") -> Array[String]:
 			# Either weapon slot takes any ranged weapon, so two of the same is fine.
 			for id in GameData.ids("weapons"):
 				var weapon := GameData.get_entry("weapons", id)
-				# Melee weapons and the hawk's bomb (its own slot and button) are not for the loadout.
+				# Melee weapons and the pterodactyl's bomb (its own slot and button) are not for the loadout.
 				if weapon.get("kind", "ranged") != "melee" and ["primary", "secondary"].has(weapon.get("slot", "")) \
 						and weapon_allowed(weapon, mech_id):
 					result.append(id)

@@ -244,11 +244,11 @@ func _test_arcade() -> void:
 
 
 func _test_flying() -> void:
-	_range.start("hawk", "practice")
+	_range.start("pterodactyl", "practice")
 	await _frames(10)
 	var player: Mech = _range.player
-	_check(player.is_flying(), "the hawk flies")
-	_check(player.landed, "the hawk starts the round landed")
+	_check(player.is_flying(), "the pterodactyl flies")
+	_check(player.landed, "the pterodactyl starts the round landed")
 	await _frames(30)
 	_check(player.landed and Vector2(player.velocity.x, player.velocity.z).length() < 0.5, "it stays landed and still until the pilot takes off")
 	# Put it up at the old spawn height for the plane-style flight checks.
@@ -258,16 +258,16 @@ func _test_flying() -> void:
 	await _frames(5)
 	var start_y := player.global_position.y
 	await _frames(30)
-	_check(absf(player.global_position.y - start_y) < 1.0, "a healthy hawk holds its altitude")
+	_check(absf(player.global_position.y - start_y) < 1.0, "a healthy pterodactyl holds its altitude")
 	player.controls.vertical = 1.0
 	await _frames(60)
 	player.controls.vertical = 0.0
-	_check(player.global_position.y > start_y + 3.0, "the hawk climbs when asked")
+	_check(player.global_position.y > start_y + 3.0, "the pterodactyl climbs when asked")
 	player.global_position.y = _range.ALTITUDE_LIMIT - 1.0
 	player.controls.vertical = 1.0
 	await _frames(90)
 	player.controls.vertical = 0.0
-	_check(player.global_position.y <= _range.ALTITUDE_LIMIT + 0.01, "the hawk cannot pass the altitude limit")
+	_check(player.global_position.y <= _range.ALTITUDE_LIMIT + 0.01, "the pterodactyl cannot pass the altitude limit")
 
 	player.global_position.y = 40.0
 	player.velocity = Vector3.ZERO
@@ -275,7 +275,7 @@ func _test_flying() -> void:
 	player.take_hit("wing_r", 1000.0)
 	var height := player.global_position.y
 	await _frames(60)
-	_check(player.global_position.y < height - 3.0, "a hawk with both wings gone loses altitude")
+	_check(player.global_position.y < height - 3.0, "a pterodactyl with both wings gone loses altitude")
 
 
 func _test_timer() -> void:

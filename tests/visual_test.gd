@@ -36,10 +36,10 @@ func _run() -> void:
 	_check((hitbox.get_child(0) as CollisionShape3D).shape is BoxShape3D, "its hitbox is still a box")
 	_check(((hitbox.get_child(0) as CollisionShape3D).shape as BoxShape3D).size == Vector3(3.6, 2.6, 3.2), "hitbox keeps the data size")
 	_check((raptor.get("_part_meshes")["torso"] as MeshInstance3D).mesh == null, "the velociraptor is drawn from pieces too")
-	var hawk := Mech.create("hawk", rules)
-	root.add_child(hawk)
-	_check((hawk.get("_part_meshes")["wing_l"] as MeshInstance3D).get_child_count() > 5, "the hawk wing is a built truss")
-	hawk.queue_free()
+	var pterodactyl := Mech.create("pterodactyl", rules)
+	root.add_child(pterodactyl)
+	_check((pterodactyl.get("_part_meshes")["wing_l"] as MeshInstance3D).get_child_count() > 5, "the pterodactyl wing is a built truss")
+	pterodactyl.queue_free()
 
 	var piece := (meshes["torso"] as Node).get_child(0) as MeshInstance3D
 	var before := (piece.material_override as StandardMaterial3D).albedo_color

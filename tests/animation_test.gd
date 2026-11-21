@@ -145,73 +145,73 @@ func _run() -> void:
 	_check(player.rig.position.y < rest_y - 0.5, "a dead mech collapses")
 
 	# Flying mech: wings flap, then droop when destroyed.
-	_range.start("hawk", "practice")
+	_range.start("pterodactyl", "practice")
 	await _frames(40)
-	var hawk: Mech = _range.player
+	var pterodactyl: Mech = _range.player
 	_range.controller.set_physics_process(false)
-	hawk.start_airborne()
+	pterodactyl.start_airborne()
 	await _frames(20)
 	var min_z := 99.0
 	var max_z := -99.0
 	for i in 120:
 		await physics_frame
 		# The wing is a chain, so the tip's real angle is the sum of the three joints.
-		var z: float = hawk.pivots["wing_l"].rotation.z + hawk.pivots["wing_mid_l"].rotation.z + hawk.pivots["wing_tip_l"].rotation.z
+		var z: float = pterodactyl.pivots["wing_l"].rotation.z + pterodactyl.pivots["wing_mid_l"].rotation.z + pterodactyl.pivots["wing_tip_l"].rotation.z
 		min_z = minf(min_z, z)
 		max_z = maxf(max_z, z)
-	_check(max_z - min_z > deg_to_rad(20.0), "hawk wings flap (range %.2f rad)" % (max_z - min_z))
+	_check(max_z - min_z > deg_to_rad(20.0), "pterodactyl wings flap (range %.2f rad)" % (max_z - min_z))
 	# Flying like a plane, the whole body pitches up in a climb, and the neck keeps the head level.
-	hawk.controls.vertical = 1.0
+	pterodactyl.controls.vertical = 1.0
 	await _frames(40)
-	_check(hawk.rotation.x > 0.05, "the hawk pitches up as it climbs (pitch %.2f)" % hawk.rotation.x)
-	_check(hawk.pivots["neck_a"].rotation.x < -0.02, "the neck turns against the pitch to keep the head level")
-	hawk.controls.vertical = 0.0
-	hawk.take_hit("wing_l", 9999.0)
+	_check(pterodactyl.rotation.x > 0.05, "the pterodactyl pitches up as it climbs (pitch %.2f)" % pterodactyl.rotation.x)
+	_check(pterodactyl.pivots["neck_a"].rotation.x < -0.02, "the neck turns against the pitch to keep the head level")
+	pterodactyl.controls.vertical = 0.0
+	pterodactyl.take_hit("wing_l", 9999.0)
 	await _frames(120)
-	var drooped: float = hawk.pivots["wing_l"].rotation.z + hawk.pivots["wing_mid_l"].rotation.z + hawk.pivots["wing_tip_l"].rotation.z
+	var drooped: float = pterodactyl.pivots["wing_l"].rotation.z + pterodactyl.pivots["wing_mid_l"].rotation.z + pterodactyl.pivots["wing_tip_l"].rotation.z
 	_check(is_equal_approx(drooped, deg_to_rad(35.0 + 20.0 + 12.0)), "a destroyed wing droops all the way along (%.2f rad)" % drooped)
-	hawk.controls.turn = 1.0
+	pterodactyl.controls.turn = 1.0
 	await _frames(60)
-	hawk.controls.turn = 0.0
-	_check(hawk.rotation.z < -0.1, "hawk banks into a right turn (roll %.2f)" % hawk.rotation.z)
+	pterodactyl.controls.turn = 0.0
+	_check(pterodactyl.rotation.z < -0.1, "pterodactyl banks into a right turn (roll %.2f)" % pterodactyl.rotation.z)
 
-	# The hawk's neck and head share the turn between them, up to the hawk's limit.
-	hawk.aim_yaw = 1.0
+	# The pterodactyl's neck and head share the turn between them, up to the pterodactyl's limit.
+	pterodactyl.aim_yaw = 1.0
 	await _frames(60)
-	var turned: float = hawk.pivots["neck_a"].rotation.y + hawk.pivots["neck_b"].rotation.y + hawk.pivots["head"].rotation.y
-	_check(absf(turned - 1.0) < 0.03, "the hawk's neck and head together turn to face the aim (%.2f rad)" % turned)
-	_check(hawk.pivots["neck_a"].rotation.y > 0.2 and hawk.pivots["head"].rotation.y > 0.2, "both the neck and the head take part in the turn")
-	hawk.aim_yaw = 0.0
+	var turned: float = pterodactyl.pivots["neck_a"].rotation.y + pterodactyl.pivots["neck_b"].rotation.y + pterodactyl.pivots["head"].rotation.y
+	_check(absf(turned - 1.0) < 0.03, "the pterodactyl's neck and head together turn to face the aim (%.2f rad)" % turned)
+	_check(pterodactyl.pivots["neck_a"].rotation.y > 0.2 and pterodactyl.pivots["head"].rotation.y > 0.2, "both the neck and the head take part in the turn")
+	pterodactyl.aim_yaw = 0.0
 	await _frames(60)
 	# Bird skeleton: the wing is a wave that travels outwards, and the neck keeps the head level.
-	_check(hawk.pivots["wing_tip_r"].get_parent() == hawk.pivots["wing_mid_r"], "the primaries hang from the forearm")
-	_check(hawk.pivots["wing_mid_r"].get_parent() == hawk.pivots["wing_r"], "the forearm hangs from the upper wing")
-	_check(hawk.pivots["head"].get_parent() == hawk.pivots["neck_b"], "the head sits on the neck")
-	hawk.take_hit("wing_tip_r", 10.0)
-	_check(hawk.damage.health["wing_r"] < hawk.damage.max_health["wing_r"], "a hit on the primaries counts against the wing")
+	_check(pterodactyl.pivots["wing_tip_r"].get_parent() == pterodactyl.pivots["wing_mid_r"], "the primaries hang from the forearm")
+	_check(pterodactyl.pivots["wing_mid_r"].get_parent() == pterodactyl.pivots["wing_r"], "the forearm hangs from the upper wing")
+	_check(pterodactyl.pivots["head"].get_parent() == pterodactyl.pivots["neck_b"], "the head sits on the neck")
+	pterodactyl.take_hit("wing_tip_r", 10.0)
+	_check(pterodactyl.damage.health["wing_r"] < pterodactyl.damage.max_health["wing_r"], "a hit on the primaries counts against the wing")
 	# Without a lag the tip would just be a scaled copy of the root; with one it falls out of step.
 	var out_of_step := 0.0
 	for i in 120:
 		await physics_frame
-		var inner: float = hawk.pivots["wing_r"].rotation.z - deg_to_rad(4.0)
-		var tip: float = hawk.pivots["wing_tip_r"].rotation.z
+		var inner: float = pterodactyl.pivots["wing_r"].rotation.z - deg_to_rad(4.0)
+		var tip: float = pterodactyl.pivots["wing_tip_r"].rotation.z
 		out_of_step = maxf(out_of_step, absf(tip - inner * 16.0 / 14.0))
 	_check(out_of_step > deg_to_rad(4.0), "the wingtip lags behind the wing root (the flap travels outwards)")
 
 	# Belly gimbal: it turns and tilts with the aim, carries both guns, and is the guns' weak point.
-	hawk.aim_yaw = 0.7
-	hawk.aim_pitch = -0.3
+	pterodactyl.aim_yaw = 0.7
+	pterodactyl.aim_pitch = -0.3
 	await _frames(5)
-	_check(is_equal_approx(hawk.pivots["mast"].rotation.y, 0.7), "the belly gimbal turns with the aim")
-	_check(is_equal_approx(hawk.pivots["crossbar"].rotation.x, -0.3), "the gimbal bar tilts down with the aim")
-	_check(hawk.pivots["pod_l"].get_parent() == hawk.pivots["crossbar"], "the guns hang from the gimbal bar")
-	_check(hawk.pivots["mast"].position.y < -0.5, "the gimbal sits below the body")
-	_check(hawk.damage.mount_online("gun_l") and hawk.damage.mount_online("gun_r"), "both guns work although the left wing is gone")
-	hawk.take_hit("mast", 9999.0)
-	_check(not hawk.damage.mount_online("gun_l") and not hawk.damage.mount_online("gun_r"), "losing the belly gimbal knocks out both guns")
-	_check(hawk.damage.mount_online("talon"), "the talons still work without the gimbal")
-	hawk.aim_yaw = 0.0
-	hawk.aim_pitch = 0.0
+	_check(is_equal_approx(pterodactyl.pivots["mast"].rotation.y, 0.7), "the belly gimbal turns with the aim")
+	_check(is_equal_approx(pterodactyl.pivots["crossbar"].rotation.x, -0.3), "the gimbal bar tilts down with the aim")
+	_check(pterodactyl.pivots["pod_l"].get_parent() == pterodactyl.pivots["crossbar"], "the guns hang from the gimbal bar")
+	_check(pterodactyl.pivots["mast"].position.y < -0.5, "the gimbal sits below the body")
+	_check(pterodactyl.damage.mount_online("gun_l") and pterodactyl.damage.mount_online("gun_r"), "both guns work although the left wing is gone")
+	pterodactyl.take_hit("mast", 9999.0)
+	_check(not pterodactyl.damage.mount_online("gun_l") and not pterodactyl.damage.mount_online("gun_r"), "losing the belly gimbal knocks out both guns")
+	_check(pterodactyl.damage.mount_online("talon"), "the talons still work without the gimbal")
+	pterodactyl.aim_yaw = 0.0
+	pterodactyl.aim_pitch = 0.0
 
 	# Lion: all four legs animate.
 	_range.start("lion", "practice")

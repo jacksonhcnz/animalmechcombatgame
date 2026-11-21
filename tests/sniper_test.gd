@@ -28,7 +28,7 @@ func _frames(count: int) -> void:
 
 func _run() -> void:
 	_check(not Loadout.options("equipment", "lion").has("sniper_rifle"), "the lion cannot carry the sniper rifle")
-	_check(not Loadout.options("equipment", "hawk").has("sniper_rifle"), "the hawk cannot carry the sniper rifle")
+	_check(not Loadout.options("equipment", "pterodactyl").has("sniper_rifle"), "the pterodactyl cannot carry the sniper rifle")
 	_check(Loadout.options("equipment", "velociraptor").has("sniper_rifle"), "the raptor can carry the sniper rifle")
 	_check(not Loadout.options("primary", "velociraptor").has("sniper_cannon") and not Loadout.options("secondary", "velociraptor").has("sniper_cannon"), "the sniper is equipment, not a weapon slot choice")
 	var wrong := Loadout.complete({"equipment": "sniper_rifle"}, "lion")

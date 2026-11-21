@@ -5,7 +5,7 @@ Third-party assets used in this project. Every entry must record the author, sou
 | Asset | Author | Source | Licence | Changes |
 | --- | --- | --- | --- | --- |
 | Sound effects (`assets/audio/*.ogg`) | Project owner (first seven MIDI scores) and Claude (MIDI scores in `assets/audio/source`) | Rendered from the owner's MIDI files with FluidSynth and the TimGM6mb General MIDI soundfont (Tim Brechbill, GPL-2.0-or-later) | CC BY-SA 4.0 for the scores; the soundfont samples are GPL-2.0-or-later (check this is acceptable before release, or re-render with a CC0 soundfont) | Cut into single clips, faded and converted to Ogg Vorbis |
-| Lion, Velociraptor and Pterodactyl mech shapes and colours (the `visual` pieces and `palette` in `data/mechs/lion.json`, `data/mechs/velociraptor.json` and `data/mechs/hawk.json`) | Claude (AI-generated placeholder, made at the project owner's request) | Made for this project | Same as the rest of `data/` | Replaced the earlier hand-made shapes. Hitboxes, joints, weapon mounts and stats are unchanged. Placeholder: to be replaced with original work |
+| Lion, Velociraptor and Pterodactyl mech shapes and colours (the `visual` pieces and `palette` in `data/mechs/lion.json`, `data/mechs/velociraptor.json` and `data/mechs/pterodactyl.json`) | Claude (AI-generated placeholder, made at the project owner's request) | Made for this project | Same as the rest of `data/` | Replaced the earlier hand-made shapes. Hitboxes, joints, weapon mounts and stats are unchanged. Placeholder: to be replaced with original work |
 
 ## Tools
 

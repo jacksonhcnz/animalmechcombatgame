@@ -80,7 +80,7 @@ func _kill_team(team: int) -> void:
 func _test_match_flow() -> void:
 	await _start_session()
 	var a := _session._add_slot(2, "Ann", "lion")
-	var b := _session._add_slot(3, "Bob", "hawk")
+	var b := _session._add_slot(3, "Bob", "pterodactyl")
 	var c := _session._add_slot(4, "Cy", "lion")
 	_check(a.team == 1 and b.team == 2 and c.team == 1, "pilots are dealt to the smaller team: %d %d %d" % [a.team, b.team, c.team])
 	_check(_session.phase == NetSession.Phase.WAITING, "the match waits for pilots")

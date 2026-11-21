@@ -44,7 +44,7 @@ func _run() -> void:
 	root.add_child(range_scene)
 	await _frames(40)
 	range_scene.controller.set_physics_process(false)
-	range_scene.start("hawk", "standard")
+	range_scene.start("pterodactyl", "standard")
 	await _frames(5)
 	var jet: Mech = range_scene.player
 	jet.global_position = Vector3(0.0, jet.global_position.y, 150.0)

@@ -43,8 +43,8 @@ func _test_data_files() -> void:
 		printerr("data problem: " + problem)
 	_check(problems.is_empty(), "all data files validate")
 	_check(GameData.balance_version() >= 1, "balance version is set")
-	_check(GameData.ids("mechs") == ["hawk", "lion", "velociraptor"], "the three starting mechs exist")
-	_check(GameData.get_entry("mechs", "hawk").get("movement") == "flying", "hawk flies")
+	_check(GameData.ids("mechs") == ["lion", "pterodactyl", "velociraptor"], "the three starting mechs exist")
+	_check(GameData.get_entry("mechs", "pterodactyl").get("movement") == "flying", "pterodactyl flies")
 	_check(GameData.get_entry("mechs", "lion").get("movement") == "ground", "lion is a ground mech")
 	_check(GameData.get_entry("mechs", "does_not_exist").is_empty(), "missing entry is empty")
 
@@ -125,7 +125,7 @@ func _test_location_damage_off() -> void:
 
 
 func _test_fatal_parts() -> void:
-	var m := _model("hawk", "practice")
+	var m := _model("pterodactyl", "practice")
 	var seen := []
 	m.destroyed.connect(func(): seen.append("destroyed"))
 	var result := m.apply_damage("head", 1000.0)
@@ -136,7 +136,7 @@ func _test_fatal_parts() -> void:
 	_check(m.apply_damage("tail", 10.0)["applied"] == 0.0, "a destroyed mech takes no more damage")
 	_check(not m.mount_online("gun_l"), "a destroyed mech has no weapons online")
 
-	var tail_only := _model("hawk", "practice")
+	var tail_only := _model("pterodactyl", "practice")
 	tail_only.apply_damage("tail", 1000.0)
 	_check(not tail_only.is_destroyed(), "losing the tail alone is not fatal")
 
@@ -150,15 +150,15 @@ func _test_durability_and_armor() -> void:
 
 
 func _test_effects() -> void:
-	var m := _model("hawk", "practice")
-	_check(m.lift_mult() == 1.0, "fresh hawk has full lift")
+	var m := _model("pterodactyl", "practice")
+	_check(m.lift_mult() == 1.0, "fresh pterodactyl has full lift")
 	m.apply_damage("wing_l", 500.0)
 	_check(is_equal_approx(m.lift_mult(), 0.5), "one lost wing halves lift")
 	_check(m.turn_mult() < 1.0, "a lost wing hurts turning")
 	m.apply_damage("wing_r", 500.0)
 	_check(m.lift_mult() < 0.5, "two lost wings cannot hold altitude")
 
-	var joint := _model("hawk", "practice")
+	var joint := _model("pterodactyl", "practice")
 	joint.apply_damage("wing_joint_l", 500.0)
 	_check(is_equal_approx(joint.lift_mult(), 0.7), "a wing joint loses some lift")
 	_check(joint.is_crippled("wing_l"), "wing is crippled by its joint")

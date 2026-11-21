@@ -203,31 +203,31 @@ func _test_flak_hold_and_release() -> void:
 
 
 func _test_bomb() -> void:
-	_range.start("hawk", "standard")
+	_range.start("pterodactyl", "standard")
 	await _frames(10)
-	var hawk: Mech = _range.player
-	hawk.start_airborne()
+	var pterodactyl: Mech = _range.player
+	pterodactyl.start_airborne()
 	await _frames(10)
 	var target: Mech = _range.targets[0]
 	var bomb: WeaponState
-	for w in hawk.weapons:
+	for w in pterodactyl.weapons:
 		if w.slot() == "bomb":
 			bomb = w
-	_check(bomb != null and bomb.def["id"] == "air_bomb", "the hawk carries an air bomb on its own slot")
+	_check(bomb != null and bomb.def["id"] == "air_bomb", "the pterodactyl carries an air bomb on its own slot")
 	_check(not Loadout.options("primary").has("air_bomb") and not Loadout.options("secondary").has("air_bomb"), "the bomb is not a loadout choice")
-	hawk.global_position = Vector3(target.global_position.x, 45.0, target.global_position.z + 140.0)
-	hawk.rotation = Vector3.ZERO
-	hawk.air_speed = 40.0
-	hawk.velocity = Vector3(0.0, 0.0, -40.0)
-	var spot: Variant = hawk.predict_drop(bomb)
-	_check(spot != null and (spot as Vector3).z < hawk.global_position.z - 30.0, "the sight shows the bomb landing ahead of the plane, not straight below")
+	pterodactyl.global_position = Vector3(target.global_position.x, 45.0, target.global_position.z + 140.0)
+	pterodactyl.rotation = Vector3.ZERO
+	pterodactyl.air_speed = 40.0
+	pterodactyl.velocity = Vector3(0.0, 0.0, -40.0)
+	var spot: Variant = pterodactyl.predict_drop(bomb)
+	_check(spot != null and (spot as Vector3).z < pterodactyl.global_position.z - 30.0, "the sight shows the bomb landing ahead of the plane, not straight below")
 	var seen: Array[Dictionary] = []
-	hawk.projectile_launched.connect(func(info: Dictionary) -> void: seen.append(info))
+	pterodactyl.projectile_launched.connect(func(info: Dictionary) -> void: seen.append(info))
 	target.global_position = Vector3(spot.x, 0.5, spot.z)
 	var before: float = target.damage.total_ratio()
-	hawk.controls.fire_bomb = true
+	pterodactyl.controls.fire_bomb = true
 	await physics_frame
-	hawk.controls.fire_bomb = false
+	pterodactyl.controls.fire_bomb = false
 	_check(seen.size() == 1 and seen[0]["model"] == "bomb", "firing drops a bomb")
 	_check(absf((seen[0]["vel"] as Vector3).z + 40.0) < 3.0 and (seen[0]["vel"] as Vector3).y < 0.0, "the bomb carries the plane's speed and starts to fall")
 	await _frames(200)
@@ -249,8 +249,8 @@ func _test_ion_cannon() -> void:
 			ion_mounts += 1
 	_check(secondary_mounts == 0 and ion_mounts == 1, "the ion cannon is one weapon on one mount")
 	_check(Loadout.fits(lion, picked), "the lion can carry an ion cannon")
-	var hawk := GameData.get_entry("mechs", "hawk")
-	_check(Loadout.weight(hawk, picked) == float(GameData.get_entry("weapons", "ion_cannon")["weight"]) + Loadout.weight(hawk, Loadout.default_loadout()) - 35.0, "its weight is counted once")
+	var pterodactyl := GameData.get_entry("mechs", "pterodactyl")
+	_check(Loadout.weight(pterodactyl, picked) == float(GameData.get_entry("weapons", "ion_cannon")["weight"]) + Loadout.weight(pterodactyl, Loadout.default_loadout()) - 35.0, "its weight is counted once")
 	_range.start("lion", "standard")
 	await _frames(10)
 	var target: Mech = _range.targets[0]

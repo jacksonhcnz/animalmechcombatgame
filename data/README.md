@@ -7,7 +7,7 @@ Gameplay values as data files: mech stats, point costs, weapons, perks, rulesets
 Mechs are animated in code from their data file, with no animation assets.
 
 - `animation` (per mech): tuning numbers. Ground mechs need `stride_length` and `bob_m`; flying mechs need `flap_hz`, `flap_hz_climb`, `hover_bob_m`, `bank_deg` and `pitch_deg`. Optional: `idle_bob_m`, `stalk_drop_m` (body sinks low while walking), `sway_yaw_deg`, `sway_roll_deg`, `sway_pitch_deg` (prowling spine and shoulder motion), `limp_roll_deg`, `collapse_m`, `death_pitch_deg`, `death_roll_deg`. Ground mechs can also stand up straight when they stop: `stand_pivot` (the hips, [x, y, z]) and `stand_pitch_deg` tip every part except the legs nose-up about that point over about a second, and back down when the mech moves. A part's `stabilize` also cancels some of that tilt, so a head or tail can stay level.
-- `strike` (per part `animation`): plays when a melee weapon fires. `{"mount": id, "axis": "x", "windup_deg", "deg", "lunge": [x,y,z], "time"}` winds the part back, swings it through `deg` and lunges its pivot by `lunge`, then returns. `mount` must be one of the mech's mounts. The lion strikes with its front paw (`claw_strike`), the raptor with its head (`jaw_bite`), the hawk with both talons.
+- `strike` (per part `animation`): plays when a melee weapon fires. `{"mount": id, "axis": "x", "windup_deg", "deg", "lunge": [x,y,z], "time"}` winds the part back, swings it through `deg` and lunges its pivot by `lunge`, then returns. `mount` must be one of the mech's mounts. The lion strikes with its front paw (`claw_strike`), the raptor with its head (`jaw_bite`), the pterodactyl with both talons.
 - `anim` (per part): `pivot` is the point the part rotates around. `walk` (ground) or `flap` (flying) gives `axis`, `deg`, and optionally `phase`, `offset_deg` and `droop_deg`.
 - Parts with a `parent` move with it, so joints follow their limbs, and hitboxes move with the visible parts.
 - `aim` (per part, `"yaw"` or `"pitch"`): the part turns or tilts with where the pilot aims. The lion's gun mast (yaw) and gimbal bar (pitch) use it. A part that hangs from a destroyed part is knocked out too, so losing the mast takes both guns offline.
@@ -24,7 +24,7 @@ Mechs are animated in code from their data file, with no animation assets.
 
 ## Segmented limbs
 
-A limb can be a chain of parts, each hanging from the one before (`parent`), with its own `pivot` and `walk` motion. The lion's, raptor's and hawk's limbs are chains: shoulder blade, upper arm, elbow, forearm, paw (front) and thigh, knee, shin, foot (rear).
+A limb can be a chain of parts, each hanging from the one before (`parent`), with its own `pivot` and `walk` motion. The lion's, raptor's and pterodactyl's limbs are chains: shoulder blade, upper arm, elbow, forearm, paw (front) and thigh, knee, shin, foot (rear).
 
 - `damage_to` (per part): the part is only a visible piece of another part. It has no health or HUD row, and hits on it count against the named part.
 - `rectify` (inside a `walk` or `flap` motion): only the positive half of the wave is used, so a joint folds and straightens but never bends backwards. Used to lift the foot during the swing.
@@ -32,15 +32,15 @@ A limb can be a chain of parts, each hanging from the one before (`parent`), wit
 ## Jumping
 
 Ground mechs set `base.jump_speed` (upward speed in m/s, 0 disables jumping) and optionally `base.jump_cooldown` (seconds). The jump height follows from gravity, and a damaged mech jumps lower because leg damage scales the jump like it scales speed. A ruleset can switch jumping off with `"jumping": false`. The optional animation key `land_dip_m` sets how far the body dips on landing.
-- `stabilize` (per part, a number): the part turns against the body's pitch by that fraction, so what sits on it stays level. The hawk's neck uses it to keep the head steady while the body pitches.
+- `stabilize` (per part, a number): the part turns against the body's pitch by that fraction, so what sits on it stays level. The pterodactyl's neck uses it to keep the head steady while the body pitches.
 
-The velociraptor follows a theropod skeleton: thigh, knee, shin, ankle bone and foot with a raised sickle claw, short folded arms with clawed hands, and a stiff three-segment tail. The hawk follows a bird skeleton: a three-joint wing (upper wing, forearm, primaries) whose flap travels outwards as a wave, a two-joint neck that keeps the head level, a hooked beak, a keel and a fanned tail.
+The velociraptor follows a theropod skeleton: thigh, knee, shin, ankle bone and foot with a raised sickle claw, short folded arms with clawed hands, and a stiff three-segment tail. The pterodactyl follows a bird skeleton: a three-joint wing (upper wing, forearm, primaries) whose flap travels outwards as a wave, a two-joint neck that keeps the head level, a hooked beak, a keel and a fanned tail.
 
 ## Head look
 
-`look` (per part, `turn_deg`, optional `share` and `speed`) makes a part turn and tilt towards where the pilot is aiming, up to `turn_deg` left or right. Past that limit the aim carries on and the part stays put. `share` splits a turn between linked parts: the hawk's neck and head each take part of it, which adds up to one full turn. The lion's head turns up to 110 degrees, the raptor's up to 100 and the hawk's neck and head together up to 120. The cockpit view and the lion's gimbal keep following the aim beyond a head's limit.
+`look` (per part, `turn_deg`, optional `share` and `speed`) makes a part turn and tilt towards where the pilot is aiming, up to `turn_deg` left or right. Past that limit the aim carries on and the part stays put. `share` splits a turn between linked parts: the pterodactyl's neck and head each take part of it, which adds up to one full turn. The lion's head turns up to 110 degrees, the raptor's up to 100 and the pterodactyl's neck and head together up to 120. The cockpit view and the lion's gimbal keep following the aim beyond a head's limit.
 
-The hawk carries both of its guns on a gimbal under its belly (a mast with a crossbar, like the lion's, but hanging down). It turns and tilts with the aim, so the guns can fire downwards. Losing the gimbal takes both guns offline, and the wings no longer carry weapons.
+The pterodactyl carries both of its guns on a gimbal under its belly (a mast with a crossbar, like the lion's, but hanging down). It turns and tilts with the aim, so the guns can fire downwards. Losing the gimbal takes both guns offline, and the wings no longer carry weapons.
 
 ## Points (hidden, fixed)
 
@@ -64,13 +64,13 @@ Hold Shift (gamepad: left stick click) while moving forward to move faster. `poi
 
 ## Flight: flying like a plane
 
-Flying mechs (the hawk) fly like a plane, using the `flight` block in `points.json`. They never hover: a flyer is always moving along its nose. Shift and Ctrl set the throttle (Ctrl pulled back it settles at `idle_fraction` of top speed, pushed at the top, hands off at `cruise_fraction`); A and D bank and turn (the bank is what turns the nose, up to `max_roll_deg`); W pushes the nose down and S pulls it up; Q and E nudge the rudder. The top speed is the mech's speed stat times `max_speed_mult`. Gravity trades speed for height: climbing bleeds speed and diving builds it (`gravity_coupling`). Below `stall_fraction` of top speed the wings stall: the controls go soft, the nose drops (`stall_nose_drop`) and the mech falls until it has built speed again. Wing damage gives less lift, so a damaged flyer stalls at a higher speed. Hitting a cliff slows it, and the ground skids it to a stop (a mech left on the ground can take off again). The whole body pitches and banks, so the cockpit view tilts with it.
+Flying mechs (the pterodactyl) start each round landed and take off with Space. How a player flies them is set in Options > Gameplay: Banshee style (`banshee` block in `points.json`) or VTOL jet (`vtol` block: a hover on jets that becomes plane flight at speed). Plane flight, used by VTOL jets at speed and by computer pilots, uses the `flight` block in `points.json`: a flyer in plane flight is always moving along its nose. Shift and Ctrl set the throttle (Ctrl pulled back it settles at `idle_fraction` of top speed, pushed at the top, hands off at `cruise_fraction`); A and D bank and turn (the bank is what turns the nose, up to `max_roll_deg`); W pushes the nose down and S pulls it up; Q and E nudge the rudder. The top speed is the mech's speed stat times `max_speed_mult`. Gravity trades speed for height: climbing bleeds speed and diving builds it (`gravity_coupling`). Below `stall_fraction` of top speed the wings stall: the controls go soft, the nose drops (`stall_nose_drop`) and the mech falls until it has built speed again. Wing damage gives less lift, so a damaged flyer stalls at a higher speed. Hitting a cliff slows it, and the ground skids it to a stop (a mech left on the ground can take off again). The whole body pitches and banks, so the cockpit view tilts with it.
 
 Space is boost for a flyer instead of Shift being a sprint: `boost_speed_mult` (1.6) faster for `boost_time` seconds (10) per tank. When the tank is empty the boost is locked until it has refilled, which takes `boost_cooldown` seconds (8); letting go early refills it at the same rate. The HUD shows airspeed, altitude, a STALL warning and the boost tank on the weapons readout. The server works it all out. A ruleset's `"sprinting": false` switches boost off.
 
 ## Air bomb
 
-The hawk's belly rack carries an air bomb (`weapons/air_bomb.json`, weapon `slot` `bomb`, fired with B or the d-pad down). A weapon on the `bomb` slot has its own button and is not offered in the loadout screen. Its `projectile` has `"drop": true`: it is not aimed, it leaves with the mech's own velocity (plus `speed` straight down) and falls on an arc under `gravity`, bursting where it lands (`splash_radius`, `splash_damage`). An orange marker on the HUD shows where a bomb dropped now would land.
+The pterodactyl's belly rack carries an air bomb (`weapons/air_bomb.json`, weapon `slot` `bomb`, fired with B or the d-pad down). A weapon on the `bomb` slot has its own button and is not offered in the loadout screen. Its `projectile` has `"drop": true`: it is not aimed, it leaves with the mech's own velocity (plus `speed` straight down) and falls on an arc under `gravity`, bursting where it lands (`splash_radius`, `splash_damage`). An orange marker on the HUD shows where a bomb dropped now would land.
 
 ## Ion cannon
 
@@ -91,7 +91,7 @@ Main menu > Test range card > 1v1 / 2v2 / 3v3 starts an offline match with the `
 
 ## Weapon models
 
-A ranged weapon can have a `visual` (the same pieces as a part, drawn with `-Z` as forward) and a `muzzle` distance. The gun is drawn on the part its mount sits on, so choosing a different weapon in the loadout changes what the mech carries. Colours come from the mech's palette (`metal` stays silver). A mount can set `gun_scale` and `gun_offset` (the velociraptor's small hands use 0.55). Shots start at the muzzle. The lion's and hawk's gun pods are now plain mounting brackets.
+A ranged weapon can have a `visual` (the same pieces as a part, drawn with `-Z` as forward) and a `muzzle` distance. The gun is drawn on the part its mount sits on, so choosing a different weapon in the loadout changes what the mech carries. Colours come from the mech's palette (`metal` stays silver). A mount can set `gun_scale` and `gun_offset` (the velociraptor's small hands use 0.55). Shots start at the muzzle. The lion's and pterodactyl's gun pods are now plain mounting brackets.
 
 ## Rulesets and maps
 

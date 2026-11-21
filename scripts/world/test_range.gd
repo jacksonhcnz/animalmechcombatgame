@@ -2,10 +2,10 @@ extends Node3D
 ## The test range: an open field of low-poly flat-colour blocks with dummy mechs to shoot at.
 ## Used to try every mech, weapon and ruleset offline.
 ##
-## Keys: 1/2/3 pick Lion/Velociraptor/Pterodactyl (id hawk), F1/F2/F4/F5 pick Practice/Standard/Hardcore/Arcade,
+## Keys: 1/2/3 pick Lion/Velociraptor/Pterodactyl, F1/F2/F4/F5 pick Practice/Standard/Hardcore/Arcade,
 ## F3 developer overlay, R restart, L change and edit loadouts, Esc opens the pause menu (resume or main menu), click to capture the mouse.
 
-const MECH_KEYS := {KEY_1: "lion", KEY_2: "velociraptor", KEY_3: "hawk"}
+const MECH_KEYS := {KEY_1: "lion", KEY_2: "velociraptor", KEY_3: "pterodactyl"}
 const RULESET_KEYS := {KEY_F1: "practice", KEY_F2: "standard", KEY_F4: "hardcore", KEY_F5: "arcade"}
 const ALTITUDE_LIMIT := 120.0
 const FIELD_HALF := 380.0
@@ -17,8 +17,8 @@ const TARGETS := [
 	["velociraptor", 0.0, -45.0, 0.0],
 	["lion", 40.0, -60.0, 0.0],
 	["velociraptor", -25.0, -95.0, 0.0],
-	["hawk", -20.0, -120.0, 18.0],
-	["hawk", 30.0, -110.0, 26.0],
+	["pterodactyl", -20.0, -120.0, 18.0],
+	["pterodactyl", 30.0, -110.0, 26.0],
 ]
 
 var player: Mech

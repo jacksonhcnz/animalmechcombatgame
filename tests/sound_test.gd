@@ -81,14 +81,14 @@ func _run() -> void:
 	await _frames(60)
 	_check(_players() <= before, "a standing lion is silent")
 
-	var hawk := await _start("hawk")
-	hawk.controls.throttle = 1.0
-	hawk.controls.vertical = 1.0
+	var pterodactyl := await _start("pterodactyl")
+	pterodactyl.controls.throttle = 1.0
+	pterodactyl.controls.vertical = 1.0
 	var flaps := 0
 	for i in 300:
 		await physics_frame
 		flaps = maxi(flaps, _players())
-	_check(flaps > 0 or not hawk.is_flying(), "a flying hawk flaps audibly")
+	_check(flaps > 0 or not pterodactyl.is_flying(), "a flying pterodactyl flaps audibly")
 
 	var gunner := await _start("lion")
 	gunner.weapons[0] = WeaponState.new(gunner.weapons[0].mount_id, GameData.get_entry("weapons", "machine_gun"))

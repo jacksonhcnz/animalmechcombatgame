@@ -6,7 +6,7 @@ An open-source, multiplayer tournament game where players pilot animal-shaped me
 
 ## Planned features
 
-- Three starting mechs: Lion (four-legged), Velociraptor (two-legged) and Pterodactyl (flying). Names are working names; the Pterodactyl's id in the data and code is still `hawk`.
+- Three starting mechs: Lion (four-legged), Velociraptor (two-legged) and Pterodactyl (flying). Names are working names.
 - Cockpit view and third-person view, plus a hardcore mode with no HUD and forced cockpit view.
 - A point system for tuning each mech (speed, carry, armaments, flight time) and a loadout system with weapons, equipment and perks.
 - Location-based damage: joints can be crippled and weapons or equipment can be knocked offline.

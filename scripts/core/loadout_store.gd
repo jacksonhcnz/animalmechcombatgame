@@ -49,7 +49,9 @@ static func _ensure() -> void:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if parsed is Dictionary:
 			for mech_id in parsed:
-				_data[mech_id] = _normalize(parsed[mech_id])
+				# The pterodactyl's id used to be "hawk": carry its saved loadouts over.
+				var id := "pterodactyl" if mech_id == "hawk" and not parsed.has("pterodactyl") else str(mech_id)
+				_data[id] = _normalize(parsed[mech_id])
 
 
 ## Turns stored (or missing) data into exactly four boxes of {name, loadout} and an active index.
