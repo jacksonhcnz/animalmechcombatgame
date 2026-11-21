@@ -25,10 +25,15 @@ var use_equipment: bool = false
 ## The aim sent with the controls is a world heading, not one relative to the body (set while the
 ## pilot is turning round for the sniper, so the aim stays put while the body swings).
 var aim_world: bool = false
-## Ghost-style handling: the body turns by itself toward where the pilot looks, and A and D strafe.
-## The pilot works out the turn; this flag tells the mech to hold the aim still in the world while
-## the body swings under it, and to use the Ghost turning and speed numbers.
+## Ghost-style handling for walkers: the body turns by itself toward where the pilot looks, and A and
+## D strafe. The pilot works out the turn; this flag tells the mech to hold the aim still in the world
+## while the body swings under it, and to use the Ghost turning and speed numbers.
 var steer_to_aim: bool = false
+## Banshee-style flying: the nose follows the aim, the flyer hovers and never stalls.
+var banshee: bool = false
+## VTOL-jet flying (like Battlefield's jets): it hovers on its jets at low speed and flies like a
+## plane once fast enough; slowing down drops it back into a hover instead of stalling.
+var vtol: bool = false
 
 
 ## True when the pilot is asking to move or turn the legs.

@@ -9,7 +9,7 @@ const TAB_KEYS := {
 	"Visuals": ["display_mode", "resolution", "quality", "fps_limit", "vsync", "motion_blur", "show_fps", "show_minimap"],
 	"Controls": ["mouse_sens", "invert_y", "bindings"],
 	"Audio": ["master_volume", "music_volume", "effects_volume", "voice_volume", "output_device", "mute_unfocused"],
-	"Gameplay": ["hud_scale", "subtitles", "camera_shake", "damage_numbers", "color_vision", "sprint_mode", "control_style"],
+	"Gameplay": ["hud_scale", "subtitles", "camera_shake", "damage_numbers", "color_vision", "sprint_mode", "ground_handling", "flight_handling"],
 }
 const DISPLAY_KEYS: Array[String] = ["display_mode", "resolution", "vsync", "fps_limit", "quality"]
 const CONFIRM_SECONDS := 10
@@ -449,7 +449,8 @@ func _build_gameplay(box: Control) -> void:
 	_row(box, "Damage numbers", "Show damage dealt to enemy mechs.", _switch("damage_numbers"))
 	_row(box, "Color vision mode", "Adjust gameplay indicators for visibility.", _dropdown("color_vision", ["Off", "Protanopia", "Deuteranopia", "Tritanopia"], Settings.COLOR_MODES))
 	_row(box, "Sprint behavior", "Hold or toggle the sprint input.", _dropdown("sprint_mode", ["Hold", "Toggle"], Settings.SPRINT_MODES))
-	_row(box, "Mech handling", "Ghost: the mech turns to where you look, A and D strafe. Classic: A and D turn the legs.", _dropdown("control_style", ["Ghost", "Classic"], Settings.CONTROL_STYLES))
+	_row(box, "Ground mech handling", "Halo: drive like the Ghost; the mech turns to where you look and A and D strafe. Tank: A and D turn the legs and the mouse turns the head.", _dropdown("ground_handling", ["Halo", "Tank"], Settings.GROUND_HANDLINGS))
+	_row(box, "Flying mech handling", "Halo: fly like the Banshee; the nose follows your aim and it hovers. VTOL: hover on jets, then speed up to fly like a jet (Battlefield style).", _dropdown("flight_handling", ["Halo", "VTOL"], Settings.FLIGHT_HANDLINGS))
 
 
 # ------------------------------------------------------------ side panel

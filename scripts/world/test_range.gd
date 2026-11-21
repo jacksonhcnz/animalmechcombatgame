@@ -161,6 +161,8 @@ func _spawn_target(spec: Array) -> void:
 	target.team = 2
 	target.altitude_limit = ALTITUDE_LIMIT
 	_mechs_root.add_child(target)
+	if spec[3] > 0.0:
+		target.landed = false  # placed in the air: it flies rather than standing on the ground
 	var height: float = spec[3] if spec[3] > 0.0 else target.spawn_height()
 	target.global_position = Vector3(spec[1], height, spec[2])
 	target.rotation.y = PI

@@ -52,6 +52,8 @@ func _run() -> void:
 	_range.start("hawk", "standard")
 	await _frames(10)
 	var hawk: Mech = _range.player
+	hawk.start_airborne()
+	await _frames(5)
 	hawk.altitude_limit = 900.0
 	var top := hawk.top_air_speed()
 	var cruise := top * Points.flight("cruise_fraction")

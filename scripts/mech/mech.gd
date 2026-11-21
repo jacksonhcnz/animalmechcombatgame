@@ -53,6 +53,8 @@ var boosting: bool = false
 ## Flying mechs: standing on the ground on their feet (set when they settle onto it, and cleared by a
 ## take-off). A display copy takes it from whether the server says it is on the ground.
 var landed: bool = false
+## A VTOL flyer hovering on its jets rather than flying on its wings.
+var vtol_hover: bool = false
 var _takeoff_grace: float = 0.0
 ## Flying mechs: speed along the nose (m/s, negative until the first frame sets it), the nose pitch
 ## and bank in radians, whether the wings have stalled, and how fast it is falling in a stall.
@@ -104,8 +106,9 @@ var _aim_base: Vector3 = Vector3.ZERO
 var _third_pivot: Node3D
 var _dead: bool = false
 var _jump_cooldown: float = 0.0
-## The body heading last frame, so Ghost handling can keep the aim still while the body turns.
-var _last_body_yaw: float = NAN
+## Where the aim pointed in the world last frame, so Halo handling can keep it still while the
+## body turns under it (zero until the first frame).
+var _held_dir: Vector3 = Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
 
 
@@ -143,6 +146,8 @@ func setup(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: S
 		weapons.append(weapon)
 	_build_body()
 	animator = MechAnimator.new(self)
+	# A flyer that can land starts the round on its feet, standing still, until the pilot takes off.
+	landed = is_flying() and not def.get("landing", {}).is_empty()
 
 
 func is_flying() -> bool:
@@ -167,7 +172,7 @@ func can_jump() -> bool:
 
 ## Height above the ground to spawn at, so the body starts just above the floor.
 func spawn_height() -> float:
-	if is_flying():
+	if is_flying() and not landed:
 		return float(def["base"].get("spawn_height", 15.0))
 	return 0.3
 
@@ -350,7 +355,10 @@ func _update_aim() -> void:
 		wanted_yaw = controls.aim_yaw_target
 		wanted_pitch = controls.aim_pitch_target
 		if controls.aim_world:
-			wanted_yaw = wrapf(wanted_yaw - rotation.y, -PI, PI)
+			# A world heading and elevation: turn them into the body's own angles.
+			var local := global_transform.basis.orthonormalized().inverse() * _aim_dir(wanted_yaw, wanted_pitch)
+			wanted_yaw = atan2(-local.x, -local.z)
+			wanted_pitch = asin(clampf(local.y, -1.0, 1.0))
 	if sniping or realigning:
 		# While turning round the aim may point anywhere; the body swings under it.
 		aim_yaw = wrapf(wanted_yaw, -PI, PI)
@@ -363,6 +371,7 @@ func _update_aim() -> void:
 	controls.aim_yaw_delta = 0.0
 	controls.aim_pitch_delta = 0.0
 	_apply_aim_pivots()
+	_held_dir = aim_world_dir()
 
 
 ## True while Ghost handling steers this mech: on its feet, not scoped and not swinging back.
@@ -371,19 +380,40 @@ func ghost_steering() -> bool:
 			and not (is_flying() and not landed)
 
 
-## Ghost handling keeps the aim fixed in the world: when the body turns, the aim (which is measured
-## from the body) turns back by the same amount, so the view stays put and the body catches up.
+## True while Banshee handling flies this mech: in the air with Halo handling on.
+func banshee_steering() -> bool:
+	return controls.banshee and not _dead and is_flying() and not landed
+
+
+## True while the aim is held still in the world and the body follows it (Ghost or Banshee).
+func aim_held() -> bool:
+	return ghost_steering() or banshee_steering()
+
+
+## The direction of an aim given as a heading and an elevation (the same maths for the body's own
+## angles and for world angles).
+static func _aim_dir(yaw: float, pitch: float) -> Vector3:
+	return Vector3(-cos(pitch) * sin(yaw), sin(pitch), -cos(pitch) * cos(yaw))
+
+
+## Where the aim points in the world.
+func aim_world_dir() -> Vector3:
+	return global_transform.basis.orthonormalized() * _aim_dir(aim_yaw, aim_pitch)
+
+
+## Halo handling keeps the aim fixed in the world: when the body turns or pitches, the aim (which is
+## measured from the body) turns back by the same amount, so the view stays put and the body catches up.
 func _hold_aim() -> void:
-	var yaw := rotation.y
-	if ghost_steering() and not is_nan(_last_body_yaw):
-		var turned := wrapf(yaw - _last_body_yaw, -PI, PI)
-		if turned != 0.0:
-			var twist := deg_to_rad(float(def["base"]["twist_limit_deg"]))
-			aim_yaw = wrapf(aim_yaw - turned, -PI, PI)
-			if twist < PI:
-				aim_yaw = clampf(aim_yaw, -twist, twist)
-			_apply_aim_pivots()
-	_last_body_yaw = yaw
+	if aim_held() and _held_dir != Vector3.ZERO:
+		var local := global_transform.basis.orthonormalized().inverse() * _held_dir
+		var base: Dictionary = def["base"]
+		var twist := deg_to_rad(float(base["twist_limit_deg"]))
+		aim_yaw = atan2(-local.x, -local.z)
+		if twist < PI:
+			aim_yaw = clampf(aim_yaw, -twist, twist)
+		aim_pitch = clampf(asin(clampf(local.y, -1.0, 1.0)), deg_to_rad(float(base["pitch_min_deg"])), deg_to_rad(float(base["pitch_max_deg"])))
+		_apply_aim_pivots()
+	_held_dir = aim_world_dir()
 
 
 ## How fast the legs turn: Ghost handling turns quicker, but less while boosting.
@@ -573,12 +603,18 @@ func stall_air_speed() -> float:
 ## wings stop lifting: the controls go soft, the nose drops and the mech falls until it picks
 ## speed up again.
 func _fly(delta: float) -> void:
+	if banshee_steering():
+		_fly_banshee(delta)
+		return
+	if controls.vtol and vtol_hover:
+		_hover_vtol(delta)
+		return
 	var c := controls
 	_update_boost(delta)
 	# Close to the ground and slowed down (and not pulling up): settle onto it and walk.
 	var landing: Dictionary = def.get("landing", {})
 	_takeoff_grace = maxf(0.0, _takeoff_grace - delta)
-	if not landing.is_empty() and _takeoff_grace <= 0.0 and c.vertical < 0.3:
+	if not landing.is_empty() and _takeoff_grace <= 0.0 and c.vertical < 0.3 and not c.vtol:
 		var cruise_speed := float(def["base"]["speed"]) * damage.speed_mult() * Points.flight("max_speed_mult") * Points.flight("cruise_fraction")
 		if air_speed < cruise_speed * 0.8 and _ground_gap() < float(landing.get("touch_height", 3.0)):
 			_land()
@@ -603,6 +639,12 @@ func _fly(delta: float) -> void:
 	air_speed -= sin(flight_pitch) * Points.flight("gravity_coupling") * delta
 	air_speed = clampf(air_speed, 0.0, top * 1.4)
 
+	if c.vtol and air_speed < stall:
+		# Too slow for the wings: a VTOL swings its jets down and hovers instead of stalling.
+		vtol_hover = true
+		stalled = false
+		_sink = 0.0
+		return
 	var lift_factor := clampf(air_speed / stall, 0.0, 1.0)
 	stalled = lift_factor < 1.0
 	var max_pitch := deg_to_rad(Points.flight("max_pitch_deg"))
@@ -644,6 +686,112 @@ func _fly(delta: float) -> void:
 		flight_pitch = minf(flight_pitch, 0.0)
 
 
+## Flying like the Banshee in Halo: the nose turns and pitches toward where the pilot looks, so the
+## mouse steers. W and S fly forward and back along the nose, A and D strafe, Space and Ctrl rise and
+## sink, and Shift boosts along the nose (turning less sharply). With no keys held it slows to a
+## hover; it never stalls. Sinking onto the ground slowly lands it.
+func _fly_banshee(delta: float) -> void:
+	var c := controls
+	_update_boost(delta)
+	_takeoff_grace = maxf(0.0, _takeoff_grace - delta)
+	stalled = false
+	_sink = 0.0
+	var gain := Points.banshee("steer_gain")
+	var steer := damage.turn_mult() * (Points.banshee("boost_turn_mult") if boosting else 1.0)
+	# A positive aim yaw is to the left, and a left turn is a positive rotation about Y.
+	var turn := clampf(aim_yaw * gain, -1.0, 1.0)
+	rotation.y += turn * Points.banshee("turn_rate") * steer * delta
+	var max_pitch := deg_to_rad(Points.flight("max_pitch_deg"))
+	flight_pitch = clampf(flight_pitch + clampf(aim_pitch * gain, -1.0, 1.0) * Points.banshee("pitch_rate") * steer * delta, -max_pitch, max_pitch)
+	# Lean into turns and strafes (a left turn banks left: a positive roll).
+	var bank := deg_to_rad(Points.banshee("max_bank_deg"))
+	flight_roll = move_toward(flight_roll, clampf(turn - c.strafe * 0.6, -1.0, 1.0) * bank, Points.flight("roll_rate") * delta)
+	rotation.x = flight_pitch
+	rotation.z = flight_roll
+
+	var top := float(def["base"]["speed"]) * damage.speed_mult() * Points.flight("max_speed_mult")
+	var nose := -Basis.from_euler(Vector3(flight_pitch, rotation.y, 0.0)).z
+	var side := Basis(Vector3.UP, rotation.y).x
+	var ahead := c.throttle * (Points.banshee("reverse_mult") if c.throttle < 0.0 else 1.0)
+	if boosting:
+		ahead = Points.flight("boost_speed_mult")
+	var target := nose * ahead * top * Points.banshee("speed_mult") \
+			+ side * c.strafe * top * Points.banshee("strafe_mult") \
+			+ Vector3.UP * c.vertical * top * Points.banshee("climb_mult")
+	velocity = velocity.lerp(target, clampf(Points.banshee("accel") * delta, 0.0, 1.0))
+	move_and_slide()
+	air_speed = velocity.length()
+
+	if global_position.y > altitude_limit:
+		global_position.y = altitude_limit
+		velocity.y = minf(velocity.y, 0.0)
+	# Settled onto the ground, slowly and not climbing: stand up and walk.
+	if not def.get("landing", {}).is_empty() and _takeoff_grace <= 0.0 and is_on_floor() \
+			and c.vertical <= 0.0 and Vector2(velocity.x, velocity.z).length() < top * 0.25:
+		_land()
+		velocity = Vector3.ZERO
+	_hold_aim()
+
+
+## Puts a flyer straight into the air at its old spawn height, flying (it normally starts landed).
+## Used by tests and anywhere a flyer must start airborne.
+func start_airborne() -> void:
+	landed = false
+	vtol_hover = false
+	air_speed = -1.0
+	velocity = Vector3.ZERO
+	global_position.y = spawn_height()
+
+
+## The forward speed at which a hovering VTOL becomes a jet.
+func vtol_transition_speed() -> float:
+	return stall_air_speed() * Points.vtol("transition_mult")
+
+
+## A VTOL hovering on its jets, like the jets in Battlefield: W and S rise and sink, A and D yaw, Q
+## and E strafe, Shift pushes it forward with the nose dipped and Ctrl brakes. Pushed past the
+## transition speed it becomes a jet and flies on its wings. Sinking onto the ground slowly lands it.
+func _hover_vtol(delta: float) -> void:
+	var c := controls
+	boosting = false
+	stalled = false
+	_sink = 0.0
+	_takeoff_grace = maxf(0.0, _takeoff_grace - delta)
+	rotation.y -= c.turn * Points.vtol("yaw_rate") * damage.turn_mult() * delta
+	var ahead := -Basis(Vector3.UP, rotation.y).z
+	var side := Basis(Vector3.UP, rotation.y).x
+	var transition := vtol_transition_speed()
+	var forward_target := c.throttle * transition * Points.vtol("hover_speed_mult") if c.throttle > 0.0 else 0.0
+	var target := ahead * forward_target * damage.speed_mult() \
+			+ side * c.strafe * Points.vtol("strafe_speed") * damage.speed_mult() \
+			+ Vector3.UP * c.vertical * Points.vtol("climb_speed") * damage.lift_mult()
+	# Ctrl brakes harder than letting go.
+	var accel := Points.vtol("accel") * (2.0 if c.throttle < 0.0 else 1.0)
+	velocity = velocity.lerp(target, clampf(accel * delta, 0.0, 1.0))
+	# The nose dips as it pushes forward and it leans into strafes.
+	var tilt := deg_to_rad(Points.vtol("tilt_deg"))
+	flight_pitch = move_toward(flight_pitch, -maxf(c.throttle, 0.0) * tilt, 1.0 * delta)
+	flight_roll = move_toward(flight_roll, -c.strafe * tilt, 1.5 * delta)
+	rotation.x = flight_pitch
+	rotation.z = flight_roll
+	move_and_slide()
+	var forward_speed := velocity.dot(ahead)
+	air_speed = maxf(forward_speed, 0.0)
+	if global_position.y > altitude_limit:
+		global_position.y = altitude_limit
+		velocity.y = minf(velocity.y, 0.0)
+	if c.throttle > 0.0 and forward_speed >= transition:
+		# Fast enough: the jets swing back and it flies on its wings.
+		vtol_hover = false
+		air_speed = forward_speed
+		flight_pitch = 0.0
+		return
+	if not def.get("landing", {}).is_empty() and _takeoff_grace <= 0.0 and is_on_floor() \
+			and c.vertical <= 0.0 and Vector2(velocity.x, velocity.z).length() < 4.0:
+		_land()
+		velocity = Vector3.ZERO
+
+
 ## How far the body is above the ground straight below it (INF when there is none close by).
 func _ground_gap() -> float:
 	var query := PhysicsRayQueryParameters3D.create(global_position, global_position + Vector3.DOWN * 8.0, LAYER_WORLD)
@@ -662,6 +810,7 @@ func _land() -> void:
 	rotation.x = 0.0
 	rotation.z = 0.0
 	boosting = false
+	vtol_hover = false
 
 
 ## Walking on its feet, slowly: the legs, not the wings, carry a landed flyer. Space takes off again.
@@ -697,6 +846,12 @@ func _take_off() -> void:
 	flight_roll = 0.0
 	_sink = 0.0
 	global_position.y += 0.6
+	if controls.banshee or controls.vtol:
+		# The Banshee and the VTOL lift straight up and hover, level, instead of launching along
+		# the nose like a plane.
+		flight_pitch = 0.0
+		velocity = Vector3.UP * 8.0
+		vtol_hover = controls.vtol
 
 
 func _fall(delta: float) -> void:

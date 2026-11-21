@@ -31,8 +31,8 @@ Open the project in Godot 4.7 and press Play. Click the window to capture the mo
 | Steer: the mech turns toward where you aim | Mouse | Right stick |
 | Strafe | A / D or Q / E | Left stick left / right or shoulder buttons |
 | Boost (hold, moving forward); turns less sharply; ground mechs only | Shift | Left stick click |
-| Flying mech: speed up / slow down / boost | Shift / Ctrl / Space | Left stick click / B / A |
-| Flying mech: nose down / up, bank, rudder | W / S, A / D, Q / E | Left stick |
+| Flying mech, jet (VTOL at speed): speed up / slow down / boost | Shift / Ctrl / Space | Left stick click / B / A |
+| Flying mech, jet (VTOL at speed): nose down / up, bank, rudder | W / S, A / D, Q / E | Left stick |
 | Drop the pterodactyl's bomb | B | D-pad down |
 | Raptor sniper rifle (equipment): scope on / off (the mech turns tail first) | F | X |
 | Scoped: click and release to fire, wheel to zoom, moving leaves the scope | Fire button, mouse wheel, W A S D | Trigger |
@@ -43,7 +43,7 @@ Open the project in Godot 4.7 and press Play. Click the window to capture the mo
 | Switch cockpit / third-person | C | Y |
 | Jump (Lion, Velociraptor) | Space | A |
 
-The default handling is like the Ghost in Halo: the view stays where you aim and the mech's body swings round to follow it, so you steer with the mouse and strafe with A and D. Options > Gameplay > Mech handling switches to Classic, where A and D turn the legs and the mouse only aims the head. Flying works the same either way. The Ghost handling numbers (turn speed, boost turning, reverse speed, slide) are under `ghost` in `data/points.json`.
+Options > Gameplay has two handling settings. **Ground mech handling**: *Halo* (default) drives like the Ghost: the view stays where you aim and the body swings round to follow it, so you steer with the mouse, W and S drive and A and D strafe. *Tank* is the older style: A and D turn the legs and the mouse turns only the head. **Flying mech handling**: *Halo* (default) flies like the Banshee: the nose turns and pitches toward where you look, W and S fly forward and back along the nose, A and D strafe, Space rises, Ctrl sinks and Shift boosts; it hovers when you let go and never stalls. *VTOL* flies like a Battlefield VTOL jet: in the hover W and S rise and sink, A and D yaw, Q and E strafe, Shift pushes forward and Ctrl brakes; hold Shift until it is fast enough and it becomes a jet (the two "Flying mech, jet" rows below); slow right down and it drops back into a hover instead of stalling. The flying mech starts every round landed and standing still: press Space to take off, and sink it onto the ground slowly to land. The Ghost, Banshee and VTOL numbers are under `ghost`, `banshee` and `vtol` in `data/points.json`.
 
 Test range keys: `1` Lion, `2` Velociraptor, `3` Pterodactyl. `F1` Practice, `F2` Standard, `F4` Hardcore, `F5` Arcade rules. `F3` developer overlay. `R` restart. `[` and `]` lower and raise the cockpit head bob (saved between sessions).
 

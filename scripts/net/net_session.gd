@@ -676,6 +676,7 @@ func _send_snapshots() -> void:
 		ammo["boost_locked"] = slot.mech.boost_locked
 		ammo["air_speed"] = slot.mech.air_speed
 		ammo["stalled"] = slot.mech.stalled
+		ammo["vtol_hover"] = slot.mech.vtol_hover
 		ammo["sniping"] = slot.mech.sniping
 		ammo["aim_world"] = slot.mech.sniping or slot.mech.realigning
 		s_self.rpc_id(slot.peer, ammo)
@@ -797,13 +798,19 @@ func _client_tick(delta: float) -> void:
 			_place_display_mech(peer, mech)
 	if local_mech != null and is_instance_valid(local_mech):
 		var data: Array
-		var world_aim := local_mech.sniping or local_mech.realigning or local_mech.ghost_steering()
-		var sent_yaw := wrapf(local_mech.aim_yaw + local_mech.rotation.y, -PI, PI) if world_aim else local_mech.aim_yaw
+		var world_aim := local_mech.sniping or local_mech.realigning or local_mech.aim_held()
+		var sent_yaw := local_mech.aim_yaw
+		var sent_pitch := local_mech.aim_pitch
+		if world_aim:
+			# The aim as a world heading and elevation, so the server holds it still while the body turns.
+			var dir := local_mech.aim_world_dir()
+			sent_yaw = atan2(-dir.x, -dir.z)
+			sent_pitch = asin(clampf(dir.y, -1.0, 1.0))
 		if local_mech.is_dead() or not _controls_open():
 			data = NetProtocol.pack_input(MechControls.new(), local_mech.aim_yaw, local_mech.aim_pitch)
 		else:
 			local_mech.controls.aim_world = world_aim
-			data = NetProtocol.pack_input(local_mech.controls, sent_yaw, local_mech.aim_pitch)
+			data = NetProtocol.pack_input(local_mech.controls, sent_yaw, sent_pitch)
 		c_input.rpc_id(1, data)
 		_refresh_local_controller()
 
@@ -1015,6 +1022,7 @@ func s_self(ammo: Dictionary) -> void:
 	local_mech.set_boost(float(ammo.get("boost", 1.0)), bool(ammo.get("boost_locked", false)))
 	local_mech.air_speed = float(ammo.get("air_speed", -1.0))
 	local_mech.stalled = bool(ammo.get("stalled", false))
+	local_mech.vtol_hover = bool(ammo.get("vtol_hover", false))
 	local_mech.realigning = bool(ammo.get("aim_world", false)) and not bool(ammo.get("sniping", false))
 	local_mech.set_sniping(bool(ammo.get("sniping", false)))
 

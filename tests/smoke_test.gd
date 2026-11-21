@@ -248,6 +248,14 @@ func _test_flying() -> void:
 	await _frames(10)
 	var player: Mech = _range.player
 	_check(player.is_flying(), "the hawk flies")
+	_check(player.landed, "the hawk starts the round landed")
+	await _frames(30)
+	_check(player.landed and Vector2(player.velocity.x, player.velocity.z).length() < 0.5, "it stays landed and still until the pilot takes off")
+	# Put it up at the old spawn height for the plane-style flight checks.
+	player.landed = false
+	player.global_position.y = player.spawn_height()
+	player.air_speed = -1.0
+	await _frames(5)
 	var start_y := player.global_position.y
 	await _frames(30)
 	_check(absf(player.global_position.y - start_y) < 1.0, "a healthy hawk holds its altitude")

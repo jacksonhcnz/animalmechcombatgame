@@ -149,6 +149,8 @@ func _run() -> void:
 	await _frames(40)
 	var hawk: Mech = _range.player
 	_range.controller.set_physics_process(false)
+	hawk.start_airborne()
+	await _frames(20)
 	var min_z := 99.0
 	var max_z := -99.0
 	for i in 120:

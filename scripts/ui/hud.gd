@@ -271,7 +271,7 @@ func _weapons_text() -> String:
 			cocked = "  [wheel zooms, click and release to fire, F or move to leave]" if _mech.sniping else "  [F to scope]"
 		lines.append("%s  %s%s%s" % [weapon.def["name"], ammo_text, cocked, "" if online else "  OFFLINE"])
 	if _mech.is_flying():
-		var warning := "   STALL" if _mech.stalled else ""
+		var warning := "   STALL" if _mech.stalled else ("   HOVER" if _mech.vtol_hover else "")
 		lines.append("Airspeed %d   Altitude %d m%s" % [roundi(maxf(_mech.air_speed, 0.0)), roundi(_mech.global_position.y), warning])
 	if _mech.is_flying() and _rules.sprinting:
 		var notches := roundi(_mech.boost_ratio() * 10.0)

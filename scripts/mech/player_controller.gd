@@ -2,8 +2,9 @@ class_name PlayerController
 extends Node
 ## Turns keyboard, mouse and gamepad input into MechControls for one mech.
 ## The mouse (and the gamepad's right stick) aims the head and weapons.
-## Ghost handling (the default): the mech turns by itself toward where the pilot looks, and A, D
-## and the left stick's sideways axis strafe. Classic handling: A, D and the left stick turn the legs.
+## Walkers, Halo handling (the default): drive like the Ghost; the mech turns by itself toward where
+## the pilot looks, and A, D and the left stick's sideways axis strafe. Tank handling: A, D and the
+## left stick turn the legs. The flyer: Halo flies like the Banshee, VTOL like a Battlefield jet.
 
 @export var mouse_sensitivity: float = 0.0025
 @export var stick_aim_rate: float = 2.2
@@ -50,9 +51,27 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("sprint"):
 			_sprint_latched = not _sprint_latched
 		c.sprint = _sprint_latched
-	if mech.is_flying() and not mech.landed:
-		# Flying: W pushes the nose down and S pulls it up, Shift and Ctrl set the speed and
-		# Space is the boost.
+	var flight: String = Settings.get_value("flight_handling")
+	c.banshee = flight == "halo"
+	c.vtol = flight == "vtol"
+	if c.vtol and mech.is_flying() and not mech.landed and mech.vtol_hover:
+		# VTOL hovering on its jets: W and S rise and sink, A and D yaw, Q and E strafe, Shift pushes
+		# it forward (fast enough and it becomes a jet) and Ctrl brakes.
+		c.vertical = Input.get_axis("move_back", "move_forward")
+		c.throttle = Input.get_action_strength("sprint") - Input.get_action_strength("descend")
+		c.sprint = false
+		c.jump = false
+	elif c.banshee and mech.is_flying() and not mech.landed:
+		# Banshee flying: the mech noses round to where you look by itself. W and S fly forward and
+		# back, A and D (and Q and E) strafe, Space rises, Ctrl sinks and Shift boosts.
+		c.strafe = clampf(c.strafe + c.turn, -1.0, 1.0)
+		c.turn = 0.0
+		c.vertical = Input.get_axis("descend", "ascend")
+		c.jump = false
+	elif mech.is_flying() and not mech.landed:
+		# Flying as a jet (VTOL handling, and how the computer pilots fly): W pushes the nose down and
+		# S pulls it up, A and D bank, Shift and Ctrl set the speed and Space is the boost. Slowing
+		# right down drops a VTOL back into a hover.
 		c.vertical = Input.get_axis("move_forward", "move_back")
 		c.throttle = Input.get_action_strength("sprint") - Input.get_action_strength("descend")
 		c.sprint = Input.is_action_pressed("jump")
@@ -66,7 +85,7 @@ func _physics_process(delta: float) -> void:
 	_mouse_pitch = 0.0
 	if Input.is_action_just_pressed("center_aim"):
 		c.center_aim = true
-	c.steer_to_aim = Settings.get_value("control_style") == "ghost"
+	c.steer_to_aim = Settings.get_value("ground_handling") == "halo"
 	if c.steer_to_aim and not (mech.is_flying() and not mech.landed):
 		_steer_to_aim(c)
 	c.fire_primary = Input.is_action_pressed("fire_primary")

@@ -206,6 +206,8 @@ func _test_bomb() -> void:
 	_range.start("hawk", "standard")
 	await _frames(10)
 	var hawk: Mech = _range.player
+	hawk.start_airborne()
+	await _frames(10)
 	var target: Mech = _range.targets[0]
 	var bomb: WeaponState
 	for w in hawk.weapons:

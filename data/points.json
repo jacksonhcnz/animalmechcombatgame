@@ -12,6 +12,27 @@
 		"armor": {"base": 0.5, "per_point": 0.1}
 	},
 	"sprint": {"speed_mult": 1.5},
+	"vtol": {
+		"climb_speed": 10.0,
+		"strafe_speed": 8.0,
+		"yaw_rate": 1.2,
+		"accel": 0.9,
+		"transition_mult": 1.15,
+		"hover_speed_mult": 1.25,
+		"tilt_deg": 8.0
+	},
+	"banshee": {
+		"speed_mult": 0.8,
+		"reverse_mult": 0.35,
+		"strafe_mult": 0.4,
+		"climb_mult": 0.35,
+		"accel": 1.6,
+		"steer_gain": 3.0,
+		"turn_rate": 1.9,
+		"pitch_rate": 1.6,
+		"boost_turn_mult": 0.5,
+		"max_bank_deg": 25.0
+	},
 	"ghost": {
 		"steer_gain": 3.0,
 		"turn_mult": 1.6,

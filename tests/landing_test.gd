@@ -32,6 +32,7 @@ func _run() -> void:
 	range_scene.start("hawk", "standard")
 	await _frames(10)
 	var hawk: Mech = range_scene.player
+	hawk.start_airborne()
 	var cruise := hawk.top_air_speed() * Points.flight("cruise_fraction")
 	var walk_speed := float(hawk.def["landing"]["walk_speed"])
 

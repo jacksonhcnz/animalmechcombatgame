@@ -83,6 +83,16 @@ static func flight(key: String) -> float:
 	return float(table().get("flight", {}).get(key, 1.0))
 
 
+## One of the VTOL-jet flight numbers in points.json (see Mech._hover_vtol).
+static func vtol(key: String) -> float:
+	return float(table().get("vtol", {}).get(key, 1.0))
+
+
+## One of the Banshee-style flight numbers in points.json (see Mech.banshee_steering).
+static func banshee(key: String) -> float:
+	return float(table().get("banshee", {}).get(key, 1.0))
+
+
 ## One of the Ghost-style handling numbers in points.json (see Mech.ghost_steering).
 static func ghost(key: String) -> float:
 	return float(table().get("ghost", {}).get(key, 1.0))
