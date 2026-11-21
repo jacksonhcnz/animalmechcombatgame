@@ -1,0 +1,64 @@
+# Patch notes
+
+Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
+
+## 0.3.2
+
+- **The Hawk is now the Pterodactyl everywhere.** It already showed as the Pterodactyl in the game. Now its internal id, data file (`data/mechs/pterodactyl.json`), code, tests and docs use the new name too.
+- Loadouts saved for the Hawk carry over to the Pterodactyl automatically.
+- The mech list is in a new order: Lion, Pterodactyl, Velociraptor.
+- Launching with `--mech=hawk` still picks the Pterodactyl.
+- The notes on flying in `data/README.md` now cover hovering, the landed start and the two flying styles.
+- Not compatible online with earlier versions.
+
+## 0.3.1
+
+- **Options:** when there is nothing to apply, the Apply button says **Main menu** and takes you back there. After you change something it says **Apply settings** again.
+
+## 0.3.0
+
+- **Two handling settings** in Options > Gameplay, replacing the single setting from 0.2.0:
+  - **Ground mech handling:** *Halo* (the default, drives like the Ghost) or *Tank* (A and D turn the legs, the mouse turns only the head).
+  - **Flying mech handling:** *Halo* (the default, flies like the Banshee) or *VTOL* (flies like a Battlefield VTOL jet).
+- **Banshee-style flying (Halo):**
+  - The nose turns and pitches to follow where you look, so the mouse steers.
+  - W and S fly forward and back along the nose, A and D strafe, Space rises, Ctrl sinks, and Shift boosts (turning less sharply while boosting).
+  - It hovers when you let go and never stalls.
+  - Sinking slowly onto the ground lands it.
+- **VTOL-jet flying:**
+  - It hovers on its jets: W and S rise and sink, A and D turn, Q and E strafe, Shift pushes forward and Ctrl brakes.
+  - Hold Shift until it is fast enough and it turns into a jet. As a jet it flies on its wings: W and S move the nose, A and D bank, Shift and Ctrl set the speed, and Space boosts.
+  - Slow right down and it drops back into a hover instead of stalling.
+  - The HUD shows **HOVER** while it hovers.
+- **The flying mech starts every round landed and standing still.** Press Space to take off: it lifts straight up into a hover. Computer pilots start landed too, but take off straight away.
+- Your aim now stays fixed in the world while the body turns or pitches under it, so the view doesn't drift.
+- The tuning numbers are under `banshee` and `vtol` in `data/points.json`.
+- Not compatible online with earlier versions.
+
+## 0.2.1
+
+- **Loadout screen:** a **Main menu** button in the bottom right corner. It says **Back to range** when the loadout screen is opened from the test range.
+
+## 0.2.0
+
+- **Ghost-style handling for the walkers (new default):**
+  - The view stays where you aim and the mech's body swings round to follow it, so you steer with the mouse or right stick.
+  - W and S drive, and reversing is slower. A and D strafe, the same as Q and E.
+  - Shift boosts, with less sharp turning while boosting.
+  - Turning is quicker, and the mech slides a little into turns.
+  - The older controls are still there: Options > Gameplay > Mech handling > Classic.
+- **First build made from the latest project files rather than GitHub.** It includes:
+  - the new placeholder mech shapes and colours for all three mechs (credited in `CREDITS.md`)
+  - the Hawk shown as the **Pterodactyl**
+- The tuning numbers are under `ghost` in `data/points.json`.
+- Not compatible online with earlier versions.
+
+## 0.1.0
+
+- **Version number:**
+  - in the exe's file properties (right-click > Properties > Details)
+  - in the installer and in Windows' list of installed apps
+  - small, at the bottom left of the main menu
+- **Builds carry the version in their file names.**
+- The installer still installs the game as `AnimalMechCombat.exe`, so a new version replaces the old one and your shortcuts keep working.
+- Built from GitHub (the "Add Archipelago map" update), so it does not include project changes that hadn't been pushed yet.
