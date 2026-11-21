@@ -103,9 +103,13 @@ func _run() -> void:
 		menu._show_tab(tab)
 		await process_frame
 		_check(menu._left.get_child_count() > 0 and menu._right.get_child_count() > 0, "%s tab builds" % tab)
+	_check(menu._apply_button.text == "Main menu", "with nothing to apply the button says Main menu")
 	menu._draft["invert_y"] = true
 	menu._draft["sprint_mode"] = "toggle"
+	menu._changed()
+	_check(menu._apply_button.text == "Apply settings", "with changes to apply it says Apply settings")
 	menu._apply()
+	_check(menu._apply_button.text == "Main menu", "once applied it says Main menu again")
 	_check(Settings.get_value("invert_y") == true and Settings.get_value("sprint_mode") == "toggle", "Apply keeps the changes")
 	Settings.reload()
 	_check(Settings.get_value("invert_y") == true, "Apply writes them to disk")

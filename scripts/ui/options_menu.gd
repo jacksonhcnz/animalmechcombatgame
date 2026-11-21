@@ -109,6 +109,7 @@ func _ready() -> void:
 	_apply_button = UiKit.primary_button("Apply settings", _apply)
 	_apply_button.custom_minimum_size = Vector2(230, 44)
 	footer.add_child(_apply_button)
+	_changed()
 
 	_confirm_timer = Timer.new()
 	_confirm_timer.wait_time = 1.0
@@ -174,6 +175,9 @@ func _changed() -> void:
 	_status.text = "Changes not yet applied" if dirty else "All changes applied"
 	_status.add_theme_color_override("font_color", UiKit.LIME if dirty else UiKit.DIM)
 	_status.text = _status.text.to_upper()
+	# Nothing to apply: the button takes you back to the main menu instead.
+	if _apply_button != null:
+		_apply_button.text = "Apply settings" if dirty else "Main menu"
 
 
 func _cancel() -> void:
@@ -190,6 +194,7 @@ func _reset_tab() -> void:
 
 func _apply() -> void:
 	if not _dirty():
+		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 		return
 	_before_apply = Settings.snapshot()
 	var display_changed := false
