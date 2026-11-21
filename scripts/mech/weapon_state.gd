@@ -8,6 +8,9 @@ var ammo: int = 0
 var cooldown: float = 0.0
 ## Seconds the fire button has been held on a weapon that is cocked before it fires.
 var charge_time: float = 0.0
+## A cocked shot let go while the weapon was still cooling down, waiting to fire (how long it
+## was held), or 0 when none is waiting.
+var queued_charge: float = 0.0
 ## Whether the fire button was down on the last frame (to tell a new press from a hold).
 var button_was_down: bool = false
 

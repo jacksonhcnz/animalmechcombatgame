@@ -168,8 +168,12 @@ func _ammo_text(weapon: WeaponState, font: Font) -> String:
 func _hint(weapon: WeaponState) -> String:
 	if weapon.is_scoped():
 		return "  (click fires, F leaves)" if _mech.sniping else "  (F to scope)"
+	if weapon.is_charged() and weapon.queued_charge > 0.0:
+		return "  firing in %.1f s" % weapon.cooldown
 	if weapon.is_charged() and weapon.charge_time > 0.0:
 		if weapon.needs_full_charge():
-			return "  READY" if weapon.charge_ratio() >= 1.0 else "  %.1f s" % weapon.charge_time
+			if weapon.charge_ratio() < 1.0:
+				return "  %.1f s" % weapon.charge_time
+			return "  READY" if weapon.ready_to_fire() else "  cooling %.1f s" % weapon.cooldown
 		return "  %d m" % roundi(weapon.burst_height(weapon.charge_time))
 	return ""

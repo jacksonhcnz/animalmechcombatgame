@@ -286,6 +286,19 @@ func _test_ion_cannon() -> void:
 	_check(beams.size() == 1 and weapon.ammo == 5 and seen.is_empty(), "letting go with a full charge fires one beam at once")
 	_check(target.damage.is_destroyed(), "the beam destroys the mech it hits outright, the moment it fires")
 
+	# Straight after a shot it starts charging again, while it is still cooling down.
+	_check(not weapon.ready_to_fire(), "it is cooling down after the shot")
+	player.controls.fire_primary = true
+	await _frames(int(1.0 * Engine.physics_ticks_per_second))
+	_check(weapon.charge_time > 0.8, "it charges straight away during the cool-down (%.2f s)" % weapon.charge_time)
+	await _frames(int(2.2 * Engine.physics_ticks_per_second))
+	_check(weapon.charge_ratio() >= 1.0 and not weapon.ready_to_fire(), "fully charged before the cool-down ends")
+	player.controls.fire_primary = false
+	await _frames(3)
+	_check(beams.size() == 1 and weapon.queued_charge > 0.0, "let go now, the shot waits for the cool-down")
+	await _frames(int(1.0 * Engine.physics_ticks_per_second))
+	_check(beams.size() == 2 and weapon.ammo == 4 and weapon.queued_charge == 0.0, "and fires the moment the cool-down ends")
+
 
 func _test_info_round_trip() -> void:
 	var player: Mech = _range.player

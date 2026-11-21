@@ -331,10 +331,12 @@ func _weapons_text() -> String:
 			ammo_text = str(weapon.ammo) if _rules.ammo_limits else "unlimited"
 		var online := _mech.damage.mount_online(weapon.mount_id)
 		var cocked := ""
-		if weapon.is_charged() and weapon.charge_time > 0.0:
+		if weapon.is_charged() and weapon.queued_charge > 0.0:
+			cocked = "  [========] firing in %.1f s" % weapon.cooldown
+		elif weapon.is_charged() and weapon.charge_time > 0.0:
 			var notches := roundi(weapon.charge_ratio() * 8.0)
 			if weapon.needs_full_charge():
-				cocked = "  [%s%s] %s" % ["=".repeat(notches), " ".repeat(8 - notches), "READY" if weapon.charge_ratio() >= 1.0 else "charging %.1f / %.0f s" % [weapon.charge_time, weapon.charge_max()]]
+				cocked = "  [%s%s] %s" % ["=".repeat(notches), " ".repeat(8 - notches), _charge_state(weapon)]
 			else:
 				cocked = "  [%s%s] %dm" % ["=".repeat(notches), " ".repeat(8 - notches), roundi(weapon.burst_height(weapon.charge_time))]
 		if weapon.is_scoped():
@@ -344,6 +346,15 @@ func _weapons_text() -> String:
 	if flight != "":
 		lines.append(flight)
 	return "\n".join(lines)
+
+
+## How far a weapon that must be fully charged has got: charging, cooling down, or ready.
+static func _charge_state(weapon: WeaponState) -> String:
+	if weapon.charge_ratio() < 1.0:
+		return "charging %.1f / %.0f s" % [weapon.charge_time, weapon.charge_max()]
+	if not weapon.ready_to_fire():
+		return "cooling %.1f s" % weapon.cooldown
+	return "READY"
 
 
 ## Airspeed, altitude and boost, for a flying mech (empty otherwise).

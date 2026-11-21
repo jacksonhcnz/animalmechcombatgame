@@ -47,7 +47,7 @@ func _run() -> void:
 		var has_console := false
 		for child in player.cockpit_interior.get_children():
 			var node := child as MeshInstance3D
-			if not node.mesh is BoxMesh:
+			if node.name == "Nose" or not node.mesh is BoxMesh:
 				if node.name == "Console":
 					has_console = true
 					# The console is below the line of sight, from its near edge to its far edge.
@@ -66,6 +66,66 @@ func _run() -> void:
 				clear = false
 		_check(has_console, "%s has a console for the readouts" % mech_id)
 		_check(clear, "%s cockpit frame leaves the centre of the view clear" % mech_id)
+		# No piece of the cockpit, whatever its shape, covers the area round the crosshair: the
+		# middle fifth of the screen across and a third of it down.
+		var covering: Array[String] = []
+		for child in player.cockpit_interior.get_children():
+			var piece := child as MeshInstance3D
+			if piece.name == "Console" or piece.name.begins_with("Bay"):
+				continue
+			# The piece's real outline on screen: its corners (a box) or its vertices (a flat plate);
+			# for the nose (a copy of a body part), the corners of each of its pieces.
+			var points: Array[Vector3] = []
+			if piece.mesh is ArrayMesh:
+				for vertex in (piece.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					points.append(piece.global_transform * vertex)
+			elif piece.mesh != null:
+				for i in 8:
+					points.append(piece.global_transform * piece.mesh.get_aabb().get_endpoint(i))
+			else:
+				for sub in piece.find_children("*", "MeshInstance3D", true, false):
+					if (sub as MeshInstance3D).mesh != null:
+						for i in 8:
+							points.append(sub.global_transform * (sub as MeshInstance3D).mesh.get_aabb().get_endpoint(i))
+			var flat := PackedVector2Array()
+			var behind := false
+			for world in points:
+				if camera.is_position_behind(world):
+					behind = true
+					break
+				flat.append(camera.unproject_position(world) / Vector2(root.get_visible_rect().size))
+			if behind:
+				continue
+			var outline := Geometry2D.convex_hull(flat)
+			var hits := false
+			for gx in 5:
+				for gy in 5:
+					if Geometry2D.is_point_in_polygon(Vector2(0.4 + 0.05 * gx, 0.34 + 0.08 * gy), outline):
+						hits = true
+			if hits:
+				covering.append(str(piece.name))
+		_check(covering.is_empty(), "%s cockpit keeps clear of the crosshair (%s)" % [mech_id, ", ".join(covering)])
+		_check(str(player.def["cockpit_frame"].get("style", "frame")) != "frame", "%s has its own cockpit style" % mech_id)
+		if player.def["cockpit_frame"].has("nose"):
+			var nose := player.cockpit_interior.get_node_or_null("Nose")
+			_check(nose != null and nose.is_visible_in_tree(), "%s's nose is fixed to the cockpit, ahead of the pilot" % mech_id)
+		# Nor does any of the mech's own body, landed or flying (the pterodactyl's beak once did).
+		for flying in ([false, true] if player.is_flying() else [false]):
+			if flying:
+				player.start_airborne()
+				await _frames(30)
+			var blocked := ""
+			var stack: Array = [player.rig]
+			while not stack.is_empty():
+				var node: Node = stack.pop_back()
+				stack.append_array(node.get_children())
+				if node is MeshInstance3D and node.mesh != null and node.is_visible_in_tree():
+					var shape: AABB = node.global_transform * node.mesh.get_aabb()
+					for step in 60:
+						if shape.has_point(camera.global_position - camera.global_transform.basis.z * (0.2 + step * 0.2)):
+							blocked = str(player.rig.get_path_to(node)).get_slice("/@", 0)
+							break
+			_check(blocked == "", "%s's own body stays out of the cockpit view%s (%s)" % [mech_id, " in flight" if flying else "", blocked])
 
 		player.toggle_view()
 		_check(not player.cockpit_interior.visible, "%s interior hides in third-person view" % mech_id)

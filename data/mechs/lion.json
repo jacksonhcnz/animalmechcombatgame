@@ -39,6 +39,7 @@
 		-0.2
 	],
 	"cockpit_frame": {
+		"style": "lion",
 		"distance": 1.2,
 		"top": [
 			0.73,

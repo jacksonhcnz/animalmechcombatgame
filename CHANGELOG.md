@@ -2,6 +2,17 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.6.0
+
+- **A new cockpit for each mech.** Each is built in the mech's own colours, and the console with the HUD stays where it was.
+  - **Lion:** an armoured cab. Plated walls and roof close in round a six-sided windscreen, with a fringe of mane spikes along the top, gauges on the pillars and twin throttle levers.
+  - **Velociraptor:** a narrow, ribbed cab, with a rib-cage roof, feather slats down the walls, a periscope eyepiece for the sniper scope, joysticks and a lit strip along the console.
+  - **Pterodactyl:** a fighter canopy with curved canopy bows, rails along the sides and a throttle. The beak sits out in front like an aircraft's nose.
+- **Fixed: the Pterodactyl's beak blocked the cockpit view while it was landed.** The beak is now fixed to the cockpit, ahead of the pilot and below the crosshair, so it can't swing across the view. Anything attached to a mech's head is now hidden in cockpit view too.
+- **The ion cannon can start charging again straight after a shot**, while it is still cooling down.
+  - If you let go fully charged before the cool-down ends, the shot waits and fires the moment it can.
+  - The HUD shows "cooling" or "firing in" with the time left, and "READY" only once it can really fire.
+
 ## 0.5.0
 
 - **New picture HUD.** It replaces the lists of health and weapon text:

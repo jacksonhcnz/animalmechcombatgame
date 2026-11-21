@@ -39,6 +39,7 @@
 		-0.3
 	],
 	"cockpit_frame": {
+		"style": "raptor",
 		"distance": 1.2,
 		"top": [
 			0.66,

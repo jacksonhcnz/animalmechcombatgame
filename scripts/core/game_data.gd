@@ -235,6 +235,8 @@ static func _validate_mech(id: String) -> Array[String]:
 		p.append("%s: cockpit_frame.bottom must be [half width above 0, height below the centre from -0.9 to just under 0]" % tag)
 	if float(frame.get("distance", 0.0)) < 0.4:
 		p.append("%s: cockpit_frame.distance must be at least 0.4 (the camera's near plane is 0.2)" % tag)
+	if not CockpitInterior.STYLES.has(str(frame.get("style", "frame"))):
+		p.append("%s: cockpit_frame.style must be one of %s" % [tag, CockpitInterior.STYLES])
 	if float(frame.get("beam", 0.0)) <= 0.0:
 		p.append("%s: cockpit_frame.beam (structure thickness) must be greater than 0" % tag)
 	if float(m.get("third_person", {}).get("distance", 0.0)) <= 0.0:

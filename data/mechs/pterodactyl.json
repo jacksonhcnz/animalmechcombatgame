@@ -39,6 +39,8 @@
 		-0.3
 	],
 	"cockpit_frame": {
+		"style": "pterodactyl",
+		"nose": {"part": "beak", "pos": [0.0, -1.22, -2.3], "rot_deg": [4.0, 0.0, 0.0], "scale": 1.6},
 		"distance": 1.2,
 		"top": [
 			0.8,

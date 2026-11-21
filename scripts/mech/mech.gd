@@ -188,6 +188,7 @@ func make_player() -> void:
 	_aim_pivot.add_child(cockpit_camera)
 	cockpit_interior = CockpitInterior.build(def["cockpit_frame"], def["palette"])
 	_aim_pivot.add_child(cockpit_interior)
+	_attach_nose()
 
 	third_person_camera = Camera3D.new()
 	third_person_camera.name = "ThirdPersonCamera"
@@ -914,8 +915,18 @@ func _handle_fire(delta: float) -> void:
 				_fire(weapon)
 			continue
 		if weapon.is_charged():
-			# Hold to cock it, let go to fire. The longer the hold, the higher the burst.
-			if wanted and usable:
+			# Hold to cock it, let go to fire. The longer the hold, the higher the burst. It can be
+			# cocked straight after a shot, while it is still cooling down; let go before the
+			# cool-down ends and the shot waits, then goes off the moment it can.
+			var chargeable := weapon.has_ammo(rules) and damage.mount_online(weapon.mount_id)
+			if weapon.queued_charge > 0.0:
+				if not chargeable:
+					weapon.queued_charge = 0.0
+				elif weapon.ready_to_fire():
+					_fire_charged(weapon, weapon.queued_charge)
+					weapon.queued_charge = 0.0
+				continue
+			if wanted and chargeable:
 				if weapon.charge_time <= 0.0:
 					_start_charge_sound(weapon)
 				weapon.charge_time = minf(weapon.charge_time + delta, weapon.charge_max())
@@ -925,19 +936,27 @@ func _handle_fire(delta: float) -> void:
 			var held := weapon.charge_time
 			weapon.charge_time = 0.0
 			_stop_charge_sound()
-			if not usable:
+			if not chargeable:
 				continue
 			if weapon.needs_full_charge() and held < weapon.charge_max() - 0.001:
 				continue  # let go too soon: the shot is lost
-			weapon.consume(rules)
-			if weapon.def.has("projectile"):
-				_launch(weapon, weapon.burst_height(held))
-			else:
-				_fire(weapon)
+			if not weapon.ready_to_fire():
+				weapon.queued_charge = held  # still cooling down: fire as soon as it can
+				continue
+			_fire_charged(weapon, held)
 			continue
 		if not wanted or not usable:
 			continue
 		weapon.consume(rules)
+		_fire(weapon)
+
+
+## Fires a cocked weapon, held for `held` seconds.
+func _fire_charged(weapon: WeaponState, held: float) -> void:
+	weapon.consume(rules)
+	if weapon.def.has("projectile"):
+		_launch(weapon, weapon.burst_height(held))
+	else:
 		_fire(weapon)
 
 
@@ -1498,9 +1517,48 @@ func _update_cameras() -> void:
 		return
 	cockpit_camera.current = not view_third_person
 	third_person_camera.current = view_third_person
-	# From inside the cockpit the pilot should not see the inside of their own head.
-	_part_meshes["head"].visible = view_third_person
+	# From inside the cockpit the pilot should not see the inside of their own head, nor anything
+	# hanging from it (the pterodactyl's beak swings across the view when it perches).
+	for part_id in _head_parts():
+		_part_meshes[part_id].visible = view_third_person
 	cockpit_interior.visible = not view_third_person
+
+
+## A copy of one of the mech's own parts fixed to the cockpit, seen ahead of the pilot like an
+## aircraft's nose ("nose" in "cockpit_frame": the part, where it sits in cockpit space, its
+## rotation and size). The real part is hidden in cockpit view with the head, so it can never
+## swing across the view (the pterodactyl's beak did when it perched).
+func _attach_nose() -> void:
+	var nose: Dictionary = def["cockpit_frame"].get("nose", {})
+	var part_id := str(nose.get("part", ""))
+	if part_id == "" or not _part_meshes.has(part_id):
+		return
+	var copy := (_part_meshes[part_id] as Node3D).duplicate() as Node3D
+	copy.name = "Nose"
+	var rot := _vec3(nose.get("rot_deg", [0.0, 0.0, 0.0]))
+	var basis := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))).scaled(Vector3.ONE * float(nose.get("scale", 1.0)))
+	copy.transform = Transform3D(basis, _vec3(nose["pos"]))
+	copy.visible = true
+	var stack: Array[Node] = [copy]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		stack.append_array(node.get_children())
+		if node is GeometryInstance3D:
+			(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cockpit_interior.add_child(copy)
+
+
+## The head and every part attached to it.
+func _head_parts() -> Array[String]:
+	var found: Array[String] = []
+	for part in def["parts"]:
+		var id: String = part["id"]
+		while id != "":
+			if id == "head":
+				found.append(part["id"])
+				break
+			id = str(_part_defs.get(id, {}).get("parent", ""))
+	return found
 
 
 func _refresh_colors() -> void:
