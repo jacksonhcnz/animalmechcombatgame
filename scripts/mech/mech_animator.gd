@@ -47,6 +47,8 @@ var _roll: float = 0.0
 var _yaw: float = 0.0
 var _crouch: float = 0.0
 var _idle_time: float = 0.0
+## 1 while breathing normally, easing to 0 while scoped so the sniper view holds still.
+var _breath: float = 1.0
 var _death: float = 0.0
 var _limp: float = 0.0
 var _look_yaw: Dictionary = {}
@@ -199,7 +201,9 @@ func _update_walk(delta: float) -> void:
 
 	# The body rises and falls with each footfall (twice per full stride).
 	bob_y = float(_cfg.get("bob_m", 0.0)) * _walk_amp * sin(stride_phase * TAU * 2.0)
-	bob_y += float(_cfg.get("idle_bob_m", 0.0)) * sin(_idle_time * 1.5)
+	# Breathing. Scoped, the pilot holds still (the scope rides on the body), so it fades out.
+	_breath = move_toward(_breath, 0.0 if _mech.sniping else 1.0, 2.0 * delta)
+	bob_y += float(_cfg.get("idle_bob_m", 0.0)) * _breath * sin(_idle_time * 1.5)
 	# A crippled leg makes the whole body rock from side to side.
 	_roll = deg_to_rad(float(_cfg.get("limp_roll_deg", 0.0))) * _limp * _walk_amp * sin(stride_phase * TAU)
 	# Prowling body motion (optional, used by the lion): the spine sways side to side, the

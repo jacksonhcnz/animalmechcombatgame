@@ -60,7 +60,7 @@ func _ready() -> void:
 	_panels.add_child(_minimap)
 
 	_crosshair = Control.new()
-	_crosshair.set_anchors_preset(Control.PRESET_CENTER)
+	_crosshair.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_crosshair)
 	_add_bar(_crosshair, Vector2(-9, -1), Vector2(18, 2))
@@ -136,6 +136,7 @@ func _process(_delta: float) -> void:
 	if _mech == null or not is_instance_valid(_mech):
 		return
 	_update_layout()
+	_update_crosshair()
 	_update_bomb_sight()
 	var scoped := _mech.sniping and _mech.is_player
 	var rounds := ""
@@ -163,6 +164,24 @@ func _process(_delta: float) -> void:
 		]
 
 
+## Turns a point on the screen into the HUD's own coordinates (the HUD may be scaled about the middle).
+func _to_hud(screen: Vector2) -> Vector2:
+	return transform.affine_inverse() * screen
+
+
+## In the cockpit the crosshair sits in the middle of the screen, on the line the shots travel. The
+## third-person camera sits above and behind the cockpit, so there the crosshair moves to the spot the
+## shots will actually hit.
+func _update_crosshair() -> void:
+	var screen := Vector2(get_viewport().get_visible_rect().size) * 0.5
+	var camera := get_viewport().get_camera_3d()
+	if _mech.view_third_person and not _mech.is_dead() and camera != null:
+		var spot := _mech.aim_point()
+		if not camera.is_position_behind(spot):
+			screen = camera.unproject_position(spot)
+	_crosshair.position = _to_hud(screen)
+
+
 ## An orange marker on the ground where the bomb would land, with its distance.
 func _update_bomb_sight() -> void:
 	_bomb_sight.visible = false
@@ -180,7 +199,7 @@ func _update_bomb_sight() -> void:
 		var screen := camera.unproject_position(spot)
 		_bomb_sight.text = "(+)  %d m" % roundi(_mech.global_position.distance_to(spot))
 		_bomb_sight.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		_bomb_sight.position = screen - Vector2(40.0, 14.0)
+		_bomb_sight.position = _to_hud(screen) - Vector2(40.0, 14.0)
 		_bomb_sight.visible = true
 		return
 

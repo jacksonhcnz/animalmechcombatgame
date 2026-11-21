@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.3.3
+
+- **Third-person aim fixed.** The third-person camera sits above and behind the cockpit, so the crosshair in the middle of the screen sat above where your shots actually landed. In third person the crosshair now moves to the exact spot your shots will hit. The cockpit view is unchanged.
+- **Sniper scope holds still.** Fixed in both Halo and Tank handling:
+  - Scoping in, the raptor used to keep creeping round for several seconds after lining up its tail. Now it turns at a steady rate and stops exactly when lined up.
+  - Its breathing motion stopped too while scoped, so the scope now only moves when you move the mouse or press W, A, S or D.
+
 ## 0.3.2
 
 - **The Hawk is now the Pterodactyl everywhere.** It already showed as the Pterodactyl in the game. Now its internal id, data file (`data/mechs/pterodactyl.json`), code, tests and docs use the new name too.

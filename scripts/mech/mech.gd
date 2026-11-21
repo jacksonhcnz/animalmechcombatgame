@@ -278,6 +278,19 @@ func aim_direction() -> Vector3:
 	return -_aim_pivot.global_transform.basis.z
 
 
+## Where shots fired now would hit: the first wall, ground or mech along the aim, or a point far
+## along it when nothing is in the way. The third-person crosshair is drawn here.
+func aim_point(reach: float = 2000.0) -> Vector3:
+	var origin := aim_origin()
+	var end := origin + aim_direction() * reach
+	var query := PhysicsRayQueryParameters3D.create(origin, end, LAYER_WORLD | LAYER_HITBOX)
+	query.collide_with_areas = true
+	query.collide_with_bodies = true
+	query.exclude = _own_rids
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return end if hit.is_empty() else hit["position"]
+
+
 ## Copies a damage state from the server (used when a mech first appears on a client).
 func mirror_state(state: Dictionary) -> void:
 	damage.import_state(state)
@@ -533,7 +546,12 @@ func _sniper_turn(delta: float) -> void:
 			realigning = false
 			return
 		needed = a - signf(a) * limit * 0.9
-	var step := clampf(needed, -1.0, 1.0) * minf(absf(needed), float(def["base"]["turn_rate"]) * 1.5 * damage.turn_mult() * delta)
+	# A steady turn that stops exactly when lined up (easing in made it creep on for seconds, so the
+	# legs kept shuffling and the scope kept drifting).
+	var rate := float(def["base"]["turn_rate"]) * 1.5 * damage.turn_mult() * delta
+	var step := clampf(needed, -rate, rate)
+	if absf(needed) < 0.0005:
+		return
 	rotation.y += step
 	aim_yaw = wrapf(aim_yaw - step, -PI, PI)
 	_apply_aim_pivots()
