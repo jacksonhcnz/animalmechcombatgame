@@ -2,6 +2,16 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.4.0
+
+- **New map: Mesa Basin** (from GitHub). A wide basin between two end walls, with a big flat-topped mesa near each end reached by long ramps, sixteen smaller mesas, rolling ground, dry washes and boulder fields.
+- **Fixed heavy lag on Mesa Basin when you climbed high ground in a ground mech.**
+  - Up on a mesa or a steep slope, the computer pilots couldn't find a walking route to you. Each of them then searched the whole map for one again on every frame, about 60 times a second.
+  - In a 3-against-3 match this ran over a thousand failed searches in ten seconds and stretched frames to 140 ms.
+  - Now the pilots know at once which ground they can reach. They head for the nearest spot they can get to, and they never search more than about once a second.
+  - Route finding is also about twice as fast, with exactly the same routes as before.
+- To play Mesa Basin online, everyone needs 0.4.0.
+
 ## 0.3.3
 
 - **Third-person aim fixed.** The third-person camera sits above and behind the cockpit, so the crosshair in the middle of the screen sat above where your shots actually landed. In third person the crosshair now moves to the exact spot your shots will hit. The cockpit view is unchanged.

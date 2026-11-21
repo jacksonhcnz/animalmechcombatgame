@@ -17,6 +17,8 @@ const NAV_BLOCK_METRES := 16.0
 ## How often a walking pilot works its route out again (seconds), and how far ahead it looks along it.
 const REPLAN_TIME := 1.0
 const LOOKAHEAD_NODES := 5
+## The eight steps to a neighbouring block, straight ones first.
+const NEIGHBOURS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 
 ## The map's ground, when the match is on a canyon: walkers route round the raised rock and flyers
 ## stay above it. Null on the open field.
@@ -27,6 +29,11 @@ var _coarse: PackedByteArray
 var _cnx: int = 0
 var _nav := 4
 var _cnz: int = 0
+## Which connected patch of open ground each block belongs to (-1 for rock), so a pilot can tell at
+## once whether its target can be walked to at all.
+var _region := PackedInt32Array()
+## Set when the last route could not be found, so it is not searched for again every frame.
+var _route_failed := false
 
 var level: Dictionary
 var _rng := RandomNumberGenerator.new()
@@ -102,6 +109,53 @@ func _build_coarse() -> void:
 					if grid.at(i * _nav + di, j * _nav + dj) != 0:
 						blocked = 1
 			_coarse[j * _cnx + i] = blocked
+	_build_regions()
+
+
+## Floods each patch of open blocks with its own number, stepping the same way routes do.
+func _build_regions() -> void:
+	_region = PackedInt32Array()
+	_region.resize(_cnx * _cnz)
+	_region.fill(-1)
+	var next := 0
+	for index in _cnx * _cnz:
+		if _coarse[index] != 0 or _region[index] != -1:
+			continue
+		_region[index] = next
+		var stack := PackedInt32Array([index])
+		while not stack.is_empty():
+			var block := stack[stack.size() - 1]
+			stack.resize(stack.size() - 1)
+			var here := Vector2i(block % _cnx, block / _cnx)
+			for d in NEIGHBOURS:
+				var n: Vector2i = here + d
+				if not _open(n) or (d.x != 0 and d.y != 0 and (not _open(here + Vector2i(d.x, 0)) or not _open(here + Vector2i(0, d.y)))):
+					continue
+				var n_index := n.y * _cnx + n.x
+				if _region[n_index] == -1:
+					_region[n_index] = next
+					stack.push_back(n_index)
+		next += 1
+
+
+## The block nearest to `c` that can be walked to from the patch `region` (itself if it can).
+func _nearest_in_region(c: Vector2i, region: int) -> Vector2i:
+	for radius in range(0, maxi(_cnx, _cnz)):
+		var best := Vector2i(-1, -1)
+		var best_distance := INF
+		for dj in range(-radius, radius + 1):
+			for di in range(-radius, radius + 1):
+				if maxi(absi(di), absi(dj)) != radius:
+					continue
+				var n := c + Vector2i(di, dj)
+				if _open(n) and _region[n.y * _cnx + n.x] == region:
+					var distance := Vector2(di, dj).length()
+					if distance < best_distance:
+						best_distance = distance
+						best = n
+		if best.x >= 0:
+			return best
+	return c
 
 
 func _coarse_of(p: Vector3) -> Vector2i:
@@ -160,36 +214,63 @@ func plan(from: Vector3, to: Vector3) -> Array[Vector3]:
 		_build_coarse()
 	var start := _nearest_open(_coarse_of(from))
 	var goal := _nearest_open(_coarse_of(to))
-	var came: Dictionary = {}
-	var cost: Dictionary = {start: 0.0}
-	# A small binary heap of [priority, x, y].
-	var heap: Array = [[0.0, start.x, start.y]]
+	if not _open(start):
+		return route
+	# A target that cannot be walked to (on top of a cliff, say): head for the nearest spot that can.
+	# Without this the search would comb the whole map, every time, and still find nothing.
+	var region := _region[start.y * _cnx + start.x]
+	if not _open(goal) or _region[goal.y * _cnx + goal.x] != region:
+		goal = _nearest_in_region(goal, region)
+	# A* over the blocks. Kept in flat arrays indexed by block (y * width + x), with the open list a
+	# binary heap of (priority, block) pairs: a pilot replans every second, so this has to be quick.
+	var count := _cnx * _cnz
+	var cost := PackedFloat64Array()
+	cost.resize(count)
+	cost.fill(INF)
+	var came := PackedInt32Array()
+	came.resize(count)
+	came.fill(-1)
+	var start_index := start.y * _cnx + start.x
+	var goal_index := goal.y * _cnx + goal.x
+	cost[start_index] = 0.0
+	var heap_priority := PackedFloat64Array([0.0])
+	var heap_block := PackedInt32Array([start_index])
 	var found := false
-	while not heap.is_empty():
-		var top: Array = heap[0]
-		var last: Array = heap.pop_back()
-		if not heap.is_empty():
-			heap[0] = last
-			var at := 0
-			while true:
-				var l := at * 2 + 1
-				var r := l + 1
-				var m := at
-				if l < heap.size() and heap[l][0] < heap[m][0]:
-					m = l
-				if r < heap.size() and heap[r][0] < heap[m][0]:
-					m = r
-				if m == at:
-					break
-				var tmp: Array = heap[at]
-				heap[at] = heap[m]
-				heap[m] = tmp
-				at = m
-		var here := Vector2i(int(top[1]), int(top[2]))
-		if here == goal:
+	while not heap_priority.is_empty():
+		var top_priority := heap_priority[0]
+		var top_block := heap_block[0]
+		var last := heap_priority.size() - 1
+		if last > 0:
+			heap_priority[0] = heap_priority[last]
+			heap_block[0] = heap_block[last]
+		heap_priority.resize(last)
+		heap_block.resize(last)
+		var at := 0
+		while true:
+			var l := at * 2 + 1
+			var r := l + 1
+			var m := at
+			if l < last and heap_priority[l] < heap_priority[m]:
+				m = l
+			if r < last and heap_priority[r] < heap_priority[m]:
+				m = r
+			if m == at:
+				break
+			var swap_priority := heap_priority[at]
+			var swap_block := heap_block[at]
+			heap_priority[at] = heap_priority[m]
+			heap_block[at] = heap_block[m]
+			heap_priority[m] = swap_priority
+			heap_block[m] = swap_block
+			at = m
+		var here := Vector2i(top_block % _cnx, top_block / _cnx)
+		if top_block == goal_index:
 			found = true
 			break
-		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+		# An older, dearer entry for a block already reached more cheaply: nothing new to learn.
+		if top_priority > cost[top_block] + Vector2(here - goal).length() + 0.0001:
+			continue
+		for d in NEIGHBOURS:
 			var n: Vector2i = here + d
 			if not _open(n):
 				continue
@@ -197,27 +278,32 @@ func plan(from: Vector3, to: Vector3) -> Array[Vector3]:
 			if d.x != 0 and d.y != 0 and (not _open(here + Vector2i(d.x, 0)) or not _open(here + Vector2i(0, d.y))):
 				continue
 			var step := 1.414 if d.x != 0 and d.y != 0 else 1.0
-			var new_cost: float = float(cost[here]) + step
-			if not cost.has(n) or new_cost < float(cost[n]):
-				cost[n] = new_cost
-				came[n] = here
+			var n_index := n.y * _cnx + n.x
+			var new_cost := cost[top_block] + step
+			if new_cost < cost[n_index]:
+				cost[n_index] = new_cost
+				came[n_index] = top_block
 				var priority := new_cost + Vector2(n - goal).length()
-				heap.append([priority, n.x, n.y])
-				var at := heap.size() - 1
-				while at > 0:
-					var parent := (at - 1) / 2
-					if heap[parent][0] <= heap[at][0]:
+				heap_priority.push_back(priority)
+				heap_block.push_back(n_index)
+				var up := heap_priority.size() - 1
+				while up > 0:
+					var parent := (up - 1) / 2
+					if heap_priority[parent] <= heap_priority[up]:
 						break
-					var swap: Array = heap[parent]
-					heap[parent] = heap[at]
-					heap[at] = swap
-					at = parent
+					var p_priority := heap_priority[parent]
+					var p_block := heap_block[parent]
+					heap_priority[parent] = heap_priority[up]
+					heap_block[parent] = heap_block[up]
+					heap_priority[up] = p_priority
+					heap_block[up] = p_block
+					up = parent
 	if not found:
 		return route
-	var cell := goal
-	while cell != start:
-		route.push_front(_coarse_centre(cell))
-		cell = came[cell]
+	var block := goal_index
+	while block != start_index:
+		route.push_front(_coarse_centre(Vector2i(block % _cnx, block / _cnx)))
+		block = came[block]
 	route.push_front(_coarse_centre(start))
 	return route
 
@@ -230,11 +316,16 @@ func _steer_point(mech: Mech, point: Vector3, delta: float) -> Vector3:
 	var origin := mech.global_position
 	if walkable_line(origin, point):
 		_path.clear()
+		_route_failed = false
 		return point
 	_replan_left -= delta
-	if _replan_left <= 0.0 or _path.is_empty():
-		_replan_left = REPLAN_TIME
+	# Plan again every REPLAN_TIME, or at once when there is no route yet. A route that could not be
+	# found is not searched for again until the next REPLAN_TIME.
+	if _replan_left <= 0.0 or (_path.is_empty() and not _route_failed):
+		# Pilots start their clocks at different points so they do not all plan in the same frame.
+		_replan_left = REPLAN_TIME * _rng.randf_range(0.8, 1.2)
 		_path = plan(origin, point)
+		_route_failed = _path.is_empty()
 	if _path.is_empty():
 		return point
 	# Drop the points already passed, then head for the furthest of the next few that is in a straight line.
