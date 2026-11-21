@@ -24,7 +24,7 @@ const BINDING_ROWS := [
 	{"title": "Primary weapon", "desc": "Fire your primary weapon.", "caps": [["fire_primary"]]},
 	{"title": "Secondary weapon", "desc": "Fire your secondary weapon.", "caps": [["fire_secondary"]]},
 	{"title": "Melee", "desc": "Bite, claw or strike.", "caps": [["fire_melee"]]},
-	{"title": "Air bomb", "desc": "Drop the Hawk's bomb.", "caps": [["fire_bomb"]]},
+	{"title": "Air bomb", "desc": "Drop the Pterodactyl's bomb.", "caps": [["fire_bomb"]]},
 	{"title": "Use equipment", "desc": "Switch the sniper scope on and off.", "caps": [["use_equipment"]]},
 	{"title": "Toggle view", "desc": "Cockpit or third person.", "caps": [["toggle_view"]]},
 	{"title": "Centre aim", "desc": "Point the weapons straight ahead.", "caps": [["center_aim"]]},

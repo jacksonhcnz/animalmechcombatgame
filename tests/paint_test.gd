@@ -25,7 +25,7 @@ func _go() -> void:
 	_check(green.def["palette"]["primary"] == "#3fae6a", "paint replaces the body colour")
 	_check(Color.html(green.def["palette"]["dark"]).v < Color.html("#3fae6a").v, "shaded tone is darker")
 	_check(junk.def["palette"]["primary"] == plain.def["palette"]["primary"], "an invalid colour is ignored")
-	_check(GameData.get_entry("mechs", "lion")["palette"]["primary"] == "#e8962a", "shared mech data is not changed")
+	_check(GameData.get_entry("mechs", "lion")["palette"]["primary"] == "#c99a3a", "shared mech data is not changed")
 
 	var round_rules := Ruleset.load_id("practice_match")
 	var session := NetSession.new()

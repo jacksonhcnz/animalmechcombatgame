@@ -7,9 +7,9 @@ Thanks for helping. Please read these rules first.
 - Code you contribute is licensed under the [GNU AGPL-3.0](LICENSE).
 - Art and audio you contribute under `assets/` are licensed under [CC BY-SA 4.0](assets/LICENSE).
 
-## No AI-generated art
+## AI-generated art
 
-Do not submit AI-generated images, textures, models, concept art, audio, icons or fonts. By submitting art or audio you confirm it is your own original work, or open-licensed work you have the right to use.
+Do not submit AI-generated images, textures, concept art, audio, icons or fonts. The one exception is placeholder art, such as a mech's shapes in `data/mechs/`: it may be AI-generated if the same change lists it in [CREDITS.md](CREDITS.md) as a placeholder, so it can be found and replaced with original work later. By submitting any other art or audio you confirm it is your own original work, or open-licensed work you have the right to use.
 
 ## Art style
 

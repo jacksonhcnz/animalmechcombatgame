@@ -5,13 +5,22 @@ Unicode true
 
 !define APP_NAME "Animal Mech Combat"
 !define APP_EXE "AnimalMechCombat.exe"
+!ifndef APP_VERSION
+  !define APP_VERSION "0.0.0"
+!endif
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AnimalMechCombat"
 
-Name "${APP_NAME}"
-OutFile "..\build\AnimalMechCombat-Setup.exe"
+Name "${APP_NAME} ${APP_VERSION}"
+OutFile "..\build\AnimalMechCombat-${APP_VERSION}-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\AnimalMechCombat"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
+VIProductVersion "${APP_VERSION}.0"
+VIAddVersionKey "ProductName" "${APP_NAME}"
+VIAddVersionKey "ProductVersion" "${APP_VERSION}"
+VIAddVersionKey "FileVersion" "${APP_VERSION}"
+VIAddVersionKey "FileDescription" "${APP_NAME} installer"
+VIAddVersionKey "CompanyName" "Animal Mech Combat contributors"
 
 !insertmacro MUI_PAGE_LICENSE "..\LICENSE"
 !insertmacro MUI_PAGE_DIRECTORY
@@ -24,7 +33,8 @@ SetCompressor /SOLID lzma
 
 Section "Install"
   SetOutPath "$INSTDIR"
-  File "..\build\${APP_EXE}"
+  ; The build is versioned; the installed copy keeps a fixed name so upgrades replace it.
+  File "/oname=${APP_EXE}" "..\build\AnimalMechCombat-${APP_VERSION}.exe"
   File "..\LICENSE"
   File "..\CREDITS.md"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -33,6 +43,7 @@ Section "Install"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
   CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${APP_NAME}"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${APP_VERSION}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "Animal Mech Combat contributors"

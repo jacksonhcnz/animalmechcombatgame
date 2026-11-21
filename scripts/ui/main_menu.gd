@@ -56,6 +56,9 @@ func _build() -> void:
 	_build_multiplayer_card(cards)
 
 	var footer := UiKit.hbox(column, 0)
+	var version := str(ProjectSettings.get_setting("application/config/version", ""))
+	if version != "":
+		footer.add_child(UiKit.mono("v" + version, UiKit.DIM, 10))
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(fill)

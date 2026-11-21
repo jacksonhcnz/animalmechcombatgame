@@ -6,7 +6,7 @@ An open-source, multiplayer tournament game where players pilot animal-shaped me
 
 ## Planned features
 
-- Three starting mechs: Lion (four-legged), Velociraptor (two-legged) and Hawk (flying). Names are working names.
+- Three starting mechs: Lion (four-legged), Velociraptor (two-legged) and Pterodactyl (flying). Names are working names; the Pterodactyl's id in the data and code is still `hawk`.
 - Cockpit view and third-person view, plus a hardcore mode with no HUD and forced cockpit view.
 - A point system for tuning each mech (speed, carry, armaments, flight time) and a loadout system with weapons, equipment and perks.
 - Location-based damage: joints can be crippled and weapons or equipment can be knocked offline.
@@ -17,7 +17,7 @@ An open-source, multiplayer tournament game where players pilot animal-shaped me
 
 ## Rules for this project
 
-- No AI-generated art, audio, icons or fonts.
+- No AI-generated audio, icons or fonts. AI-generated art is allowed only as a placeholder (for example the current Lion, Velociraptor and Pterodactyl mech shapes) and must be listed in [CREDITS.md](CREDITS.md), so it can be found and replaced with original work later.
 - Mechs use plain flat colours. Levels are low-poly blocky shapes in flat colours.
 - Third-party assets must be open-licensed, with the licence understood and credit recorded in [CREDITS.md](CREDITS.md).
 
@@ -33,7 +33,7 @@ Open the project in Godot 4.7 and press Play. Click the window to capture the mo
 | Sprint (hold, moving forward); ground mechs only | Shift | Left stick click |
 | Flying mech: speed up / slow down / boost | Shift / Ctrl / Space | Left stick click / B / A |
 | Flying mech: nose down / up, bank, rudder | W / S, A / D, Q / E | Left stick |
-| Drop the hawk's bomb | B | D-pad down |
+| Drop the pterodactyl's bomb | B | D-pad down |
 | Raptor sniper rifle (equipment): scope on / off (the mech turns tail first) | F | X |
 | Scoped: click and release to fire, wheel to zoom, moving leaves the scope | Fire button, mouse wheel, W A S D | Trigger |
 | Aim head and weapons | Mouse | Right stick |
@@ -43,7 +43,7 @@ Open the project in Godot 4.7 and press Play. Click the window to capture the mo
 | Switch cockpit / third-person | C | Y |
 | Jump (Lion, Velociraptor) | Space | A |
 
-Test range keys: `1` Lion, `2` Velociraptor, `3` Hawk. `F1` Practice, `F2` Standard, `F4` Hardcore, `F5` Arcade rules. `F3` developer overlay. `R` restart. `[` and `]` lower and raise the cockpit head bob (saved between sessions).
+Test range keys: `1` Lion, `2` Velociraptor, `3` Pterodactyl. `F1` Practice, `F2` Standard, `F4` Hardcore, `F5` Arcade rules. `F3` developer overlay. `R` restart. `[` and `]` lower and raise the cockpit head bob (saved between sessions).
 
 The rulesets show how modes switch systems on and off: Hardcore removes the HUD and crosshair, forces cockpit view, lowers durability and allows friendly fire. Arcade turns off per-part damage, joint criticals, equipment knockout and ammo limits.
 
