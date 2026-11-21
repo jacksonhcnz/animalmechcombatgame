@@ -83,6 +83,11 @@ static func flight(key: String) -> float:
 	return float(table().get("flight", {}).get(key, 1.0))
 
 
+## One of the Ghost-style handling numbers in points.json (see Mech.ghost_steering).
+static func ghost(key: String) -> float:
+	return float(table().get("ghost", {}).get(key, 1.0))
+
+
 static func validate() -> Array[String]:
 	var p: Array[String] = []
 	var t := table()

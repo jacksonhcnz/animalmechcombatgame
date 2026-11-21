@@ -104,6 +104,8 @@ var _aim_base: Vector3 = Vector3.ZERO
 var _third_pivot: Node3D
 var _dead: bool = false
 var _jump_cooldown: float = 0.0
+## The body heading last frame, so Ghost handling can keep the aim still while the body turns.
+var _last_body_yaw: float = NAN
 var _rng := RandomNumberGenerator.new()
 
 
@@ -332,6 +334,7 @@ func _animate(delta: float) -> void:
 
 
 func _update_aim() -> void:
+	_hold_aim()
 	var base: Dictionary = def["base"]
 	var twist := deg_to_rad(float(base["twist_limit_deg"]))
 	var pitch_min := deg_to_rad(float(base["pitch_min_deg"]))
@@ -360,6 +363,40 @@ func _update_aim() -> void:
 	controls.aim_yaw_delta = 0.0
 	controls.aim_pitch_delta = 0.0
 	_apply_aim_pivots()
+
+
+## True while Ghost handling steers this mech: on its feet, not scoped and not swinging back.
+func ghost_steering() -> bool:
+	return controls.steer_to_aim and not _dead and not sniping and not realigning \
+			and not (is_flying() and not landed)
+
+
+## Ghost handling keeps the aim fixed in the world: when the body turns, the aim (which is measured
+## from the body) turns back by the same amount, so the view stays put and the body catches up.
+func _hold_aim() -> void:
+	var yaw := rotation.y
+	if ghost_steering() and not is_nan(_last_body_yaw):
+		var turned := wrapf(yaw - _last_body_yaw, -PI, PI)
+		if turned != 0.0:
+			var twist := deg_to_rad(float(def["base"]["twist_limit_deg"]))
+			aim_yaw = wrapf(aim_yaw - turned, -PI, PI)
+			if twist < PI:
+				aim_yaw = clampf(aim_yaw, -twist, twist)
+			_apply_aim_pivots()
+	_last_body_yaw = yaw
+
+
+## How fast the legs turn: Ghost handling turns quicker, but less while boosting.
+func _turn_scale() -> float:
+	if not ghost_steering():
+		return 1.0
+	var boost := Points.ghost("boost_turn_mult") if sprint_mult() > 1.0 else 1.0
+	return Points.ghost("turn_mult") * boost
+
+
+## Ghost handling drives slower in reverse.
+func _reverse_scale() -> float:
+	return Points.ghost("reverse_mult") if ghost_steering() and controls.throttle < 0.0 else 1.0
 
 
 func _apply_aim_pivots() -> void:
@@ -493,17 +530,19 @@ func _move(delta: float) -> void:
 	var base: Dictionary = def["base"]
 	var c := controls
 	# Turning right is a clockwise (negative) rotation about Y.
-	rotation.y -= c.turn * float(base["turn_rate"]) * damage.turn_mult() * delta
+	rotation.y -= c.turn * float(base["turn_rate"]) * damage.turn_mult() * _turn_scale() * delta
 
 	var forward := -global_transform.basis.z
 	var right := global_transform.basis.x
 	var wish := forward * c.throttle + right * c.strafe
 	if wish.length() > 1.0:
 		wish = wish.normalized()
-	var target := wish * float(base["speed"]) * damage.speed_mult() * sprint_mult()
+	var target := wish * float(base["speed"]) * damage.speed_mult() * sprint_mult() * _reverse_scale()
 
-	# In the air a mech can steer only a little, so a jump commits it to a direction.
-	var accel := GROUND_ACCEL if is_on_floor() else AIR_CONTROL
+	# In the air a mech can steer only a little, so a jump commits it to a direction. Ghost
+	# handling picks up and sheds speed a little more slowly, so the mech slides into turns.
+	var ground_accel := Points.ghost("accel") if ghost_steering() else GROUND_ACCEL
+	var accel := ground_accel if is_on_floor() else AIR_CONTROL
 	var flat := Vector2(velocity.x, velocity.z).lerp(Vector2(target.x, target.z), clampf(accel * delta, 0.0, 1.0))
 	velocity.x = flat.x
 	velocity.z = flat.y
@@ -512,6 +551,7 @@ func _move(delta: float) -> void:
 		velocity.y = float(base["jump_speed"]) * damage.speed_mult()
 		_jump_cooldown = float(base.get("jump_cooldown", 0.8))
 	move_and_slide()
+	_hold_aim()
 
 
 ## The most a flying mech can fly, in m/s along its nose: its speed stat times the flight multiplier,
@@ -631,18 +671,19 @@ func _walk_landed(delta: float) -> void:
 	if c.jump and _jump_cooldown <= 0.0:
 		_take_off()
 		return
-	rotation.y -= c.turn * float(landing.get("turn_rate", 1.5)) * damage.turn_mult() * delta
+	rotation.y -= c.turn * float(landing.get("turn_rate", 1.5)) * damage.turn_mult() * _turn_scale() * delta
 	var forward := -global_transform.basis.z
 	var right := global_transform.basis.x
 	var wish := forward * c.throttle + right * c.strafe
 	if wish.length() > 1.0:
 		wish = wish.normalized()
-	var target := wish * float(landing.get("walk_speed", 5.0)) * damage.speed_mult()
+	var target := wish * float(landing.get("walk_speed", 5.0)) * damage.speed_mult() * _reverse_scale()
 	var flat := Vector2(velocity.x, velocity.z).lerp(Vector2(target.x, target.z), clampf(GROUND_ACCEL * delta, 0.0, 1.0))
 	velocity.x = flat.x
 	velocity.z = flat.y
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	move_and_slide()
+	_hold_aim()
 
 
 ## Lifts off from the ground at cruise speed with the nose a little up, and does not settle again

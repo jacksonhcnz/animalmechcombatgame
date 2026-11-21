@@ -797,7 +797,7 @@ func _client_tick(delta: float) -> void:
 			_place_display_mech(peer, mech)
 	if local_mech != null and is_instance_valid(local_mech):
 		var data: Array
-		var world_aim := local_mech.sniping or local_mech.realigning
+		var world_aim := local_mech.sniping or local_mech.realigning or local_mech.ghost_steering()
 		var sent_yaw := wrapf(local_mech.aim_yaw + local_mech.rotation.y, -PI, PI) if world_aim else local_mech.aim_yaw
 		if local_mech.is_dead() or not _controls_open():
 			data = NetProtocol.pack_input(MechControls.new(), local_mech.aim_yaw, local_mech.aim_pitch)

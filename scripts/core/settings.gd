@@ -14,6 +14,8 @@ const QUALITIES: Array[String] = ["low", "medium", "high"]
 const SHAKE_LEVELS: Array[String] = ["off", "reduced", "full"]
 const COLOR_MODES: Array[String] = ["off", "protanopia", "deuteranopia", "tritanopia"]
 const SPRINT_MODES: Array[String] = ["hold", "toggle"]
+## "ghost": the mech turns toward where you look and A/D strafe. "classic": A/D turn the legs.
+const CONTROL_STYLES: Array[String] = ["ghost", "classic"]
 const AUDIO_BUSES := {"master_volume": "Master", "music_volume": "Music", "effects_volume": "Effects", "voice_volume": "Voice"}
 
 const DEFAULTS := {
@@ -23,7 +25,7 @@ const DEFAULTS := {
 	"master_volume": 0.8, "music_volume": 0.4, "effects_volume": 0.9, "voice_volume": 0.75,
 	"output_device": "Default", "mute_unfocused": true,
 	"hud_scale": 100, "subtitles": true, "camera_shake": "reduced", "damage_numbers": true,
-	"color_vision": "off", "sprint_mode": "hold",
+	"color_vision": "off", "sprint_mode": "hold", "control_style": "ghost",
 }
 
 static var values: Dictionary = {}
@@ -56,8 +58,8 @@ static func reload() -> void:
 		if typeof(wanted) == typeof(fallback) or (fallback is float and wanted is int) or (fallback is int and wanted is float):
 			values[key] = int(wanted) if fallback is int else wanted
 	values["bindings"] = _clean_bindings(values["bindings"])
-	for key in ["display_mode", "quality", "camera_shake", "color_vision", "sprint_mode"]:
-		var list: Array = {"display_mode": DISPLAY_MODES, "quality": QUALITIES, "camera_shake": SHAKE_LEVELS, "color_vision": COLOR_MODES, "sprint_mode": SPRINT_MODES}[key]
+	for key in ["display_mode", "quality", "camera_shake", "color_vision", "sprint_mode", "control_style"]:
+		var list: Array = {"display_mode": DISPLAY_MODES, "quality": QUALITIES, "camera_shake": SHAKE_LEVELS, "color_vision": COLOR_MODES, "sprint_mode": SPRINT_MODES, "control_style": CONTROL_STYLES}[key]
 		if not list.has(values[key]):
 			values[key] = DEFAULTS[key]
 	if not RESOLUTIONS.has(values["resolution"]):

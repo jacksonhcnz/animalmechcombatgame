@@ -32,6 +32,8 @@ func _go() -> void:
 	_check(range_scene._loadouts != null, "the loadout screen opens over the range")
 	_check(range_scene._loadouts.get_child(0) is LoadoutMenu, "it is the real loadout screen")
 	_check(not range_scene.controller.enabled, "the pilot is not steered while it is open")
+	var back := range_scene._loadouts.get_child(0).find_child("BackButton", true, false) as Button
+	_check(back != null and back.text == "Back to range", "a back button sits in the footer")
 
 	# Edit and save a loadout the way the screen does, then go back.
 	var edited: Dictionary = LoadoutStore.slots("lion")[2]["loadout"].duplicate()

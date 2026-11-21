@@ -12,6 +12,14 @@
 		"armor": {"base": 0.5, "per_point": 0.1}
 	},
 	"sprint": {"speed_mult": 1.5},
+	"ghost": {
+		"steer_gain": 3.0,
+		"turn_mult": 1.6,
+		"boost_turn_mult": 0.55,
+		"reverse_mult": 0.6,
+		"accel": 3.5,
+		"deadzone_deg": 1.5
+	},
 	"flight": {
 		"max_speed_mult": 2.5,
 		"idle_fraction": 0.5,

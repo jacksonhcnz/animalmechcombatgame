@@ -27,10 +27,10 @@ Open the project in Godot 4.7 and press Play. Click the window to capture the mo
 
 | Action | Keyboard and mouse | Gamepad |
 | --- | --- | --- |
-| Move forward / back | W / S | Left stick up / down |
-| Turn the legs | A / D | Left stick left / right |
-| Strafe | Q / E | Shoulder buttons |
-| Sprint (hold, moving forward); ground mechs only | Shift | Left stick click |
+| Move forward / back (reverse is slower) | W / S | Left stick up / down |
+| Steer: the mech turns toward where you aim | Mouse | Right stick |
+| Strafe | A / D or Q / E | Left stick left / right or shoulder buttons |
+| Boost (hold, moving forward); turns less sharply; ground mechs only | Shift | Left stick click |
 | Flying mech: speed up / slow down / boost | Shift / Ctrl / Space | Left stick click / B / A |
 | Flying mech: nose down / up, bank, rudder | W / S, A / D, Q / E | Left stick |
 | Drop the pterodactyl's bomb | B | D-pad down |
@@ -42,6 +42,8 @@ Open the project in Godot 4.7 and press Play. Click the window to capture the mo
 | Melee | G | D-pad left |
 | Switch cockpit / third-person | C | Y |
 | Jump (Lion, Velociraptor) | Space | A |
+
+The default handling is like the Ghost in Halo: the view stays where you aim and the mech's body swings round to follow it, so you steer with the mouse and strafe with A and D. Options > Gameplay > Mech handling switches to Classic, where A and D turn the legs and the mouse only aims the head. Flying works the same either way. The Ghost handling numbers (turn speed, boost turning, reverse speed, slide) are under `ghost` in `data/points.json`.
 
 Test range keys: `1` Lion, `2` Velociraptor, `3` Pterodactyl. `F1` Practice, `F2` Standard, `F4` Hardcore, `F5` Arcade rules. `F3` developer overlay. `R` restart. `[` and `]` lower and raise the cockpit head bob (saved between sessions).
 
@@ -65,7 +67,7 @@ The server decides movement, shooting and damage. There is no client-side predic
 
 ## Building the Windows game
 
-`tools/build_windows.sh` exports `build/AnimalMechCombat.exe` (a single file, no install needed) and, if NSIS is installed, `build/AnimalMechCombat-Setup.exe` (a per-user installer with Start menu and desktop shortcuts and an uninstaller). It needs Godot's export templates for your Godot version (Editor > Manage Export Templates). The exe is not code-signed, so Windows SmartScreen may warn the first time it runs.
+`tools/build_windows.sh` exports `build/AnimalMechCombat-<version>.exe` (a single file, no install needed) and, if NSIS is installed, `build/AnimalMechCombat-<version>-Setup.exe` (a per-user installer with Start menu and desktop shortcuts and an uninstaller). It needs Godot's export templates for your Godot version (Editor > Manage Export Templates). The version comes from `config/version` in `project.godot`. The exe is not code-signed, so Windows SmartScreen may warn the first time it runs.
 
 ## Project layout
 

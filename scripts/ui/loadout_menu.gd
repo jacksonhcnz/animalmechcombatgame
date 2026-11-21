@@ -28,10 +28,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var column := UiKit.page(self)
 	UiKit.header(column)
-	if embedded:
-		column.add_child(UiKit.link_button("Back to range", UiKit.DIM, func() -> void: back_requested.emit(), true))
-	else:
-		column.add_child(UiKit.link_button("Main menu", UiKit.DIM, func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"), true))
+	column.add_child(UiKit.link_button(_back_text(), UiKit.DIM, _go_back, true))
 	column.add_child(UiKit.mono("01 / Prepare"))
 	var title_row := UiKit.hbox(column, 0)
 	var title := UiKit.heading("Build your advantage.", 50)
@@ -56,7 +53,27 @@ func _ready() -> void:
 	footer.add_child(_footer_left)
 	_footer_right = UiKit.mono("", UiKit.LIME, 11)
 	footer.add_child(_footer_right)
+	# A plain way back in the bottom right corner, as well as the small link at the top.
+	var back := UiKit.outline_button(_back_text(), _go_back)
+	back.name = "BackButton"
+	back.custom_minimum_size = Vector2(200, 0)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(16, 0)
+	footer.add_child(gap)
+	footer.add_child(back)
 	_refresh()
+
+
+func _back_text() -> String:
+	return "Back to range" if embedded else "Main menu"
+
+
+## Leaves the screen: back to the range when laid over it, otherwise to the main menu.
+func _go_back() -> void:
+	if embedded:
+		back_requested.emit()
+	else:
+		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
 func _mech_id() -> String:

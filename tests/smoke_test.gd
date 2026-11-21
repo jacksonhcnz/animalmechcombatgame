@@ -82,6 +82,8 @@ func _run() -> void:
 
 func _test_ground_movement() -> void:
 	var player: Mech = _range.player
+	# These checks drive the controls by hand with classic handling (tests/ghost_test.gd covers Ghost).
+	player.controls.steer_to_aim = false
 	_check(player != null and player.def["name"] == "Lion", "range starts the player as the Lion")
 	_check(_range.targets.size() == 6, "range spawns six dummy targets")
 	_check(player.is_on_floor(), "the lion stands on the ground")

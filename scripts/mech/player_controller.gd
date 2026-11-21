@@ -2,7 +2,8 @@ class_name PlayerController
 extends Node
 ## Turns keyboard, mouse and gamepad input into MechControls for one mech.
 ## The mouse (and the gamepad's right stick) aims the head and weapons.
-## A, D and the left stick's sideways axis turn the legs.
+## Ghost handling (the default): the mech turns by itself toward where the pilot looks, and A, D
+## and the left stick's sideways axis strafe. Classic handling: A, D and the left stick turn the legs.
 
 @export var mouse_sensitivity: float = 0.0025
 @export var stick_aim_rate: float = 2.2
@@ -65,8 +66,26 @@ func _physics_process(delta: float) -> void:
 	_mouse_pitch = 0.0
 	if Input.is_action_just_pressed("center_aim"):
 		c.center_aim = true
+	c.steer_to_aim = Settings.get_value("control_style") == "ghost"
+	if c.steer_to_aim and not (mech.is_flying() and not mech.landed):
+		_steer_to_aim(c)
 	c.fire_primary = Input.is_action_pressed("fire_primary")
 	c.fire_secondary = Input.is_action_pressed("fire_secondary")
 	c.fire_melee = Input.is_action_pressed("fire_melee")
 	c.use_equipment = Input.is_action_pressed("use_equipment")
 	c.fire_bomb = Input.is_action_pressed("fire_bomb")
+
+
+## Ghost handling: the turn keys strafe instead, and the legs turn toward the aim, harder the
+## further the aim is off the nose. While scoped (or swinging back from the scope) the mech does its
+## own turning, so the pilot asks for none.
+func _steer_to_aim(c: MechControls) -> void:
+	c.strafe = clampf(c.strafe + c.turn, -1.0, 1.0)
+	c.turn = 0.0
+	if mech.sniping or mech.realigning:
+		return
+	var off := wrapf(mech.aim_yaw + c.aim_yaw_delta, -PI, PI)
+	if absf(off) < deg_to_rad(Points.ghost("deadzone_deg")):
+		return
+	# A positive yaw looks left, and turning left is a negative turn.
+	c.turn = -clampf(off * Points.ghost("steer_gain"), -1.0, 1.0)
