@@ -1023,7 +1023,9 @@ func _fire(weapon: WeaponState) -> void:
 				if bool(weapon.def.get("kill", false)):
 					target.take_kill(self)
 				else:
-					target.take_hit(collider.get_meta("part_id"), float(weapon.def["damage"]) * float(def.get("damage_mult", 1.0)), self)
+					var amount := float(weapon.def["damage"]) * float(def.get("damage_mult", 1.0))
+					amount = Projectile.through_armor(target, amount, float(weapon.def.get("penetration", 0.0)), float(weapon.def.get("glance_mult", 0.15)))
+					target.take_hit(collider.get_meta("part_id"), amount, self)
 
 	if weapon.def.has("beam"):
 		var beam: Dictionary = weapon.def["beam"]
@@ -1096,6 +1098,12 @@ func predict_drop(weapon: WeaponState) -> Variant:
 ## on an arc to land there.
 func _launch(weapon: WeaponState, burst_height: float = 0.0) -> void:
 	_weapon_sound(weapon)
+	# A scatter gun fires several pellets at once, each on its own spread.
+	for pellet in maxi(1, int(weapon.def.get("pellets", 1))):
+		_launch_one(weapon, burst_height)
+
+
+func _launch_one(weapon: WeaponState, burst_height: float) -> void:
 	var origin := aim_origin()
 	var dir := aim_direction()
 	var spread := deg_to_rad(float(weapon.def.get("spread_deg", 0.0)))

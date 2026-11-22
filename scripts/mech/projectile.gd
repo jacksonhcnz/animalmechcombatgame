@@ -27,6 +27,13 @@ var burst_point: Vector3 = Vector3.ZERO
 var has_burst_point: bool = false
 var knockout: bool = false
 var kill: bool = false
+## Armour piercing: against a mech whose armour is higher, hits do only `glance` of their damage
+## (0 pierces everything). See Projectile.through_armor.
+var penetration: float = 0.0
+var glance: float = 1.0
+## A proximity fuse: bursts when it passes this close to an enemy mech (0: no fuse).
+var proximity: float = 0.0
+var _flown: float = 0.0
 
 var _done: bool = false
 
@@ -57,9 +64,20 @@ static func fire(weapon_def: Dictionary, muzzle: Vector3, aim_point: Vector3, sh
 	p.damage_amount = float(weapon_def["damage"]) * damage_mult
 	p.splash_radius = float(cfg.get("splash_radius", 0.0))
 	p.splash_damage = float(cfg.get("splash_damage", 0.0)) * damage_mult
+	p.penetration = float(weapon_def.get("penetration", 0.0))
+	p.glance = float(weapon_def.get("glance_mult", 0.15))
+	p.proximity = float(cfg.get("proximity", 0.0))
 	p.shooter = shooter_mech
 	p.authoritative = true
 	return p
+
+
+## Damage after armour piercing: a hit on a mech armoured more heavily than `penetration` does
+## only `glance` of it. With no penetration rating everything gets through.
+static func through_armor(target: Mech, amount: float, pierce: float, glance_mult: float) -> float:
+	if pierce <= 0.0 or target == null or target.damage.armor() <= pierce:
+		return amount
+	return amount * glance_mult
 
 
 ## The velocity to launch with so a shot reaches `to`. With no gravity it is straight at the
@@ -131,6 +149,12 @@ func _physics_process(delta: float) -> void:
 			global_position = hit["position"]
 			_impact(hit["collider"])
 			return
+		_flown += from.distance_to(to)
+		if proximity > 0.0 and _flown > 10.0 and _enemy_near(to):
+			# Passed close by an enemy: the proximity fuse sets it off.
+			global_position = to
+			_blast(null)
+			return
 		if has_burst_point and (burst_point - to).dot(velocity) <= 0.0:
 			# Reached the point it was cocked to burst at: set off in the air.
 			global_position = burst_point
@@ -157,6 +181,21 @@ func _face_velocity() -> void:
 		global_basis = Basis.looking_at(dir, up)
 
 
+## True if any part of a living enemy mech is within the proximity fuse's reach of `point`.
+func _enemy_near(point: Vector3) -> bool:
+	for node in get_tree().get_nodes_in_group("mechs"):
+		var other := node as Mech
+		if other == null or other == shooter or other.is_dead() or other.remote_mode:
+			continue
+		if shooter != null and is_instance_valid(shooter) and other.team == shooter.team:
+			continue
+		if other.global_position.distance_to(point) > proximity + 12.0:
+			continue
+		if float(other.nearest_part(point)[1]) < proximity:
+			return true
+	return false
+
+
 func _impact(collider: Object) -> void:
 	var direct: Mech = null
 	if collider is Node and collider.has_meta("part_id"):
@@ -165,9 +204,9 @@ func _impact(collider: Object) -> void:
 			if kill:
 				direct.take_kill(shooter)
 			elif knockout:
-				direct.take_knockout(collider.get_meta("part_id"), damage_amount, shooter)
+				direct.take_knockout(collider.get_meta("part_id"), through_armor(direct, damage_amount, penetration, glance), shooter)
 			else:
-				direct.take_hit(collider.get_meta("part_id"), damage_amount, shooter)
+				direct.take_hit(collider.get_meta("part_id"), through_armor(direct, damage_amount, penetration, glance), shooter)
 		else:
 			direct = null
 	_blast(direct)
@@ -183,7 +222,7 @@ func _blast(direct: Mech) -> void:
 			var near := other.nearest_part(global_position)
 			var distance := float(near[1])
 			if distance < splash_radius:
-				other.take_hit(str(near[0]), splash_damage * (1.0 - distance / splash_radius), shooter)
+				other.take_hit(str(near[0]), through_armor(other, splash_damage * (1.0 - distance / splash_radius), penetration, glance), shooter)
 	_end(splash_radius > 0.0)
 
 

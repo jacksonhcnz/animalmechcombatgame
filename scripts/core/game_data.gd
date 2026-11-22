@@ -140,6 +140,13 @@ static func _validate_weapon(id: String) -> Array[String]:
 				p.append("%s: charge needs max_time above 0, and max_height above 0 unless full_only" % tag)
 			elif not full_only and not (shot is Dictionary and float(shot.get("splash_radius", 0.0)) > 0.0):
 				p.append("%s: a charged weapon bursts, so its projectile needs a splash_radius" % tag)
+	if w.has("pellets") and (int(w["pellets"]) < 1 or not w.has("projectile")):
+		p.append("%s: pellets must be at least 1, on a weapon that fires projectiles" % tag)
+	if float(w.get("penetration", 0.0)) < 0.0 or float(w.get("glance_mult", 0.15)) < 0.0 or float(w.get("glance_mult", 0.15)) > 1.0:
+		p.append("%s: penetration cannot be negative and glance_mult must be from 0 to 1" % tag)
+	if w.has("projectile") and w["projectile"] is Dictionary and float(w["projectile"].get("proximity", 0.0)) > 0.0 \
+			and float(w["projectile"].get("splash_radius", 0.0)) <= 0.0:
+		p.append("%s: a proximity fuse bursts the shell, so it needs a splash_radius" % tag)
 	if w.has("beam"):
 		var beam: Variant = w["beam"]
 		if not (beam is Dictionary and float(beam.get("width", 0.0)) > 0.0 and float(beam.get("fade", 0.0)) > 0.0):

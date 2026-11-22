@@ -146,6 +146,11 @@ func import_state(state: Dictionary) -> void:
 	_pool = float(state.get("pool", _pool))
 
 
+## The armour rating damage is divided by (higher is tougher).
+func armor() -> float:
+	return _armor
+
+
 func is_destroyed() -> bool:
 	return _destroyed
 

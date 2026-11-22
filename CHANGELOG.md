@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.7.3
+
+- **Two new anti-air weapons**, in the loadout screen for every mech.
+  - **Flak Cannon** (secondary): fires a wide spread of 9 shells per shot, one shot every 1.5 seconds. Each shell has a proximity fuse and bursts when it passes within 4 m of an enemy, so near misses on flyers still do damage. Up close it works on ground mechs too, like a shotgun.
+  - **AA Gun** (primary): four barrels and the fastest rate of fire in the game (about 28 rounds a second), with fast shells that are easy to lead onto a flyer. Its rounds can't get through heavy armour, though. Against a pterodactyl it does about 140 damage a second, against a lion only about 11, so it's for shooting down flyers.
+- **New weapon settings** for anyone editing weapons: `pellets` (several shots per pull), `proximity` (a proximity fuse) and `penetration` with `glance_mult` (armour piercing).
+
 ## 0.7.2
 
 - **Bigger dunes on Crater Town.** The crater's rim has moved out 250 m, so the ring of dunes between the town and the rim is now about 400 m across instead of about 150 m. The town is the same size. The dunes are taller and broader too, with long, smooth slopes, so there's more ground to fight over and more cover. The tunnels, ramps, roads and start points have all moved out with the rim, and the start points now sit in the middle of the dunes.

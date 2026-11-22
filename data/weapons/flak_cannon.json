@@ -1,0 +1,31 @@
+{
+	"id": "flak_cannon",
+	"sound": "flak_shot",
+	"sound_burst": "flak_pop",
+	"sound_burst_db": -6.0,
+	"name": "Flak Cannon",
+	"kind": "ranged",
+	"slot": "secondary",
+	"damage": 5.0,
+	"pellets": 9,
+	"range": 320.0,
+	"fire_interval": 1.5,
+	"ammo": 36,
+	"weight": 14.0,
+	"ammo_weight": 0.4,
+	"spread_deg": 6.0,
+	"projectile": {"model": "pellet", "speed": 230.0, "splash_radius": 5.0, "splash_damage": 5.0, "proximity": 4.0},
+	"tracer_color": "#ffb347",
+	"muzzle": 2.0,
+	"visual": [
+		{"shape": "box", "size": [1.1, 0.9, 1.2], "pos": [0, 0, 0.5], "tone": "accent"},
+		{"shape": "box", "size": [0.5, 0.35, 0.9], "pos": [0, -0.6, 0.6], "tone": "dark"},
+		{"shape": "cylinder", "size": [0.62, 2.2, 0.62], "pos": [0, 0.05, -0.9], "tone": "metal", "rot_deg": [90, 0, 0]},
+		{"shape": "cylinder", "size": [0.82, 0.5, 0.82], "pos": [0, 0.05, -1.95], "tone": "dark", "rot_deg": [90, 0, 0]},
+		{"shape": "hex", "size": [0.9, 0.08, 0.9], "pos": [0, 0.05, -2.2], "tone": "metal", "rot_deg": [90, 0, 0]},
+		{"shape": "cylinder", "size": [0.78, 0.14, 0.78], "pos": [0, 0.05, -0.35], "tone": "primary", "rot_deg": [90, 0, 0]},
+		{"shape": "cylinder", "size": [0.78, 0.14, 0.78], "pos": [0, 0.05, -1.0], "tone": "primary", "rot_deg": [90, 0, 0]},
+		{"shape": "box", "size": [0.08, 0.5, 0.08], "pos": [0, 0.6, -1.4], "tone": "metal"},
+		{"shape": "hex", "size": [0.3, 0.06, 0.3], "pos": [0, 0.85, -1.4], "tone": "metal"}
+	]
+}
