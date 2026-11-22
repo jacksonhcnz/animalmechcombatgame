@@ -354,7 +354,7 @@ static func _triangle(positions: PackedVector3Array, normals: PackedVector3Array
 		var rock: Array = _style.get("rock", Canyon.ROCK_TANS)
 		color = Color(rock[(int(floor(height / Canyon.LAYER_HEIGHT)) + floori(Canyon._hash(floori(i / 6.0), floori(j / 6.0)) / 300.0)) % rock.size()])
 	else:
-		var tones: Array = _style.get("high", Canyon.TOP_GREENS) if height > HIGH_GROUND else _style.get("floor", Canyon.FLOOR_GREENS)
+		var tones: Array = _style.get("high", Canyon.TOP_GREENS) if height > float(_style.get("high_from", HIGH_GROUND)) else _style.get("floor", Canyon.FLOOR_GREENS)
 		var middle := (a + b + c) / 3.0
 		if _town_radius > 0.0 and Vector2(middle.x, middle.z).length() < _town_radius + 6.0 and _style.has("town"):
 			tones = _style["town"]
@@ -575,7 +575,7 @@ class _Shape extends RefCounted:
 		var level := 0.0
 		for rd: Dictionary in roads:
 			var off := _distance_to_line(p, rd["points"]) - float(rd["width"]) * 0.5
-			level = maxf(level, 1.0 - smoothstep(0.0, 16.0, off))
+			level = maxf(level, 1.0 - smoothstep(0.0, 32.0, off))
 		return level
 
 	## A crater's rim: a ring of rock rising in a cliff from `inner` to the flat top (between the
@@ -608,7 +608,7 @@ class _Shape extends RefCounted:
 		var s := float(int(dunes.get("seed", 1)) % 1000) * 3.7
 		var bend := 2.2 * value_noise(p.x / 140.0 + s, p.y / 140.0)
 		var wave_at := sin((p.x * 0.8 + p.y * 0.6) / length * TAU + bend * TAU)
-		var lumps := 0.35 * value_noise(p.x / 35.0, p.y / 35.0 + s)
+		var lumps := 0.35 * value_noise(p.x / (length * 0.55), p.y / (length * 0.55) + s)
 		return float(dunes["height"]) * fade * (0.5 + 0.5 * wave_at) * (0.75 + lumps)
 
 	## A straight ramp from one height to another, with steep sides; it carries on level a

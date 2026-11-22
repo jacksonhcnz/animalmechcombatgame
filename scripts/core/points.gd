@@ -93,6 +93,11 @@ static func banshee(key: String) -> float:
 	return float(table().get("banshee", {}).get(key, 1.0))
 
 
+## One of the fall damage numbers in points.json (see Mech._land_hard).
+static func fall(key: String) -> float:
+	return float(table().get("fall", {}).get(key, 0.0))
+
+
 ## One of the Ghost-style handling numbers in points.json (see Mech.ghost_steering).
 static func ghost(key: String) -> float:
 	return float(table().get("ghost", {}).get(key, 1.0))

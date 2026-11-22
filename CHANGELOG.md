@@ -2,6 +2,15 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.7.2
+
+- **Bigger dunes on Crater Town.** The crater's rim has moved out 250 m, so the ring of dunes between the town and the rim is now about 400 m across instead of about 150 m. The town is the same size. The dunes are taller and broader too, with long, smooth slopes, so there's more ground to fight over and more cover. The tunnels, ramps, roads and start points have all moved out with the rim, and the start points now sit in the middle of the dunes.
+- **Fall damage.** Landing hard now hurts.
+  - Jumps and short drops (up to about 5 m) are safe. Past that, the legs take damage, more the further the fall.
+  - A lion that drops off a 30 m rooftop loses about a third of each leg's health. Dropping off the crater rim cripples it but doesn't kill it.
+  - The pterodactyl's talons and body take it instead, but only if it walks off a ledge while landed. Diving into the ground under power doesn't count as a fall.
+- **The lion's cockpit is open.** The armour walls and roof are gone. Low armoured sills run along the sides, two slim pillars rake up to a thin header near the top of the screen, and the rest is glass. You can see out to the sides and up, and the cockpit now hides about an eighth of the view instead of more than a third. The mane spikes, gauges and throttle levers are still there.
+
 ## 0.7.1
 
 - **Crater Town has roads.** Two roads run from the town's corner streets out across the dunes and through each tunnel to the outside of the rim. They're laid flat through the dunes, so they're a fast, smooth way in and out of town, with a dashed line down the middle.

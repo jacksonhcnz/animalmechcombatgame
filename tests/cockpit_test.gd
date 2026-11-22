@@ -69,6 +69,7 @@ func _run() -> void:
 		# No piece of the cockpit, whatever its shape, covers the area round the crosshair: the
 		# middle fifth of the screen across and a third of it down.
 		var covering: Array[String] = []
+		var outlines: Array[PackedVector2Array] = []
 		for child in player.cockpit_interior.get_children():
 			var piece := child as MeshInstance3D
 			if piece.name == "Console" or piece.name.begins_with("Bay"):
@@ -97,6 +98,7 @@ func _run() -> void:
 			if behind:
 				continue
 			var outline := Geometry2D.convex_hull(flat)
+			outlines.append(outline)
 			var hits := false
 			for gx in 5:
 				for gy in 5:
@@ -105,6 +107,24 @@ func _run() -> void:
 			if hits:
 				covering.append(str(piece.name))
 		_check(covering.is_empty(), "%s cockpit keeps clear of the crosshair (%s)" % [mech_id, ", ".join(covering)])
+		# How much of the screen above the console the cockpit hides. The lion's once walled the
+		# pilot in; now it hides less than a fifth of the view.
+		var hidden := 0
+		var samples := 0
+		for gx in 48:
+			for gy in 27:
+				var spot := Vector2((gx + 0.5) / 48.0, (gy + 0.5) / 27.0)
+				if spot.y > CockpitInterior.console_top(player.def["cockpit_frame"]):
+					continue
+				samples += 1
+				for outline in outlines:
+					if Geometry2D.is_point_in_polygon(spot, outline):
+						hidden += 1
+						break
+		var share := float(hidden) / maxf(samples, 1.0)
+		print("%s cockpit hides %.0f%% of the view above the console" % [mech_id, share * 100.0])
+		if mech_id == "lion":
+			_check(share < 0.2, "the lion cockpit leaves most of the view open (hides %.0f%%)" % (share * 100.0))
 		_check(str(player.def["cockpit_frame"].get("style", "frame")) != "frame", "%s has its own cockpit style" % mech_id)
 		if player.def["cockpit_frame"].has("nose"):
 			var nose := player.cockpit_interior.get_node_or_null("Nose")

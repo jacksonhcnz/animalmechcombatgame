@@ -33,6 +33,11 @@
 		"boost_turn_mult": 0.5,
 		"max_bank_deg": 25.0
 	},
+	"fall": {
+		"notes": "Landing harder than safe_speed (m/s straight down) damages each part in the mech's fall_parts (its legs unless it lists others) by damage_per_speed for every m/s over.",
+		"safe_speed": 15.0,
+		"damage_per_speed": 2.0
+	},
 	"ghost": {
 		"steer_gain": 3.0,
 		"turn_mult": 1.6,

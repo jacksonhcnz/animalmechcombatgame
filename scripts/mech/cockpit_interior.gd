@@ -2,9 +2,9 @@ class_name CockpitInterior
 extends RefCounted
 ## Builds the inside of a mech's cockpit, seen from the pilot's seat. Every mech has its own
 ## cockpit, picked by "style" in its "cockpit_frame" data:
-##   "lion"        an armoured hunter's cab: plated walls and roof, a six-sided windscreen with
-##                 chamfered top corners, a fringe of mane spikes along the top, gauges on the
-##                 pillars and twin throttle levers.
+##   "lion"        an open hunter's canopy: low armoured sills, slim raked pillars and a thin header
+##                 high up, a fringe of mane spikes along the header, gauges on the sills and twin
+##                 throttle levers.
 ##   "raptor"      a narrow stalker's cab: a rib-cage roof, feather slats down the walls, the sniper
 ##                 scope's periscope eyepiece at the top, side joysticks and a lit console strip.
 ##   "pterodactyl" a fighter canopy: curved canopy bows instead of a header beam, canopy rails and a
@@ -79,60 +79,52 @@ static func _plain(k: _Kit) -> void:
 		k.bolt(corner + Vector3(0.0, 0.0, 0.03), k.thick * 1.7)
 
 
-## The lion: a heavy, armoured cab. Solid plate walls and roof close in round a six-sided
-## windscreen, a row of mane spikes hangs over it, gauges sit on the pillars and two throttle
-## levers rise from the console's outer corners.
+## The lion: an open hunter's canopy. Low armoured sills run along each side, two slim pillars
+## rake up to a thin header near the top of the view and the rest is glass, so the pilot can see
+## out to the sides and up. A fringe of mane spikes runs along the header, gauges sit on the sills
+## and two throttle levers rise from the console's outer corners.
 static func _lion(k: _Kit) -> void:
 	var plate := k.dark.darkened(0.35)
 	var plate_edge := k.dark.darkened(0.1)
 	var d := k.depth
-	var top: Array = k.frame["top"]
 	var bottom: Array = k.frame["bottom"]
-	var tx := float(top[0])
-	var ty := float(top[1])
 	var bx := float(bottom[0])
 	var by := float(bottom[1])
-	# The windscreen's corners, with the top two cut off at a slant.
-	var cut := 0.16
-	var w_tl_in := k.at(-tx + cut, ty, d)
-	var w_tr_in := k.at(tx - cut, ty, d)
-	var w_tl_down := k.at(-tx, ty - cut * 1.2, d)
-	var w_tr_down := k.at(tx, ty - cut * 1.2, d)
-
-	# Armour plate: the roof, the two walls and the chamfered corners, all round the windscreen.
-	k.quad("Roof", [k.near_tl, k.near_tr, w_tr_in, w_tl_in], plate, 0)
-	k.quad("WallLeft", [k.near_tl, w_tl_in, w_tl_down, k.far_bl, k.near_bl], plate, 0)
-	k.quad("WallRight", [k.near_tr, k.near_br, k.far_br, w_tr_down, w_tr_in], plate, 0)
-	# Heavy frame round the opening.
-	k.beam("Header", w_tl_in, w_tr_in, k.thick * 1.5, plate_edge)
-	k.beam("ChamferLeft", w_tl_in, w_tl_down, k.thick * 1.5, plate_edge)
-	k.beam("ChamferRight", w_tr_in, w_tr_down, k.thick * 1.5, plate_edge)
-	k.beam("PillarLeft", k.far_bl, w_tl_down, k.thick * 1.6, plate_edge)
-	k.beam("PillarRight", k.far_br, w_tr_down, k.thick * 1.6, plate_edge)
-	k.beam("Lip", k.far_bl, k.far_br, k.thick * 1.2, plate_edge)
-	# Seams across the roof plating, like armour panels.
-	for f in [0.35, 0.7]:
-		k.beam("RoofSeam", k.near_tl.lerp(w_tl_in, f), k.near_tr.lerp(w_tr_in, f), k.thick * 0.45, plate_edge)
-	# The mane: a fringe of spikes hanging from the header, in the mech's main colour.
-	var spikes := 9
+	# The sills: armour along each side, no higher than a little above the console.
+	var sill_far_l := k.at(-bx - 0.1, by + 0.1, d)
+	var sill_far_r := k.at(bx + 0.1, by + 0.1, d)
+	var sill_near_l := k.near_bl.lerp(k.near_tl, 0.22)
+	var sill_near_r := k.near_br.lerp(k.near_tr, 0.22)
+	k.quad("SillLeft", [k.near_bl, k.far_bl, sill_far_l, sill_near_l], plate, 0)
+	k.quad("SillRight", [k.near_br, sill_near_r, sill_far_r, k.far_br], plate, 0)
+	k.beam("SillRailLeft", sill_near_l, sill_far_l, k.thick * 1.1, plate_edge)
+	k.beam("SillRailRight", sill_near_r, sill_far_r, k.thick * 1.1, plate_edge)
+	k.beam("Lip", k.far_bl, k.far_br, k.thick * 0.7, plate_edge)
+	# The frame: slim raked pillars, a thin header and roof struts running back off the corners.
+	k.beam("PillarLeft", sill_far_l, k.far_tl, k.thick * 0.9, plate_edge)
+	k.beam("PillarRight", sill_far_r, k.far_tr, k.thick * 0.9, plate_edge)
+	k.beam("Header", k.far_tl, k.far_tr, k.thick, plate_edge)
+	k.beam("StrutLeft", k.near_tl, k.far_tl, k.thick * 0.9, plate_edge)
+	k.beam("StrutRight", k.near_tr, k.far_tr, k.thick * 0.9, plate_edge)
+	# The mane: a short fringe of spikes along the header, in the mech's main colour.
+	var spikes := 13
 	for i in spikes:
 		var f := (float(i) + 0.5) / spikes
-		var root_l := w_tl_in.lerp(w_tr_in, f - 0.5 / spikes)
-		var root_r := w_tl_in.lerp(w_tr_in, f + 0.5 / spikes)
-		var tip := w_tl_in.lerp(w_tr_in, f) + Vector3(0.0, -0.05 - 0.025 * float(i % 2), 0.04)
+		var root_l := k.far_tl.lerp(k.far_tr, f - 0.5 / spikes)
+		var root_r := k.far_tl.lerp(k.far_tr, f + 0.5 / spikes)
+		var tip := k.far_tl.lerp(k.far_tr, f) + Vector3(0.0, -0.03 - 0.015 * float(i % 2), 0.03)
 		k.tri("ManeSpike", [root_l, root_r, tip], k.primary if i % 2 == 0 else k.primary.darkened(0.2), 3)
-	# Gauges on the lower pillars, facing the pilot.
+	# Gauges along the sills, facing the pilot.
 	for side in [-1.0, 1.0]:
-		var foot := k.at(bx * side, by, d)
-		var head := k.at(tx * side, ty - cut * 1.2, d)
-		for f in [0.22, 0.42]:
-			k.gauge(foot.lerp(head, f) + Vector3(-side * 0.02, 0.0, 0.05), k.thick * 2.6)
+		var near_end := sill_near_l if side < 0.0 else sill_near_r
+		var far_end := sill_far_l if side < 0.0 else sill_far_r
+		k.gauge(near_end.lerp(far_end, 0.3) + Vector3(0.0, -0.05, 0.02), k.thick * 2.4)
 	# Twin throttle levers down at the console's outer corners, outside the readout bays.
 	for side in [-1.0, 1.0]:
 		var base := k.at(side * 0.92, -0.86, k.depth * 0.42)
 		k.lever(base, base + Vector3(-side * 0.01, 0.07, -0.02), k.thick * 0.35, k.accent)
-	for corner in [w_tl_in, w_tr_in, w_tl_down, w_tr_down, k.far_bl, k.far_br]:
-		k.bolt(corner + Vector3(0.0, 0.0, 0.03), k.thick * 2.0)
+	for corner in [k.far_tl, k.far_tr]:
+		k.bolt(corner + Vector3(0.0, 0.0, 0.03), k.thick * 1.6)
 
 
 ## The velociraptor: a narrow, ribbed cab. Thin ribs arch over the roof like a rib cage, slats run

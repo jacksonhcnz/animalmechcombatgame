@@ -323,9 +323,42 @@ func _physics_process(delta: float) -> void:
 	_update_aim()
 	if sniping and (not controls.is_idle_movement() or _dead or not _sniper_online()):
 		set_sniping(false)
+	# A flyer under power is diving, not falling: only a landed one can fall.
+	var falling := -velocity.y if not (is_flying() and not landed) else 0.0
+	var was_down := is_on_floor()
 	_move(delta)
+	if not was_down and is_on_floor():
+		_land_hard(falling)
 	_animate(delta)
 	_handle_fire(delta)
+
+
+## Fall damage: hitting the ground faster than the safe speed hurts the legs (or the mech's
+## fall_parts), more the faster it came down. Only the mech that is really simulated takes it; the
+## damage reaches everyone else like any other hit.
+func _land_hard(speed: float) -> void:
+	var over := speed - Points.fall("safe_speed")
+	if over <= 0.0:
+		return
+	var amount := over * Points.fall("damage_per_speed")
+	for part_id: String in fall_parts():
+		if _dead:
+			return
+		take_hit(part_id, amount)
+
+
+## The parts a hard landing hurts: the mech's "fall_parts" if it lists them, otherwise its legs.
+func fall_parts() -> Array[String]:
+	var parts: Array[String] = []
+	for part_id: Variant in def.get("fall_parts", []):
+		parts.append(str(part_id))
+	if parts.is_empty():
+		for part: Dictionary in def["parts"]:
+			if part.get("kind", "") == "leg":
+				parts.append(str(part["id"]))
+	if parts.is_empty():
+		parts.append("torso")
+	return parts
 
 
 func _animate(delta: float) -> void:

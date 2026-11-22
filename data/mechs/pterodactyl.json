@@ -76,6 +76,7 @@
 		"sway_roll_deg": 7.0,
 		"perch_lift_m": 0.55
 	},
+	"fall_parts": ["talon_l", "torso"],
 	"parts": [
 		{
 			"id": "torso",

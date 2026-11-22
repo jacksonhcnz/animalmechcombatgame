@@ -51,13 +51,13 @@ func _go() -> void:
 	for bearing in range(0, 360, 10):
 		if absf(wrapf(bearing - 315.0, -180.0, 180.0)) < 8.0 or absf(wrapf(bearing - 135.0, -180.0, 180.0)) < 8.0:
 			continue
-		var p := _at(bearing, 472.0)
+		var p := _at(bearing, 722.0)
 		low_rim = minf(low_rim, grid.height_at(p.x, p.y))
 	_check(low_rim > 48.0, "the rim stands high all the way round (lowest %.0f m)" % low_rim)
-	var inner_face := _steepest(grid, _at(30.0, 400.0), _at(30.0, 470.0))
+	var inner_face := _steepest(grid, _at(30.0, 650.0), _at(30.0, 720.0))
 	_check(inner_face > 1.2, "the rim's inside is a cliff (steepest %.2f)" % inner_face)
 	for bearing in [315.0, 135.0]:
-		var floor_at := _at(bearing, 472.0)
+		var floor_at := _at(bearing, 722.0)
 		_check(grid.height_at(floor_at.x, floor_at.y) < 10.0, "the %.0f° tunnel runs through the rim at ground level" % bearing)
 		_check(not grid.blocked_at(floor_at.x, floor_at.y), "the %.0f° tunnel floor is open" % bearing)
 		var covered := false
@@ -76,13 +76,24 @@ func _go() -> void:
 		_check(grid.height_at(b.x, b.y) > 48.0, "the ramp reaches the rim top")
 	_check(absf(grid.height_at(0.0, 0.0)) < 1.0 and not grid.blocked_at(0.0, 0.0), "the town's crossroads is open, level ground")
 
+	# The dunes: a wide ring between the town and the rim, with dunes big enough to hide behind.
+	var dune_low := 999.0
+	var dune_high := -999.0
+	for bearing in range(0, 360, 3):
+		for radius in range(280, 660, 6):
+			var p := _at(bearing, radius)
+			dune_low = minf(dune_low, grid.height_at(p.x, p.y))
+			dune_high = maxf(dune_high, grid.height_at(p.x, p.y))
+	_check(dune_high - dune_low > 10.0, "the dunes rise and fall a long way (%.0f m)" % (dune_high - dune_low))
+	_check(not grid.blocked_at(_at(45.0, 600.0).x, _at(45.0, 600.0).y), "the dunes reach out to 600 m from the middle")
+
 	# Roads: from the town's corners out through each tunnel, clear and smooth.
 	_check(grid.roads.size() == 2, "two roads are laid (%d)" % grid.roads.size())
 	for rd: Dictionary in grid.roads:
 		var points: Array[Vector2] = rd["points"]
 		var a: Vector2 = points[0]
 		var b: Vector2 = points[points.size() - 1]
-		_check(a.length() < 250.0 and b.length() > 400.0, "a road runs from inside the town to beyond the rim")
+		_check(a.length() < 250.0 and b.length() > 650.0, "a road runs from inside the town to beyond the rim")
 		var clear := true
 		var bumpiest := 0.0
 		var steps := int(a.distance_to(b) / 2.0)
@@ -102,7 +113,7 @@ func _go() -> void:
 			var half := Vector2(box.size.x, box.size.z).length() * 0.5
 			if Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) < half - 2.0 + float(rd["width"]) * 0.5:
 				_check(false, "a building stands on the road at %s" % c)
-		var tunnel_mouth := b.normalized() * 472.0
+		var tunnel_mouth := b.normalized() * 722.0
 		_check(Geometry2D.get_closest_point_to_segment(tunnel_mouth, a, b).distance_to(tunnel_mouth) < 1.0, "the road goes through the tunnel")
 
 	# Start zones: on open sand, facing the town.
@@ -122,9 +133,9 @@ func _go() -> void:
 		return not route.is_empty() and Vector2(route[route.size() - 1].x, route[route.size() - 1].z).distance_to(Vector2(to.x, to.z)) < 24.0
 	_check(reach.call(Arena.map_spawn("crater_town", "3", 0).origin), "a route crosses the crater from start 1 to start 3")
 	_check(reach.call(Vector3(0.0, 0.0, -60.0)), "a route leads into the town")
-	var outside := _at(0.0, 575.0)
+	var outside := _at(0.0, 825.0)
 	_check(reach.call(Vector3(outside.x, 0.0, outside.y)), "a route leads out through a tunnel to outside the rim")
-	var rim := _at(0.0, 472.0)
+	var rim := _at(0.0, 722.0)
 	_check(reach.call(Vector3(rim.x, 0.0, rim.y)), "a route leads up a ramp onto the rim top")
 
 	# A real mech: through a tunnel and up a ramp.
@@ -147,7 +158,7 @@ func _go() -> void:
 		_finish()
 		return
 	var mech := me.mech
-	var start := _at(315.0, 400.0)
+	var start := _at(315.0, 650.0)
 	var outward := _at(315.0, 1.0)
 	await _place(mech, Vector3(start.x, 0.0, start.y), atan2(-outward.x, -outward.y), grid)
 	mech.controls.clear()
@@ -159,9 +170,9 @@ func _go() -> void:
 		await physics_frame
 		highest = maxf(highest, mech.global_position.y)
 		out = Vector2(mech.global_position.x, mech.global_position.z).length()
-		if out > 560.0:
+		if out > 810.0:
 			break
-	_check(out > 540.0, "a lion drives out through the tunnel (reached %.0f m from the middle)" % out)
+	_check(out > 790.0, "a lion drives out through the tunnel (reached %.0f m from the middle)" % out)
 	_check(highest < 16.0, "it stays on the tunnel floor, under the roof (highest %.0f m)" % highest)
 
 	var foot: Array = map["slopes"][0]["from"]
