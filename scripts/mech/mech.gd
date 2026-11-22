@@ -23,6 +23,8 @@ signal sound_cue(clip: String, pos: Vector3, team: int)
 signal melee_struck(mount_id: String)
 
 const LAYER_WORLD := 1
+## How far above the mech's feet the third-person camera stays when the pilot looks up (metres).
+const THIRD_CAMERA_CLEARANCE := 2.5
 const LAYER_HITBOX := 2
 const LAYER_MECH := 4
 
@@ -104,6 +106,8 @@ var _aim_pivot: Node3D
 var _aim_base_y: float = 0.0
 var _aim_base: Vector3 = Vector3.ZERO
 var _third_pivot: Node3D
+## How far up the third-person camera swings round before it stays put and tilts (radians).
+var _third_orbit_max: float = PI * 0.5
 var _dead: bool = false
 var _jump_cooldown: float = 0.0
 ## Where the aim pointed in the world last frame, so Halo handling can keep it still while the
@@ -197,6 +201,11 @@ func make_player() -> void:
 	third_person_camera.far = 3000.0
 	var tp: Dictionary = def["third_person"]
 	third_person_camera.position = Vector3(0.0, float(tp.get("height", 4.0)), float(tp["distance"]))
+	# The swing at which the camera comes down to THIRD_CAMERA_CLEARANCE above the feet:
+	# height*cos(p) - distance*sin(p) = clearance - pivot height.
+	var arm := Vector2(float(tp["distance"]), float(tp.get("height", 4.0)))
+	var drop := (THIRD_CAMERA_CLEARANCE - _third_pivot.position.y) / arm.length()
+	_third_orbit_max = maxf(0.0, acos(clampf(drop, -1.0, 1.0)) - atan2(arm.x, arm.y))
 	_third_pivot.add_child(third_person_camera)
 
 	apply_view_rules()
@@ -478,7 +487,12 @@ func _reverse_scale() -> float:
 
 func _apply_aim_pivots() -> void:
 	_aim_pivot.rotation = Vector3(aim_pitch, aim_yaw, 0.0)
-	_third_pivot.rotation = Vector3(aim_pitch, aim_yaw, 0.0)
+	# Looking up, the third-person camera swings down behind the mech only until it is near the
+	# ground (any further and it would go under it); past that it stays put and tilts up on its own.
+	var orbit := minf(aim_pitch, _third_orbit_max)
+	_third_pivot.rotation = Vector3(orbit, aim_yaw, 0.0)
+	if third_person_camera != null:
+		third_person_camera.rotation.x = aim_pitch - orbit
 
 
 ## Seconds of boost in a full tank (flying mechs).

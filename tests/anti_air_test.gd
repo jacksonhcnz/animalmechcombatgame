@@ -1,6 +1,7 @@
 extends SceneTree
 ## The anti-air guns: the flak cannon fires a wide spread of shells that burst near enemies, the
-## AA gun fires very fast but barely scratches heavy armour, so it is for shooting down flyers.
+## AA gun fires very fast but barely scratches heavy armour, so it is for shooting down flyers. Also
+## the shotgun, which fires a tight cluster of pellets.
 
 var _checks := 0
 var _failures := 0
@@ -130,6 +131,36 @@ func _run() -> void:
 			hit_lion += amount
 		_check(hit_lion > 0.0 and hit_lion < 0.5, "a real AA bullet only scratches a lion (%.2f)" % hit_lion)
 		_check(_lost(lion, lion_before) >= 0.0, "and the lion is still standing")
+
+	# The shotgun: a primary that fires a tight cluster of pellets, deadly up close.
+	var shotgun := GameData.get_entry("weapons", "shotgun")
+	for mech_id in ["lion", "velociraptor", "pterodactyl"]:
+		_check(Loadout.options("primary", mech_id).has("shotgun"), "%s can carry the shotgun" % mech_id)
+	_range.start("lion", "standard")
+	await _frames(20)
+	var gunner: Mech = _range.player
+	var main: WeaponState
+	for w in gunner.weapons:
+		if w.slot() == "primary":
+			main = w
+	main.def = shotgun
+	main.ammo = 10
+	var pellets: Array[Vector3] = []
+	gunner.projectile_launched.connect(func(info: Dictionary) -> void: pellets.append(info["vel"]))
+	gunner.controls.clear()
+	gunner.controls.fire_primary = true
+	await _frames(2)
+	gunner.controls.fire_primary = false
+	await _frames(2)
+	_check(pellets.size() == int(shotgun["pellets"]), "one shotgun blast fires %d pellets (%d)" % [int(shotgun["pellets"]), pellets.size()])
+	var cone := 0.0
+	for a in pellets:
+		for b in pellets:
+			cone = maxf(cone, rad_to_deg(a.angle_to(b)))
+	_check(cone > 0.5 and cone <= float(shotgun["spread_deg"]) * 2.0 + 0.01, "the pellets spread, but tightly (%.1f° across)" % cone)
+	_check(float(shotgun["spread_deg"]) < float(flak["spread_deg"]) * 0.5, "a much tighter spread than the flak cannon")
+	var close := float(shotgun["damage"]) * float(shotgun["pellets"]) / float(shotgun["fire_interval"])
+	_check(close >= float(autocannon["damage"]) / float(autocannon["fire_interval"]) * 0.9, "up close, with every pellet hitting, it keeps up with the autocannon (%.0f a second)" % close)
 
 	print("anti_air_test: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)

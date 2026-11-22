@@ -16,6 +16,8 @@ const CRIPPLED_FACTOR := 0.35
 const FACTOR_RATE := 4.0
 const DROOP_RATE := 2.5
 const LOOK_RATE := 7.0
+## How far a head tips up or down to follow the aim, unless its look block says otherwise.
+const LOOK_PITCH_DEG := 40.0
 
 ## Vertical body bob in metres this frame. The cockpit camera follows a share of it.
 var bob_y: float = 0.0
@@ -298,7 +300,9 @@ func _apply_parts(delta: float) -> void:
 			var share := float(look.get("share", 1.0))
 			var rate := float(look.get("speed", LOOK_RATE)) * delta
 			_look_yaw[id] = move_toward(_look_yaw[id], clampf(_mech.aim_yaw, -limit, limit) * share, rate)
-			_look_pitch[id] = move_toward(_look_pitch[id], _mech.aim_pitch * share, rate)
+			# The head tips up and down only so far (pitch_deg); the guns and the view go further.
+			var tilt := deg_to_rad(float(look.get("pitch_deg", LOOK_PITCH_DEG)))
+			_look_pitch[id] = move_toward(_look_pitch[id], clampf(_mech.aim_pitch, -tilt, tilt) * share, rate)
 			rotation.y += _look_yaw[id] * alive
 			rotation.x += _look_pitch[id] * alive
 

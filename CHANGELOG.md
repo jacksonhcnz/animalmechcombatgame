@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.7.4
+
+- **Ground mechs can shoot straight up.** The lion and the velociraptor can now aim all the way up instead of stopping at about 30°, so they can fight back against a pterodactyl overhead. It works with both Halo and tank handling.
+  - The guns and the view go all the way up. The head only tips back so far.
+  - In third person the camera swings down behind the mech as you look up, until it's near the ground. After that it stays put and tilts up, so it never goes underground. The crosshair stays where the shots go.
+- **New weapon: Shotgun** (primary). Fires 8 pellets in a tight cone, once every 0.75 seconds. It hits hard up close (about 75 damage a second if every pellet hits), but the pellets spread out with distance and it's out of reach past 120 m. In the loadout screen for every mech.
+
 ## 0.7.3
 
 - **Two new anti-air weapons**, in the loadout screen for every mech.

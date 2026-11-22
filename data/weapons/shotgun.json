@@ -1,0 +1,30 @@
+{
+	"id": "shotgun",
+	"sound": "flak_shot",
+	"sound_db": -2.0,
+	"name": "Shotgun",
+	"kind": "ranged",
+	"slot": "primary",
+	"damage": 7.0,
+	"pellets": 8,
+	"range": 120.0,
+	"fire_interval": 0.75,
+	"ammo": 70,
+	"weight": 11.0,
+	"ammo_weight": 0.12,
+	"spread_deg": 2.5,
+	"projectile": {"model": "pellet", "speed": 240.0},
+	"tracer_color": "#ffd27f",
+	"muzzle": 2.3,
+	"visual": [
+		{"shape": "box", "size": [0.8, 0.75, 1.2], "pos": [0, 0, 0.55], "tone": "accent"},
+		{"shape": "box", "size": [0.5, 0.3, 0.8], "pos": [0, -0.5, 0.7], "tone": "dark"},
+		{"shape": "cylinder", "size": [0.36, 2.3, 0.36], "pos": [-0.2, 0.1, -1.0], "tone": "metal", "rot_deg": [90, 0, 0]},
+		{"shape": "cylinder", "size": [0.36, 2.3, 0.36], "pos": [0.2, 0.1, -1.0], "tone": "metal", "rot_deg": [90, 0, 0]},
+		{"shape": "cylinder", "size": [0.26, 1.7, 0.26], "pos": [0, -0.22, -0.75], "tone": "dark", "rot_deg": [90, 0, 0]},
+		{"shape": "box", "size": [0.5, 0.36, 0.55], "pos": [0, -0.22, -0.95], "tone": "primary"},
+		{"shape": "box", "size": [0.86, 0.16, 0.14], "pos": [0, 0.1, -2.05], "tone": "dark"},
+		{"shape": "box", "size": [0.08, 0.14, 0.08], "pos": [0, 0.34, -2.0], "tone": "metal"},
+		{"shape": "box", "size": [0.86, 0.12, 0.6], "pos": [0, 0.42, 0.35], "tone": "primary"}
+	]
+}

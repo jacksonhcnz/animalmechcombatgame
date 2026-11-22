@@ -76,6 +76,42 @@ func _run() -> void:
 	_check(raptor.rotation.y == heading, "once lined up the body stops turning")
 	_check(raptor.scope_eye().distance_to(eye) < 0.001, "and the scope holds still (moved %.4f m)" % raptor.scope_eye().distance_to(eye))
 
+	# Ground mechs can aim and shoot straight up (at a flyer overhead), with either handling.
+	for mech_id in ["lion", "velociraptor"]:
+		for halo in [true, false]:
+			range_scene.start(mech_id, "practice")
+			await _frames(30)
+			range_scene.controller.set_physics_process(false)
+			var mech: Mech = range_scene.player
+			mech.controls.clear()
+			mech.controls.steer_to_aim = halo
+			var how := "%s (%s)" % [mech_id, "Halo" if halo else "tank"]
+			for i in 10:
+				mech.controls.aim_pitch_delta = 0.4
+				await _frames(1)
+			await _frames(40)
+			_check(mech.aim_world_dir().y > 0.995, "%s aims straight up (%.1f°)" % [how, rad_to_deg(asin(mech.aim_world_dir().y))])
+			var shots: Array[Vector3] = []
+			mech.projectile_launched.connect(func(info: Dictionary) -> void: shots.append(info["vel"]))
+			mech.controls.fire_primary = true
+			await _frames(6)
+			mech.controls.fire_primary = false
+			_check(not shots.is_empty() and shots[0].normalized().y > 0.97, "%s fires straight up (%s)" % [how, shots[0].normalized() if not shots.is_empty() else "no shot"])
+			var head_tilt := 0.0
+			for id: Variant in mech.animator._look_pitch:
+				head_tilt = maxf(head_tilt, absf(float(mech.animator._look_pitch[id])))
+			_check(head_tilt <= deg_to_rad(40.5), "%s's head tips up only so far (%.0f°)" % [how, rad_to_deg(head_tilt)])
+			if mech_id == "lion" and halo:
+				mech.toggle_view()
+				await _frames(3)
+				await process_frame
+				var cam := mech.third_person_camera
+				_check(cam.global_position.y > mech.global_position.y + 2.0, "looking up, the third-person camera stays above the ground (%.1f m up)" % (cam.global_position.y - mech.global_position.y))
+				_check(-cam.global_basis.z.y > 0.95, "and looks up too")
+				var mark: Vector2 = range_scene.hud.transform * range_scene.hud._crosshair.position
+				_check(mark.distance_to(cam.unproject_position(mech.aim_point())) < 2.0, "the crosshair stays on the aim point")
+				mech.toggle_view()
+
 	DirAccess.remove_absolute(LoadoutStore.path)
 	print("aim_test: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
