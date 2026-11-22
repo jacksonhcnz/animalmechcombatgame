@@ -83,8 +83,8 @@ static func build_canyon(parent: Node3D, map_id: String) -> Canyon.Grid:
 	return grid
 
 
-## Where spawn `index` is at one end of a map ("north" or "south"): a point from the map data,
-## facing the other end.
+## Where spawn `index` is in one of a map's spawn zones ("north" or "south", or a numbered zone on
+## a map with random spawns): a point from the map data, facing the other end or the middle.
 static func map_spawn(map_id: String, end: String, index: int) -> Transform3D:
 	var spawns: Dictionary = Canyon.load_map(map_id)["spawns"][end]
 	var points: Array = spawns["points"]
@@ -94,8 +94,11 @@ static func map_spawn(map_id: String, end: String, index: int) -> Transform3D:
 	var map_def := Canyon.load_map(map_id)
 	if map_def.get("terrain", false):
 		position.y = Canyon.grid_for(map_def).height_at(position.x, position.z)
-	# Forward is -Z: facing north is yaw 0, facing south is yaw PI.
+	# Forward is -Z: facing north is yaw 0, facing south is yaw PI, and facing the middle turns
+	# toward the map's centre.
 	var yaw := PI if str(spawns["facing"]) == "south" else 0.0
+	if str(spawns["facing"]) == "centre":
+		yaw = atan2(position.x, position.z)
 	return Transform3D(Basis(Vector3.UP, yaw), position)
 
 

@@ -2,6 +2,17 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.7.0
+
+- **New map: Crater Town**, from your sketch.
+  - **Town:** in the middle of a round crater, on a grid of streets.
+  - **Sand dunes:** a ring of dunes round the town, with four start points (north, east, south and west).
+  - **Rim:** the crater's raised rim runs all round the outside, with cliff faces and a flat top you can walk along.
+  - **Tunnels:** two of them run out through the rim, north-west and south-east. Each comes out beside a steep ramp that climbs the rim's outside to its top.
+  - **Random starts:** every round the two teams start at two different start points, picked at random.
+  - Computer pilots can find their way everywhere: through the town, out through the tunnels and up onto the rim.
+- **New map features**, for building more maps like this: crater rims, sand dunes, towns, roofed tunnels, straight ramps, per-map ground colours, and numbered start zones with random team starts.
+
 ## 0.6.0
 
 - **A new cockpit for each mech.** Each is built in the mech's own colours, and the console with the HUD stays where it was.

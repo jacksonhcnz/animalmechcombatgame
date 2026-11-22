@@ -413,6 +413,11 @@ func _team_size(team: int) -> int:
 
 
 ## Whether there is anyone to play against: two pilots, or in a round match a pilot on each team.
+## The random start zones in play this round (shuffled once a round) and the round they are for.
+var _zones: Array = []
+var _zone_round := -999
+
+
 func _can_play() -> bool:
 	if _round_mode():
 		return _team_size(1) >= 1 and _team_size(2) >= 1
@@ -425,13 +430,32 @@ func _pick_team() -> int:
 
 
 ## Which end of the map a team starts at this round, "north" or "south". Team 1 starts at the
-## north end, and with swap_ends the teams change ends after every round.
+## north end, and with swap_ends the teams change ends after every round. On a map with random
+## spawns the teams start in two different zones picked at random, afresh every round.
 func _end_for(slot: Slot) -> String:
+	var map_def := Canyon.load_map(rules.map)
+	if map_def.get("random_spawns", false):
+		return _random_zone(slot, map_def)
 	if not _round_mode():
 		return "north" if slot.spawn_index % 2 == 0 else "south"
 	var swapped := rules.swap_ends and round_number > 0 and round_number % 2 == 0
 	var north := (slot.team == 1) != swapped
 	return "north" if north else "south"
+
+
+## The start zone for a pilot on a map with random spawns. In a team round, each team's zone is
+## picked once per round (two different zones). Otherwise pilots are shared round the zones from a
+## random starting zone.
+func _random_zone(slot: Slot, map_def: Dictionary) -> String:
+	var zones: Array = map_def["spawns"].keys()
+	zones.sort()
+	if _zone_round != round_number or _zones.size() != zones.size():
+		_zone_round = round_number
+		_zones = zones.duplicate()
+		_zones.shuffle()
+	if _round_mode() and (slot.team == 1 or slot.team == 2):
+		return str(_zones[slot.team - 1])
+	return str(_zones[slot.spawn_index % _zones.size()])
 
 
 ## Where a pilot's mech starts: a ring spawn on the field, or a spot at their end of a map.

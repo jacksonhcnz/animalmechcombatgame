@@ -33,6 +33,10 @@ class Grid extends RefCounted:
 	var heights: PackedFloat32Array = PackedFloat32Array()
 	## Terrain maps only: the boulders, as boxes.
 	var boulders: Array[AABB] = []
+	## Terrain maps only: the town's buildings, as boxes.
+	var buildings: Array[AABB] = []
+	## Terrain maps only: the slices of rock roofing the tunnels, each [Transform3D, size].
+	var roofs: Array = []
 
 	func at(i: int, j: int) -> int:
 		if i < 0 or j < 0 or i >= nx or j >= nz:
@@ -160,10 +164,18 @@ static func validate(map_id: String) -> Array[String]:
 				p.append("%s: every island needs at least 3 points" % tag)
 				return p
 	var grid := grid_for(def)
-	for end in ["north", "south"]:
+	# Most maps have a team spawn at each end, "north" and "south". A map with "random_spawns"
+	# has any number of start zones (at least two), and each round the teams get two of them
+	# picked at random.
+	var zones: Array = ["north", "south"]
+	if def.get("random_spawns", false):
+		zones = def.get("spawns", {}).keys()
+		if zones.size() < 2:
+			p.append("%s: random_spawns needs at least 2 spawn zones" % tag)
+	for end in zones:
 		var spawns: Variant = def.get("spawns", {}).get(end)
-		if not (spawns is Dictionary and ["north", "south"].has(str(spawns.get("facing", ""))) and spawns.get("points") is Array):
-			p.append("%s: spawns.%s needs facing (north or south) and points" % [tag, end])
+		if not (spawns is Dictionary and ["north", "south", "centre"].has(str(spawns.get("facing", ""))) and spawns.get("points") is Array):
+			p.append("%s: spawns.%s needs facing (north, south or centre) and points" % [tag, end])
 			continue
 		if spawns["points"].size() < 4:
 			p.append("%s: spawns.%s needs at least 4 points, one for each pilot of a team" % [tag, end])

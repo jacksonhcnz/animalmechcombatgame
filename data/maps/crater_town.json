@@ -1,0 +1,35 @@
+{
+ "id": "crater_town",
+ "name": "Crater Town",
+ "notes": "Traced from the designer's top-down sketch: a town in the middle of a round crater, a ring of sand dunes round it with four start points (1 north, 2 east, 3 south, 4 west), and the crater's raised rim all round the outside. Two tunnels run out through the rim, north-west and south-east, each to a steep ramp that climbs the rim's outer face to its top. Every round the two teams start at two different start points picked at random. x and z are metres from the middle; z runs from north (-) to south (+).",
+ "terrain": true,
+ "random_spawns": true,
+ "cell": 8,
+ "size": [1320, 1320],
+ "ground": {"roll": 2, "wavelength": 90, "seed": 23},
+ "edge": {"width": 50, "height": 70},
+ "colors": {
+  "floor": ["#d6b067", "#d3ac62", "#d9b46c", "#d1aa60"],
+  "high": ["#4a4744", "#524e4a", "#45423f"],
+  "rock": ["#5e5953", "#6b655d", "#57524c", "#625c55"],
+  "town": ["#9a9a96", "#a3a39e", "#93938f"],
+  "buildings": ["#b9b6ae", "#c4c0b6", "#a9a69f", "#d0ccc2", "#8f8c86"]
+ },
+ "crater": {"x": 0, "z": 0, "inner": 425, "top": [455, 490], "outer": 520, "height": 56},
+ "dunes": {"inner": 262, "outer": 418, "height": 7, "wavelength": 64, "seed": 4},
+ "town": {"radius": 250, "avenue": 32, "street": 24, "streets_at": 125, "height": [10, 30], "seed": 9},
+ "tunnels": [
+  {"from": [-279.3, -279.3], "to": [-387.5, -387.5], "width": 44, "clearance": 18},
+  {"from": [279.3, 279.3], "to": [387.5, 387.5], "width": 44, "clearance": 18}
+ ],
+ "slopes": [
+  {"from": [-449.8, -326.8], "to": [-427.8, -208.7], "width": 32, "from_height": 0, "to_height": 56},
+  {"from": [449.8, 326.8], "to": [427.8, 208.7], "width": 32, "from_height": 0, "to_height": 56}
+ ],
+ "spawns": {
+  "1": {"facing": "centre", "points": [[-28.0, -298.7], [0.0, -300.0], [28.0, -298.7], [-28.0, -338.8], [0.0, -340.0], [28.0, -338.8]]},
+  "2": {"facing": "centre", "points": [[298.7, -28.0], [300.0, 0.0], [298.7, 28.0], [338.8, -28.0], [340.0, 0.0], [338.8, 28.0]]},
+  "3": {"facing": "centre", "points": [[28.0, 298.7], [0.0, 300.0], [-28.0, 298.7], [28.0, 338.8], [0.0, 340.0], [-28.0, 338.8]]},
+  "4": {"facing": "centre", "points": [[-298.7, 28.0], [-300.0, 0.0], [-298.7, -28.0], [-338.8, 28.0], [-340.0, 0.0], [-338.8, -28.0]]}
+ }
+}

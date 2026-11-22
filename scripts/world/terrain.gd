@@ -2,7 +2,10 @@ class_name Terrain
 extends RefCounted
 ## Builds a terrain map from its data file (a map with "terrain": true): rolling ground with
 ## mesas of different heights, each with steep cliffs and one or more ramps up, dry washes cut
-## into the ground, a wall rising round the edge and fields of blocky boulders for cover.
+## into the ground, a wall rising round the edge and fields of blocky boulders for cover. A map
+## can also have a crater (a raised ring of rock with cliff faces), a ring of sand dunes, a town
+## of buildings on a grid of streets, tunnels cut through high ground (with a rock roof over
+## them) and straight ramps ("slopes"), and its own ground colours.
 ##
 ## Everything comes from the numbers in the data file, so the server and every client build
 ## the same ground. Heights are worked out at the corners of a grid of square cells (`cell`
@@ -15,6 +18,10 @@ const CLIFF_SLOPE := 0.8
 ## Ground above this height counts as high ground and gets the lighter top greens.
 const HIGH_GROUND := 14.0
 const BOULDER_TANS: Array[String] = ["#9c7a4a", "#8b6c40", "#a8865a"]
+
+## The map's own ground colours ("colors" in its data), while it is being drawn.
+static var _style: Dictionary = {}
+static var _town_radius := -1.0
 
 
 ## Works out the heights and the blocked cells.
@@ -42,7 +49,96 @@ static func rasterize(map_def: Dictionary) -> Canyon.Grid:
 			if _cell_slope(grid, i, j) > CLIFF_SLOPE:
 				grid.raised[j * grid.nx + i] = 1
 	_place_boulders(grid, map_def)
+	_place_buildings(grid, map_def)
+	_roof_tunnels(grid, map_def, shape)
 	return grid
+
+
+## Lays out the town: buildings on lots between a grid of streets (a wide avenue through the
+## middle each way, and a street either side), inside the town's circle. The streets are wide
+## enough for computer pilots to route along. Each building blocks the cells under it.
+static func _place_buildings(grid: Canyon.Grid, map_def: Dictionary) -> void:
+	var town: Dictionary = map_def.get("town", {})
+	if town.is_empty():
+		return
+	var radius := float(town["radius"])
+	var avenue := float(town.get("avenue", 32.0))
+	var street := float(town.get("street", 24.0))
+	var at := float(town.get("streets_at", radius * 0.5))
+	var heights: Array = town.get("height", [10, 30])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(town.get("seed", 1))
+	# The stretches between streets, along each axis.
+	var spans: Array[Vector2] = [
+		Vector2(-radius, -at - street * 0.5), Vector2(-at + street * 0.5, -avenue * 0.5),
+		Vector2(avenue * 0.5, at - street * 0.5), Vector2(at + street * 0.5, radius),
+	]
+	var alley := 8.0
+	for sx in spans:
+		for sz in spans:
+			# Each block is split into a two-by-two of lots with narrow alleys between.
+			var mid_x := (sx.x + sx.y) * 0.5
+			var mid_z := (sz.x + sz.y) * 0.5
+			for lot_x in [Vector2(sx.x, mid_x - alley * 0.5), Vector2(mid_x + alley * 0.5, sx.y)]:
+				for lot_z in [Vector2(sz.x, mid_z - alley * 0.5), Vector2(mid_z + alley * 0.5, sz.y)]:
+					var lo := Vector2(lot_x.x + 2.0, lot_z.x + 2.0)
+					var hi := Vector2(lot_x.y - 2.0, lot_z.y - 2.0)
+					if hi.x - lo.x < 8.0 or hi.y - lo.y < 8.0:
+						continue
+					var inside := true
+					for corner in [lo, hi, Vector2(lo.x, hi.y), Vector2(hi.x, lo.y)]:
+						if corner.length() > radius - 10.0:
+							inside = false
+					if not inside or rng.randf() < 0.12:
+						continue  # outside the town, or an empty lot
+					var tall := rng.randf_range(float(heights[0]), float(heights[1]))
+					var ground := grid.height_at((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5)
+					grid.buildings.append(AABB(Vector3(lo.x, ground - 1.0, lo.y), Vector3(hi.x - lo.x, tall + 1.0, hi.y - lo.y)))
+					# Now and then a smaller block on top, so the skyline is not all flat roofs.
+					if rng.randf() < 0.35:
+						var inset := Vector2(hi.x - lo.x, hi.y - lo.y) * 0.25
+						grid.buildings.append(AABB(Vector3(lo.x + inset.x, ground + tall - 0.5, lo.y + inset.y), Vector3(hi.x - lo.x - inset.x * 2.0, rng.randf_range(4.0, 10.0), hi.y - lo.y - inset.y * 2.0)))
+	for box in grid.buildings:
+		_block_cells(grid, box)
+
+
+static func _block_cells(grid: Canyon.Grid, box: AABB) -> void:
+	var i0 := int(floor((box.position.x - grid.x0) / grid.cell))
+	var i1 := int(floor((box.end.x - grid.x0) / grid.cell))
+	var j0 := int(floor((box.position.z - grid.z0) / grid.cell))
+	var j1 := int(floor((box.end.z - grid.z0) / grid.cell))
+	for j in range(maxi(0, j0), mini(grid.nz - 1, j1) + 1):
+		for i in range(maxi(0, i0), mini(grid.nx - 1, i1) + 1):
+			grid.raised[j * grid.nx + i] = 1
+
+
+## Roofs each tunnel with slices of rock from its headroom up to where the ground would be
+## without the tunnel, so the high ground above stays whole and can be walked over.
+static func _roof_tunnels(grid: Canyon.Grid, map_def: Dictionary, shape: _Shape) -> void:
+	for tunnel: Dictionary in shape.tunnels:
+		var from: Vector2 = tunnel["from"]
+		var to: Vector2 = tunnel["to"]
+		var along := to - from
+		var dir := along.normalized()
+		var side := Vector2(-dir.y, dir.x)
+		var floor_y: float = tunnel["floor"]
+		var underside := floor_y + float(tunnel["clearance"])
+		# Wide enough to cover the cut's steep walls as well, out to a cell beyond.
+		var span := float(tunnel["width"]) + grid.cell * 2.5
+		var step := 4.0
+		var yaw := atan2(dir.x, dir.y)
+		var s := 0.0
+		while s <= along.length():
+			var p := from + dir * s
+			var top := shape.natural(p.x, p.y)
+			for k in [-0.5, 0.5]:
+				var q: Vector2 = p + side * span * k
+				top = maxf(top, shape.natural(q.x, q.y))
+			if top > underside + 1.0:
+				var size := Vector3(span, top - underside, step + 0.3)
+				var centre := Vector3(p.x, underside + size.y * 0.5, p.y)
+				grid.roofs.append([Transform3D(Basis(Vector3.UP, yaw), centre), size])
+			s += step
 
 
 ## The steepest rise over run across one cell.
@@ -67,8 +163,8 @@ static func _place_boulders(grid: Canyon.Grid, map_def: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(spec.get("seed", 1))
 	var keep_clear: Array[Vector2] = []
-	for end in ["north", "south"]:
-		for point: Array in map_def.get("spawns", {}).get(end, {}).get("points", []):
+	for zone: Dictionary in map_def.get("spawns", {}).values():
+		for point: Array in zone.get("points", []):
 			keep_clear.append(Vector2(float(point[0]), float(point[1])))
 	var field_seed := float(int(spec.get("seed", 1)) % 1000)
 	var tries := 0
@@ -105,18 +201,14 @@ static func _place_boulders(grid: Canyon.Grid, map_def: Dictionary) -> void:
 			var at := Vector3(x, low - 1.0, z) + side
 			grid.boulders.append(AABB(at - Vector3(small * 0.5, 0.0, small * 0.5), Vector3(small, small * 0.8 + (ground - low) + 1.0, small)))
 	for box in grid.boulders:
-		var i0 := int(floor((box.position.x - grid.x0) / grid.cell))
-		var i1 := int(floor((box.end.x - grid.x0) / grid.cell))
-		var j0 := int(floor((box.position.z - grid.z0) / grid.cell))
-		var j1 := int(floor((box.end.z - grid.z0) / grid.cell))
-		for j in range(maxi(0, j0), mini(grid.nz - 1, j1) + 1):
-			for i in range(maxi(0, i0), mini(grid.nx - 1, i1) + 1):
-				grid.raised[j * grid.nx + i] = 1
+		_block_cells(grid, box)
 
 
 ## Builds the drawn ground, the boulders and a static body to stand on.
 static func build(parent: Node3D, map_def: Dictionary) -> Canyon.Grid:
 	var grid := Canyon.grid_for(map_def)
+	_style = map_def.get("colors", {})
+	_town_radius = float(map_def.get("town", {}).get("radius", -1.0))
 	var positions := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -136,6 +228,13 @@ static func build(parent: Node3D, map_def: Dictionary) -> Canyon.Grid:
 				_triangle(positions, normals, colors, faces, p10, p01, p11, i, j)
 	for k in grid.boulders.size():
 		_box(positions, normals, colors, faces, grid.boulders[k], Color(BOULDER_TANS[k % BOULDER_TANS.size()]))
+	var building_tones: Array = _style.get("buildings", ["#b9b6ae", "#c4c0b6", "#a9a69f"])
+	for k in grid.buildings.size():
+		_box(positions, normals, colors, faces, grid.buildings[k], Color(building_tones[(k * 7) % building_tones.size()]))
+	var rock_tones: Array = _style.get("rock", Canyon.ROCK_TANS)
+	for k in grid.roofs.size():
+		var roof: Array = grid.roofs[k]
+		_turned_box(positions, normals, colors, faces, roof[0], roof[1], Color(rock_tones[k % rock_tones.size()]))
 
 	var body := StaticBody3D.new()
 	body.name = "Canyon"
@@ -165,6 +264,28 @@ static func build(parent: Node3D, map_def: Dictionary) -> Canyon.Grid:
 	return grid
 
 
+## A flat-coloured box turned about the vertical (a slice of tunnel roof), with its underside too.
+static func _turned_box(positions: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, faces: PackedVector3Array, place: Transform3D, size: Vector3, color: Color) -> void:
+	var h := size * 0.5
+	var c: Array[Vector3] = []
+	for corner in [Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, -h.y, h.z), Vector3(-h.x, -h.y, h.z),
+			Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z)]:
+		c.append(place * corner)
+	var b := place.basis
+	var sides := [
+		[[4, 5, 6, 7], b.y, 0.0], [[0, 3, 2, 1], -b.y, 0.45],
+		[[0, 4, 7, 3], -b.x, 0.12], [[1, 2, 6, 5], b.x, 0.12],
+		[[0, 1, 5, 4], -b.z, 0.2], [[3, 7, 6, 2], b.z, 0.06],
+	]
+	for side: Array in sides:
+		var k: Array = side[0]
+		var normal: Vector3 = side[1]
+		var shade := color.darkened(float(side[2]))
+		_emit(positions, normals, colors, c[k[0]], c[k[1]], c[k[2]], normal, shade)
+		_emit(positions, normals, colors, c[k[0]], c[k[2]], c[k[3]], normal, shade)
+		faces.append_array(PackedVector3Array([c[k[0]], c[k[1]], c[k[2]], c[k[0]], c[k[2]], c[k[3]]]))
+
+
 static func _point(grid: Canyon.Grid, i: int, j: int) -> Vector3:
 	return Vector3(grid.x0 + float(i) * grid.cell, grid.corner(i, j), grid.z0 + float(j) * grid.cell)
 
@@ -177,10 +298,14 @@ static func _triangle(positions: PackedVector3Array, normals: PackedVector3Array
 	var height := (a.y + b.y + c.y) / 3.0
 	var color: Color
 	if normal.y < 1.0 / sqrt(1.0 + CLIFF_SLOPE * CLIFF_SLOPE) + 0.08:
-		# Rock face, in layers of tan.
-		color = Color(Canyon.ROCK_TANS[(int(floor(height / Canyon.LAYER_HEIGHT)) + floori(Canyon._hash(floori(i / 6.0), floori(j / 6.0)) / 300.0)) % Canyon.ROCK_TANS.size()])
+		# Rock face, in layers.
+		var rock: Array = _style.get("rock", Canyon.ROCK_TANS)
+		color = Color(rock[(int(floor(height / Canyon.LAYER_HEIGHT)) + floori(Canyon._hash(floori(i / 6.0), floori(j / 6.0)) / 300.0)) % rock.size()])
 	else:
-		var tones: Array[String] = Canyon.TOP_GREENS if height > HIGH_GROUND else Canyon.FLOOR_GREENS
+		var tones: Array = _style.get("high", Canyon.TOP_GREENS) if height > HIGH_GROUND else _style.get("floor", Canyon.FLOOR_GREENS)
+		var middle := (a + b + c) / 3.0
+		if _town_radius > 0.0 and Vector2(middle.x, middle.z).length() < _town_radius + 6.0 and _style.has("town"):
+			tones = _style["town"]
 		color = Color(tones[Canyon._hash(floori(i / float(Canyon.PATCH)), floori(j / float(Canyon.PATCH))) % tones.size()])
 		# A little shading on slopes so the roll of the ground reads.
 		color = color.darkened((1.0 - normal.y) * 0.9)
@@ -244,6 +369,25 @@ static func validate(def: Dictionary, tag: String) -> Array[String]:
 	for wash: Variant in def.get("washes", []):
 		if not (wash is Dictionary and wash.get("points") is Array and wash["points"].size() >= 2):
 			p.append("%s: every wash needs at least 2 points" % tag)
+	var crater: Variant = def.get("crater", {})
+	if crater is Dictionary and not crater.is_empty():
+		if not (crater.has_all(["x", "z", "inner", "top", "outer", "height"]) and crater["top"] is Array and crater["top"].size() == 2):
+			p.append("%s: a crater needs x, z, inner, top [from, to], outer and height" % tag)
+		elif not (float(crater["inner"]) < float(crater["top"][0]) and float(crater["top"][0]) <= float(crater["top"][1]) and float(crater["top"][1]) < float(crater["outer"])):
+			p.append("%s: a crater's radii must go inner < top < outer" % tag)
+	var town: Variant = def.get("town", {})
+	if town is Dictionary and not town.is_empty() and float(town.get("radius", 0.0)) <= 0.0:
+		p.append("%s: a town needs a radius" % tag)
+	for tunnel: Variant in def.get("tunnels", []):
+		if not (tunnel is Dictionary and tunnel.has_all(["from", "to", "width", "clearance"])):
+			p.append("%s: every tunnel needs from, to, width and clearance" % tag)
+	for slope: Variant in def.get("slopes", []):
+		if not (slope is Dictionary and slope.has_all(["from", "to", "width", "to_height"])):
+			p.append("%s: every slope needs from, to, width and to_height" % tag)
+		else:
+			var run := Vector2(float(slope["from"][0]), float(slope["from"][1])).distance_to(Vector2(float(slope["to"][0]), float(slope["to"][1])))
+			if run * 0.7 < absf(float(slope["to_height"]) - float(slope.get("from_height", 0.0))):
+				p.append("%s: a slope %.0f m long is too steep to walk up" % [tag, run])
 	return p
 
 
@@ -259,6 +403,13 @@ class _Shape extends RefCounted:
 	var half_x := 0.0
 	var half_z := 0.0
 	var tallest := 0.0
+	var crater: Dictionary = {}
+	var dunes: Dictionary = {}
+	var town_radius := -1.0
+	## Each tunnel: {from, to (Vector2), width, clearance, floor}.
+	var tunnels: Array = []
+	## Each slope (a straight ramp): {from, to (Vector2), width, from_height, to_height}.
+	var slopes: Array = []
 
 	func _init(def: Dictionary, hx: float, hz: float) -> void:
 		half_x = hx
@@ -286,14 +437,50 @@ class _Shape extends RefCounted:
 			for point: Array in w["points"]:
 				points.append(Vector2(float(point[0]), float(point[1])))
 			washes.append({"points": points, "width": float(w.get("width", 16.0)), "depth": float(w.get("depth", 4.0))})
+		crater = def.get("crater", {})
+		if not crater.is_empty():
+			tallest = maxf(tallest, float(crater["height"]))
+		dunes = def.get("dunes", {})
+		town_radius = float(def.get("town", {}).get("radius", -1.0))
+		for s: Dictionary in def.get("slopes", []):
+			slopes.append({
+				"from": Vector2(float(s["from"][0]), float(s["from"][1])), "to": Vector2(float(s["to"][0]), float(s["to"][1])),
+				"width": float(s["width"]), "from_height": float(s.get("from_height", 0.0)), "to_height": float(s["to_height"]),
+			})
+		for tn: Dictionary in def.get("tunnels", []):
+			var a := Vector2(float(tn["from"][0]), float(tn["from"][1]))
+			var b := Vector2(float(tn["to"][0]), float(tn["to"][1]))
+			# The floor runs level at the lower of the two ends.
+			tunnels.append({"from": a, "to": b, "width": float(tn["width"]), "clearance": float(tn["clearance"]), "floor": minf(natural(a.x, a.y), natural(b.x, b.y))})
 
+	## The ground's height, with tunnels cut through it: a level floor `width` wide along each
+	## tunnel, with steep walls up to the ground either side.
 	func height(x: float, z: float) -> float:
+		var h := natural(x, z)
+		var p := Vector2(x, z)
+		for tn: Dictionary in tunnels:
+			var a: Vector2 = tn["from"]
+			var b: Vector2 = tn["to"]
+			var t := (p - a).dot(b - a) / (b - a).length_squared()
+			if t < 0.0 or t > 1.0:
+				continue
+			var off := p.distance_to(a.lerp(b, t)) - float(tn["width"]) * 0.5
+			h = minf(h, float(tn["floor"]) + maxf(off, 0.0) * 8.0)
+		return h
+
+	## The ground's height without any tunnels.
+	func natural(x: float, z: float) -> float:
 		var p := Vector2(x, z)
 		var s := ground_seed
 		var base := roll * (0.36 * sin(x / (wave * 0.98) + s) * cos(z / (wave * 1.32)) \
 			+ 0.25 * sin((x + z) / (wave * 0.72) + s * 0.5) \
 			+ 0.42 * (value_noise(x / (wave * 0.6) + s, z / (wave * 0.6)) - 0.5) * 2.0 \
 			+ 0.15 * (value_noise(x / (wave * 0.22), z / (wave * 0.22) + s) - 0.5) * 2.0)
+		var r := p.length()
+		if town_radius > 0.0:
+			# The town stands on level ground.
+			base *= smoothstep(town_radius, town_radius + 30.0, r)
+		base += _dune_height(p)
 		var mesa := 0.0
 		for m: Dictionary in mesas:
 			mesa = maxf(mesa, _mesa_height(m, p))
@@ -302,12 +489,77 @@ class _Shape extends RefCounted:
 			var d := _distance_to_line(p, w["points"])
 			wash = maxf(wash, float(w["depth"]) * exp(-pow(d / (float(w["width"]) * 0.5), 2.0)))
 		var h := base + mesa - wash * (1.0 - smoothstep(2.0, 10.0, mesa))
+		if not crater.is_empty():
+			h = maxf(h, _crater_height(p))
+		for sl: Dictionary in slopes:
+			h = maxf(h, _slope_height(sl, p))
+		# A ramp's own surface wins along its width: where it climbs a steeper face (the outside of
+		# a crater rim, say), it cuts its way in like a road, so it is always as steep as the ramp.
+		for sl: Dictionary in slopes:
+			var on := _slope_surface(sl, p)
+			if not is_nan(on):
+				h = on
 		# The wall round the edge rises over `edge_width` metres.
 		var inside := minf(half_x - absf(x), half_z - absf(z))
 		if inside >= edge_width:
 			return h
 		var wall := edge_height * smoothstep(edge_width, 0.0, inside) + 5.0 * value_noise(x / 18.0, z / 18.0) * smoothstep(edge_width * 0.5, 0.0, inside)
 		return maxf(h, wall)
+
+	## A crater's rim: a ring of rock rising in a cliff from `inner` to the flat top (between the
+	## two `top` radii), falling in another cliff to `outer`.
+	func _crater_height(p: Vector2) -> float:
+		if crater.is_empty():
+			return 0.0
+		var r := p.distance_to(Vector2(float(crater["x"]), float(crater["z"])))
+		var top: Array = crater["top"]
+		var rise := smoothstep(float(crater["inner"]), float(top[0]), r)
+		var fall := 1.0 - smoothstep(float(top[1]), float(crater["outer"]), r)
+		var rim := minf(rise, fall)
+		if rim <= 0.0:
+			return 0.0
+		var angle := atan2(p.y, p.x)
+		# A little roughness along the top, so it does not look turned on a lathe.
+		return float(crater["height"]) * rim + 2.5 * rim * value_noise(angle * 9.0, r / 14.0)
+
+	## Sand dunes in a ring: ridges across the wind, bent by noise, fading out at both edges.
+	func _dune_height(p: Vector2) -> float:
+		if dunes.is_empty():
+			return 0.0
+		var r := p.length()
+		var inner := float(dunes["inner"])
+		var outer := float(dunes["outer"])
+		var fade := smoothstep(inner, inner + 30.0, r) * (1.0 - smoothstep(outer - 30.0, outer, r))
+		if fade <= 0.0:
+			return 0.0
+		var length := float(dunes.get("wavelength", 60.0))
+		var s := float(int(dunes.get("seed", 1)) % 1000) * 3.7
+		var bend := 2.2 * value_noise(p.x / 140.0 + s, p.y / 140.0)
+		var wave_at := sin((p.x * 0.8 + p.y * 0.6) / length * TAU + bend * TAU)
+		var lumps := 0.35 * value_noise(p.x / 35.0, p.y / 35.0 + s)
+		return float(dunes["height"]) * fade * (0.5 + 0.5 * wave_at) * (0.75 + lumps)
+
+	## A straight ramp from one height to another, with steep sides; it carries on level a
+	## little past its top so it meets the ground it climbs onto.
+	func _slope_height(sl: Dictionary, p: Vector2) -> float:
+		var a: Vector2 = sl["from"]
+		var b: Vector2 = sl["to"]
+		var t := (p - a).dot(b - a) / (b - a).length_squared()
+		if t < 0.0 or t > 1.15:
+			return -INF
+		var off := p.distance_to(a.lerp(b, clampf(t, 0.0, 1.0))) - float(sl["width"]) * 0.5
+		var h := lerpf(float(sl["from_height"]), float(sl["to_height"]), minf(t, 1.0))
+		return h - maxf(off, 0.0) * 3.0
+
+	## A ramp's height where `p` is on its running surface (between its ends, within its width),
+	## or NAN off it.
+	func _slope_surface(sl: Dictionary, p: Vector2) -> float:
+		var a: Vector2 = sl["from"]
+		var b: Vector2 = sl["to"]
+		var t := (p - a).dot(b - a) / (b - a).length_squared()
+		if t < 0.0 or t > 1.0 or p.distance_to(a.lerp(b, t)) > float(sl["width"]) * 0.5:
+			return NAN
+		return lerpf(float(sl["from_height"]), float(sl["to_height"]), t)
 
 	func _mesa_height(m: Dictionary, p: Vector2) -> float:
 		var d: Vector2 = p - m["c"]
