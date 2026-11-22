@@ -1,7 +1,7 @@
 {
  "id": "crater_town",
  "name": "Crater Town",
- "notes": "Traced from the designer's top-down sketch: a town in the middle of a round crater, a ring of sand dunes round it with four start points (1 north, 2 east, 3 south, 4 west), and the crater's raised rim all round the outside. Two tunnels run out through the rim, north-west and south-east, each to a steep ramp that climbs the rim's outer face to its top. Every round the two teams start at two different start points picked at random. x and z are metres from the middle; z runs from north (-) to south (+).",
+ "notes": "Traced from the designer's top-down sketch: a town in the middle of a round crater, a ring of sand dunes round it with four start points (1 north, 2 east, 3 south, 4 west), and the crater's raised rim all round the outside. Two tunnels run out through the rim, north-west and south-east, each to a steep ramp that climbs the rim's outer face to its top. A road runs from each of the town's diagonal street corners out across the dunes and through each tunnel. Every round the two teams start at two different start points picked at random. x and z are metres from the middle; z runs from north (-) to south (+).",
  "terrain": true,
  "random_spawns": true,
  "cell": 8,
@@ -13,6 +13,8 @@
   "high": ["#4a4744", "#524e4a", "#45423f"],
   "rock": ["#5e5953", "#6b655d", "#57524c", "#625c55"],
   "town": ["#9a9a96", "#a3a39e", "#93938f"],
+  "road": "#45433f",
+  "road_line": "#e8dcb0",
   "buildings": ["#b9b6ae", "#c4c0b6", "#a9a69f", "#d0ccc2", "#8f8c86"]
  },
  "crater": {"x": 0, "z": 0, "inner": 425, "top": [455, 490], "outer": 520, "height": 56},
@@ -21,6 +23,10 @@
  "tunnels": [
   {"from": [-279.3, -279.3], "to": [-387.5, -387.5], "width": 44, "clearance": 18},
   {"from": [279.3, 279.3], "to": [387.5, 387.5], "width": 44, "clearance": 18}
+ ],
+ "roads": [
+  {"points": [[-125.0, -125.0], [-410.0, -410.0]], "width": 16},
+  {"points": [[125.0, 125.0], [410.0, 410.0]], "width": 16}
  ],
  "slopes": [
   {"from": [-449.8, -326.8], "to": [-427.8, -208.7], "width": 32, "from_height": 0, "to_height": 56},

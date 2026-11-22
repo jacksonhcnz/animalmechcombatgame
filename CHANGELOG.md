@@ -2,6 +2,11 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.7.1
+
+- **Crater Town has roads.** Two roads run from the town's corner streets out across the dunes and through each tunnel to the outside of the rim. They're laid flat through the dunes, so they're a fast, smooth way in and out of town, with a dashed line down the middle.
+- **New map feature: roads**, for other terrain maps. Buildings are kept off them.
+
 ## 0.7.0
 
 - **New map: Crater Town**, from your sketch.

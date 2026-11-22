@@ -48,6 +48,7 @@ static func rasterize(map_def: Dictionary) -> Canyon.Grid:
 		for i in grid.nx:
 			if _cell_slope(grid, i, j) > CLIFF_SLOPE:
 				grid.raised[j * grid.nx + i] = 1
+	grid.roads = shape.roads
 	_place_boulders(grid, map_def)
 	_place_buildings(grid, map_def)
 	_roof_tunnels(grid, map_def, shape)
@@ -89,8 +90,8 @@ static func _place_buildings(grid: Canyon.Grid, map_def: Dictionary) -> void:
 					for corner in [lo, hi, Vector2(lo.x, hi.y), Vector2(hi.x, lo.y)]:
 						if corner.length() > radius - 10.0:
 							inside = false
-					if not inside or rng.randf() < 0.12:
-						continue  # outside the town, or an empty lot
+					if not inside or rng.randf() < 0.12 or _on_road(grid, lo, hi):
+						continue  # outside the town, an empty lot, or a road runs through
 					var tall := rng.randf_range(float(heights[0]), float(heights[1]))
 					var ground := grid.height_at((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5)
 					grid.buildings.append(AABB(Vector3(lo.x, ground - 1.0, lo.y), Vector3(hi.x - lo.x, tall + 1.0, hi.y - lo.y)))
@@ -100,6 +101,16 @@ static func _place_buildings(grid: Canyon.Grid, map_def: Dictionary) -> void:
 						grid.buildings.append(AABB(Vector3(lo.x + inset.x, ground + tall - 0.5, lo.y + inset.y), Vector3(hi.x - lo.x - inset.x * 2.0, rng.randf_range(4.0, 10.0), hi.y - lo.y - inset.y * 2.0)))
 	for box in grid.buildings:
 		_block_cells(grid, box)
+
+
+## Whether a road (with a little room either side) crosses the rectangle from `lo` to `hi`.
+static func _on_road(grid: Canyon.Grid, lo: Vector2, hi: Vector2) -> bool:
+	var centre := (lo + hi) * 0.5
+	var half := (hi - lo).length() * 0.5
+	for rd: Dictionary in grid.roads:
+		if _Shape._distance_to_line(centre, rd["points"]) < half + float(rd["width"]) * 0.5 + 4.0:
+			return true
+	return false
 
 
 static func _block_cells(grid: Canyon.Grid, box: AABB) -> void:
@@ -231,6 +242,7 @@ static func build(parent: Node3D, map_def: Dictionary) -> Canyon.Grid:
 	var building_tones: Array = _style.get("buildings", ["#b9b6ae", "#c4c0b6", "#a9a69f"])
 	for k in grid.buildings.size():
 		_box(positions, normals, colors, faces, grid.buildings[k], Color(building_tones[(k * 7) % building_tones.size()]))
+	_draw_roads(grid, positions, normals, colors)
 	var rock_tones: Array = _style.get("rock", Canyon.ROCK_TANS)
 	for k in grid.roofs.size():
 		var roof: Array = grid.roofs[k]
@@ -262,6 +274,46 @@ static func build(parent: Node3D, map_def: Dictionary) -> Canyon.Grid:
 	body.add_child(mesh)
 	parent.add_child(body)
 	return grid
+
+
+## Draws each road as a strip of tarmac laid just above the ground, following it up and down,
+## with a dashed line down the middle. It is only drawn: the ground underneath is what is walked on.
+static func _draw_roads(grid: Canyon.Grid, positions: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray) -> void:
+	var tarmac := Color(_style.get("road", "#45433f"))
+	var paint := Color(_style.get("road_line", "#e8dcb0"))
+	for rd: Dictionary in grid.roads:
+		var points: Array[Vector2] = rd["points"]
+		var half := float(rd["width"]) * 0.5
+		var walked := 0.0
+		for k in points.size() - 1:
+			var a := points[k]
+			var b := points[k + 1]
+			var dir := (b - a).normalized()
+			var side := Vector2(-dir.y, dir.x)
+			var length := a.distance_to(b)
+			var step := 4.0
+			var s := 0.0
+			while s < length:
+				var s2 := minf(s + step, length)
+				var p0 := a + dir * s
+				var p1 := a + dir * s2
+				_road_quad(grid, positions, normals, colors, p0 - side * half, p0 + side * half, p1 + side * half, p1 - side * half, 0.15, tarmac)
+				# The centre line: 5 m dashes with 5 m gaps.
+				if fmod(walked + s, 10.0) < 5.0:
+					_road_quad(grid, positions, normals, colors, p0 - side * 0.35, p0 + side * 0.35, p1 + side * 0.35, p1 - side * 0.35, 0.2, paint)
+				s = s2
+			walked += length
+
+
+static func _road_quad(grid: Canyon.Grid, positions: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, a: Vector2, b: Vector2, c: Vector2, d: Vector2, lift: float, color: Color) -> void:
+	var corners: Array[Vector3] = []
+	for q in [a, b, c, d]:
+		corners.append(Vector3(q.x, grid.height_at(q.x, q.y) + lift, q.y))
+	var normal := (corners[1] - corners[0]).cross(corners[3] - corners[0]).normalized()
+	if normal.y < 0.0:
+		normal = -normal
+	_emit(positions, normals, colors, corners[0], corners[1], corners[2], normal, color)
+	_emit(positions, normals, colors, corners[0], corners[2], corners[3], normal, color)
 
 
 ## A flat-coloured box turned about the vertical (a slice of tunnel roof), with its underside too.
@@ -381,6 +433,9 @@ static func validate(def: Dictionary, tag: String) -> Array[String]:
 	for tunnel: Variant in def.get("tunnels", []):
 		if not (tunnel is Dictionary and tunnel.has_all(["from", "to", "width", "clearance"])):
 			p.append("%s: every tunnel needs from, to, width and clearance" % tag)
+	for road: Variant in def.get("roads", []):
+		if not (road is Dictionary and road.get("points") is Array and road["points"].size() >= 2):
+			p.append("%s: every road needs at least 2 points" % tag)
 	for slope: Variant in def.get("slopes", []):
 		if not (slope is Dictionary and slope.has_all(["from", "to", "width", "to_height"])):
 			p.append("%s: every slope needs from, to, width and to_height" % tag)
@@ -410,6 +465,8 @@ class _Shape extends RefCounted:
 	var tunnels: Array = []
 	## Each slope (a straight ramp): {from, to (Vector2), width, from_height, to_height}.
 	var slopes: Array = []
+	## Each road: {points (Array[Vector2]), width}.
+	var roads: Array = []
 
 	func _init(def: Dictionary, hx: float, hz: float) -> void:
 		half_x = hx
@@ -441,6 +498,11 @@ class _Shape extends RefCounted:
 		if not crater.is_empty():
 			tallest = maxf(tallest, float(crater["height"]))
 		dunes = def.get("dunes", {})
+		for rd: Dictionary in def.get("roads", []):
+			var points: Array[Vector2] = []
+			for point: Array in rd["points"]:
+				points.append(Vector2(float(point[0]), float(point[1])))
+			roads.append({"points": points, "width": float(rd.get("width", 14.0))})
 		town_radius = float(def.get("town", {}).get("radius", -1.0))
 		for s: Dictionary in def.get("slopes", []):
 			slopes.append({
@@ -480,7 +542,9 @@ class _Shape extends RefCounted:
 		if town_radius > 0.0:
 			# The town stands on level ground.
 			base *= smoothstep(town_radius, town_radius + 30.0, r)
-		base += _dune_height(p)
+		# Roads run level: the dunes and the roll of the ground die away under them.
+		var level := _road_level(p)
+		base = base * (1.0 - level) + _dune_height(p) * (1.0 - level)
 		var mesa := 0.0
 		for m: Dictionary in mesas:
 			mesa = maxf(mesa, _mesa_height(m, p))
@@ -505,6 +569,14 @@ class _Shape extends RefCounted:
 			return h
 		var wall := edge_height * smoothstep(edge_width, 0.0, inside) + 5.0 * value_noise(x / 18.0, z / 18.0) * smoothstep(edge_width * 0.5, 0.0, inside)
 		return maxf(h, wall)
+
+	## 1 on a road, falling to 0 over a shoulder either side, 0 away from roads.
+	func _road_level(p: Vector2) -> float:
+		var level := 0.0
+		for rd: Dictionary in roads:
+			var off := _distance_to_line(p, rd["points"]) - float(rd["width"]) * 0.5
+			level = maxf(level, 1.0 - smoothstep(0.0, 16.0, off))
+		return level
 
 	## A crater's rim: a ring of rock rising in a cliff from `inner` to the flat top (between the
 	## two `top` radii), falling in another cliff to `outer`.

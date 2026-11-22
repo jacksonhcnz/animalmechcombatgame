@@ -76,6 +76,35 @@ func _go() -> void:
 		_check(grid.height_at(b.x, b.y) > 48.0, "the ramp reaches the rim top")
 	_check(absf(grid.height_at(0.0, 0.0)) < 1.0 and not grid.blocked_at(0.0, 0.0), "the town's crossroads is open, level ground")
 
+	# Roads: from the town's corners out through each tunnel, clear and smooth.
+	_check(grid.roads.size() == 2, "two roads are laid (%d)" % grid.roads.size())
+	for rd: Dictionary in grid.roads:
+		var points: Array[Vector2] = rd["points"]
+		var a: Vector2 = points[0]
+		var b: Vector2 = points[points.size() - 1]
+		_check(a.length() < 250.0 and b.length() > 400.0, "a road runs from inside the town to beyond the rim")
+		var clear := true
+		var bumpiest := 0.0
+		var steps := int(a.distance_to(b) / 2.0)
+		for k in steps + 1:
+			var p := a.lerp(b, float(k) / steps)
+			for side: float in [-6.0, 0.0, 6.0]:
+				var q: Vector2 = p + (b - a).normalized().orthogonal() * side
+				if grid.blocked_at(q.x, q.y):
+					clear = false
+			if k > 0:
+				var prev := a.lerp(b, float(k - 1) / steps)
+				bumpiest = maxf(bumpiest, absf(grid.height_at(p.x, p.y) - grid.height_at(prev.x, prev.y)) / 2.0)
+		_check(clear, "nothing stands on the road")
+		_check(bumpiest < 0.2, "the road runs smooth, with no dunes across it (steepest %.2f)" % bumpiest)
+		for box: AABB in grid.buildings:
+			var c := Vector2(box.get_center().x, box.get_center().z)
+			var half := Vector2(box.size.x, box.size.z).length() * 0.5
+			if Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) < half - 2.0 + float(rd["width"]) * 0.5:
+				_check(false, "a building stands on the road at %s" % c)
+		var tunnel_mouth := b.normalized() * 472.0
+		_check(Geometry2D.get_closest_point_to_segment(tunnel_mouth, a, b).distance_to(tunnel_mouth) < 1.0, "the road goes through the tunnel")
+
 	# Start zones: on open sand, facing the town.
 	for zone in ["1", "2", "3", "4"]:
 		var spot := Arena.map_spawn("crater_town", zone, 0)

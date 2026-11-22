@@ -37,6 +37,8 @@ class Grid extends RefCounted:
 	var buildings: Array[AABB] = []
 	## Terrain maps only: the slices of rock roofing the tunnels, each [Transform3D, size].
 	var roofs: Array = []
+	## Terrain maps only: the roads, each {points: Array[Vector2], width}.
+	var roads: Array = []
 
 	func at(i: int, j: int) -> int:
 		if i < 0 or j < 0 or i >= nx or j >= nz:
