@@ -50,6 +50,12 @@ var server_name: String = ""
 var max_players: int = 2
 var port: int = NetProtocol.DEFAULT_PORT
 var mechs_root: Node3D
+## The ground of a terrain map, for putting back a mech that has somehow got under it.
+var _ground: Canyon.Grid
+var _ground_map: String = ""
+## How far under the ground a mech must be before it is put back on top (metres): well below
+## anything a tunnel or a dip in the ground could explain.
+const FALLEN_DEPTH := 12.0
 var hud: Hud
 var controller: PlayerController
 var phase: Phase = Phase.WAITING
@@ -233,6 +239,7 @@ func _controls_open() -> bool:
 
 func _server_tick(delta: float) -> void:
 	_clock += delta
+	_rescue_fallen()
 	if phase == Phase.ACTIVE:
 		_run_pilots(delta)
 	match phase:
@@ -574,6 +581,28 @@ func _paint_for(slot: Slot) -> String:
 
 
 ## Creates (or re-creates) the real mech for a pilot at a spawn point.
+## A safety net: a mech that has got under the ground of a terrain map (the ground is a single
+## surface, so nothing stops it once it is through) is put straight back on top where it is.
+func _rescue_fallen() -> void:
+	if rules == null or rules.map == "field":
+		return
+	if _ground_map != rules.map:
+		_ground_map = rules.map
+		var map_def := Canyon.load_map(rules.map)
+		_ground = Canyon.grid_for(map_def) if map_def.get("terrain", false) else null
+	if _ground == null:
+		return
+	for slot: Slot in _slots.values():
+		var mech := slot.mech
+		if mech == null or not is_instance_valid(mech) or mech.remote_mode:
+			continue
+		var at := mech.global_position
+		var ground := _ground.height_at(at.x, at.z)
+		if at.y < ground - FALLEN_DEPTH:
+			mech.velocity = Vector3.ZERO
+			mech.global_position = Vector3(at.x, ground + mech.spawn_height(), at.z)
+
+
 func _spawn_mech(slot: Slot, spawn_index: int) -> void:
 	_remove_mech(slot)
 	var mech := Mech.create(slot.mech_id, rules, slot.loadout, _paint_for(slot))

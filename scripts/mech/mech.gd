@@ -23,6 +23,9 @@ signal sound_cue(clip: String, pos: Vector3, team: int)
 signal melee_struck(mount_id: String)
 
 const LAYER_WORLD := 1
+## Mechs start this far above the ground and drop onto it (well within a safe landing), so none
+## can start caught in it.
+const SPAWN_DROP := 2.0
 ## How far free look turns the view from the aim, left or right and up or down (radians).
 const LOOK_YAW_LIMIT := deg_to_rad(135.0)
 const LOOK_PITCH_LIMIT := deg_to_rad(75.0)
@@ -189,7 +192,12 @@ func can_jump() -> bool:
 func spawn_height() -> float:
 	if is_flying() and not landed:
 		return float(def["base"].get("spawn_height", 15.0))
-	return 0.3
+	# Standing: high enough that the whole collision box starts just above the ground. The
+	# pterodactyl's box hangs below its middle; started inside the ground on a slope it could be
+	# pushed down through it instead of up.
+	var collider: Dictionary = def["collider"]
+	var bottom := _vec3(collider["center"]).y - _vec3(collider["size"]).y * 0.5
+	return 0.3 + SPAWN_DROP + maxf(0.0, -bottom)
 
 
 ## Turns this mech into the local player: creates the cameras and makes one current.

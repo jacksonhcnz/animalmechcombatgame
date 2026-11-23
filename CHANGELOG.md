@@ -2,6 +2,11 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.7.7
+
+- **Fixed: the pterodactyl could start stuck under the ground on Crater Town.** Mechs now start 2 m higher and drop onto the ground (a safe landing, no damage). The pterodactyl's start height also allows for its collision box hanging below its middle, so it never starts partly in the ground.
+- **Safety net:** if a mech ever gets more than 12 m under the ground on a terrain map, it's put straight back on top.
+
 ## 0.7.6
 
 - **Free look.** Hold Left Alt (D-pad up on a gamepad) and the mouse or right stick turns your view without moving your aim, so you can check around you while your guns stay on target. Let go and the view swings back to your aim.

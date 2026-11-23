@@ -74,7 +74,8 @@ func start(mech_id: String, new_ruleset_id: String) -> void:
 	player.team = 1
 	player.altitude_limit = ALTITUDE_LIMIT
 	_mechs_root.add_child(player)
-	player.global_position = Vector3(0.0, player.spawn_height(), 40.0)
+	# The range floor is flat: no need for a match's drop onto the ground.
+	player.global_position = Vector3(0.0, player.spawn_height() - Mech.SPAWN_DROP, 40.0)
 	player.make_player()
 	player.destroyed.connect(_on_player_destroyed)
 	controller.mech = player
@@ -163,7 +164,7 @@ func _spawn_target(spec: Array) -> void:
 	_mechs_root.add_child(target)
 	if spec[3] > 0.0:
 		target.landed = false  # placed in the air: it flies rather than standing on the ground
-	var height: float = spec[3] if spec[3] > 0.0 else target.spawn_height()
+	var height: float = spec[3] if spec[3] > 0.0 else target.spawn_height() - Mech.SPAWN_DROP
 	target.global_position = Vector3(spec[1], height, spec[2])
 	target.rotation.y = PI
 	targets.append(target)
