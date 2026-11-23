@@ -38,19 +38,7 @@
 		0.3,
 		-0.2
 	],
-	"cockpit_frame": {
-		"style": "lion",
-		"distance": 1.2,
-		"top": [
-			0.97,
-			0.86
-		],
-		"bottom": [
-			0.43,
-			-0.42
-		],
-		"beam": 0.06
-	},
+	"cockpit_frame": {},
 	"third_person": {
 		"height": 4.0,
 		"distance": 18.0

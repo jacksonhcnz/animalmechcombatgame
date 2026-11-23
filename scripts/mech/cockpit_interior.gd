@@ -1,370 +1,175 @@
 class_name CockpitInterior
-extends RefCounted
-## Builds the inside of a mech's cockpit, seen from the pilot's seat. Every mech has its own
-## cockpit, picked by "style" in its "cockpit_frame" data:
-##   "lion"        an open hunter's canopy: low armoured sills, slim raked pillars and a thin header
-##                 high up, a fringe of mane spikes along the header, gauges on the sills and twin
-##                 throttle levers.
-##   "raptor"      a narrow stalker's cab: a rib-cage roof, feather slats down the walls, the sniper
-##                 scope's periscope eyepiece at the top, side joysticks and a lit console strip.
-##   "pterodactyl" a fighter canopy: curved canopy bows instead of a header beam, canopy rails and a
-##                 throttle, with the beak out ahead like an aircraft's nose
-##                 (see "nose" below, built by Mech).
-##   "frame"       (or no style) the plain frame: header, pillars and roof struts.
-## All of them share the console at the bottom: it slopes up from the screen's lower corners to
-## the base of the windscreen, with two darker bays where the HUD readouts sit (see Hud).
+extends Node3D
+## The inside of a mech's cockpit, seen from the pilot's seat: the cockpit pod model
+## (assets/models/cockpit.glb, made in Blender), the same for every mech. It has a blue hull with
+## a big windscreen and side and roof windows, the seat, side consoles with throttle grips and a
+## centre console with switches and gauges.
 ##
-## The numbers come from "cockpit_frame", as fractions of the screen (1 is the screen edge,
-## measured from the centre): "top" is [half width, height] of the windscreen's top corners,
-## "bottom" is [half width, height] of its bottom corners (height below the centre, so
-## negative), "distance" is how far ahead the windscreen sits, and "beam" is the thickness of
-## the structure. "nose" (optional) fixes a copy of one of the mech's own parts ahead of the
-## pilot: {"part", "pos" in cockpit space, "rot_deg", "scale"}. Nothing is ever built over the
-## middle of the view, round the crosshair.
+## The pod is drawn in a little scene of its own (its own world, light and camera at the pilot's
+## eyes) and laid over the view, below the HUD, like a picture with see-through windows. So the
+## ground and the mech's own body never poke through it, and it stays fixed on the screen while the
+## pilot looks around, as the old drawn cockpits did. It only needs drawing again when the window
+## changes size or it comes back into view.
+##
+## From the mech's "cockpit_frame" data:
+##   "eye"  (optional) where the pilot's eyes are in the model, in Blender's coordinates
+##          [x right, y forward is negative, z up], EYE unless set. Moving it forward opens up
+##          the view; moving it back shows more of the cockpit.
+##   "nose" (optional) a copy of one of the mech's own parts fixed out ahead of the pilot, like an
+##          aircraft's nose (the pterodactyl's beak). Mech builds it and it goes into the pod's
+##          scene (add_nose), out past the windscreen and drawn with the cockpit.
 
-## How far in front of the eyes the near ends of the roof struts and console start.
-const NEAR := 0.3
-## The reference screen shape. The frame is laid out for this and the sides fall off-screen on
-## narrower windows.
-const ASPECT := 16.0 / 9.0
+const MODEL := "res://assets/models/cockpit.glb"
+## Just in front of the headrest, at head height, in Blender's coordinates.
+const EYE := Vector3(0.0, -0.2, 1.6)
+## Matches the cockpit camera, so the pod lines up with the world seen through it.
 const CAMERA_FOV_DEG := 80.0
-const STYLES: Array[String] = ["frame", "lion", "raptor", "pterodactyl"]
+## The HUD readouts sit on the lower part of the screen, over the console, from this far down.
+const CONSOLE_TOP := 0.74
+## Where the HUD's health and weapon readouts sit across the screen in cockpit view (from, to as
+## fractions of the width): over the side consoles, leaving the centre console clear.
+const READOUTS_LEFT := Vector2(0.08, 0.38)
+const READOUTS_RIGHT := Vector2(0.62, 0.92)
+## Drawn under the HUD (layer 1) and every menu.
+const LAYER := -1
+
+var eye: Vector3 = EYE
+var _layer: CanvasLayer
+var _view: SubViewport
+var _camera: Camera3D
+var _pod: Node3D
 
 
-## Where a screen position (x and y in -1..1 from the centre) lands at a depth, in cockpit space.
-static func screen_point(nx: float, ny: float, depth: float) -> Vector3:
-	var half_height := tan(deg_to_rad(CAMERA_FOV_DEG) * 0.5) * depth
-	return Vector3(nx * half_height * ASPECT, ny * half_height, -depth)
+## Where the HUD's readouts start, as a fraction of the screen height from the top.
+static func console_top(_frame: Dictionary) -> float:
+	return CONSOLE_TOP
 
 
-## Where the console's far edge sits on the screen, as a fraction of the screen height from
-## the top. The HUD uses it to place readouts on the console.
-static func console_top(frame: Dictionary) -> float:
-	return (1.0 - float(frame["bottom"][1])) * 0.5
+static func build(frame: Dictionary, _palette: Dictionary) -> CockpitInterior:
+	var cockpit := CockpitInterior.new()
+	cockpit.name = "CockpitInterior"
+	if frame.has("eye"):
+		var e: Array = frame["eye"]
+		cockpit.eye = Vector3(float(e[0]), float(e[1]), float(e[2]))
+	cockpit._build()
+	return cockpit
 
 
-static func build(frame: Dictionary, palette: Dictionary) -> Node3D:
-	var root := Node3D.new()
-	root.name = "CockpitInterior"
-	var k := _Kit.new(root, frame, palette)
-	# The console: a flat slope from the bottom of the screen up to the windscreen's base, with
-	# two darker bays where the readouts sit.
-	var console := k.quad("Console", [k.near_bl, k.near_br, k.far_br, k.far_bl], k.console_color, 0)
-	console.set_meta("far_edge_y", k.far_bl.y)
-	k.bay("BayLeft", 0.04, 0.47)
-	k.bay("BayRight", 0.53, 0.96)
-	match str(frame.get("style", "frame")):
-		"lion":
-			_lion(k)
-		"raptor":
-			_raptor(k)
-		"pterodactyl":
-			_pterodactyl(k)
-		_:
-			_plain(k)
-	return root
+func _build() -> void:
+	_layer = CanvasLayer.new()
+	_layer.name = "CockpitLayer"
+	_layer.layer = LAYER
+	add_child(_layer)
+	_view = SubViewport.new()
+	_view.name = "CockpitView"
+	_view.own_world_3d = true
+	_view.transparent_bg = true
+	_view.msaa_3d = Viewport.MSAA_4X
+	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_layer.add_child(_view)
+	var picture := TextureRect.new()
+	picture.name = "CockpitPicture"
+	picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_SCALE
+	picture.texture = _view.get_texture()
+	_layer.add_child(picture)
+
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_CLEAR_COLOR
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.78, 0.82, 0.95)
+	environment.ambient_light_energy = 0.35
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var world_environment := WorldEnvironment.new()
+	world_environment.environment = environment
+	_view.add_child(world_environment)
+	var sun := DirectionalLight3D.new()
+	sun.name = "Sun"
+	sun.light_energy = 1.1
+	sun.rotation = Vector3(deg_to_rad(-50.0), deg_to_rad(25.0), 0.0)
+	_view.add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.name = "Fill"
+	fill.light_energy = 0.35
+	fill.rotation = Vector3(deg_to_rad(-20.0), deg_to_rad(160.0), 0.0)
+	_view.add_child(fill)
+
+	# The model faces Blender's -Y, which comes in as +Z: turn it round to face -Z like the camera,
+	# and move it so the eye is at the camera.
+	_pod = (load(MODEL) as PackedScene).instantiate() as Node3D
+	_pod.name = "Pod"
+	_pod.rotation.y = PI
+	_pod.position = -eye_in_view(eye)
+	_view.add_child(_pod)
+	_camera = Camera3D.new()
+	_camera.name = "PilotEyes"
+	_camera.fov = CAMERA_FOV_DEG
+	_camera.near = 0.05
+	_camera.far = 20.0
+	_camera.current = true
+	_view.add_child(_camera)
 
 
-# ------------------------------------------------------------------------------------ the cockpits
-
-## The plain frame: header, pillars, roof struts and a lip along the console.
-static func _plain(k: _Kit) -> void:
-	k.beam("Header", k.far_tl, k.far_tr, k.thick, k.structure)
-	k.beam("PillarLeft", k.far_bl, k.far_tl, k.thick * 1.1, k.structure)
-	k.beam("PillarRight", k.far_br, k.far_tr, k.thick * 1.1, k.structure)
-	k.beam("StrutLeft", k.near_tl, k.far_tl, k.thick * 1.3, k.structure)
-	k.beam("StrutRight", k.near_tr, k.far_tr, k.thick * 1.3, k.structure)
-	k.beam("Lip", k.far_bl, k.far_br, k.thick * 0.8, k.structure)
-	for corner in [k.far_tl, k.far_tr, k.far_bl, k.far_br]:
-		k.bolt(corner + Vector3(0.0, 0.0, 0.03), k.thick * 1.7)
+## Where a point given in Blender's coordinates ends up once the pod is turned to face -Z,
+## before it is moved to put the eye at the camera.
+static func eye_in_view(blender_point: Vector3) -> Vector3:
+	# Blender (x, y, z) comes in as (x, z, -y); turning half way round flips x and z.
+	return Vector3(-blender_point.x, blender_point.z, blender_point.y)
 
 
-## The lion: an open hunter's canopy. Low armoured sills run along each side, two slim pillars
-## rake up to a thin header near the top of the view and the rest is glass, so the pilot can see
-## out to the sides and up. A fringe of mane spikes runs along the header, gauges sit on the sills
-## and two throttle levers rise from the console's outer corners.
-static func _lion(k: _Kit) -> void:
-	var plate := k.dark.darkened(0.35)
-	var plate_edge := k.dark.darkened(0.1)
-	var d := k.depth
-	var bottom: Array = k.frame["bottom"]
-	var bx := float(bottom[0])
-	var by := float(bottom[1])
-	# The sills: armour along each side, no higher than a little above the console.
-	var sill_far_l := k.at(-bx - 0.1, by + 0.1, d)
-	var sill_far_r := k.at(bx + 0.1, by + 0.1, d)
-	var sill_near_l := k.near_bl.lerp(k.near_tl, 0.22)
-	var sill_near_r := k.near_br.lerp(k.near_tr, 0.22)
-	k.quad("SillLeft", [k.near_bl, k.far_bl, sill_far_l, sill_near_l], plate, 0)
-	k.quad("SillRight", [k.near_br, sill_near_r, sill_far_r, k.far_br], plate, 0)
-	k.beam("SillRailLeft", sill_near_l, sill_far_l, k.thick * 1.1, plate_edge)
-	k.beam("SillRailRight", sill_near_r, sill_far_r, k.thick * 1.1, plate_edge)
-	k.beam("Lip", k.far_bl, k.far_br, k.thick * 0.7, plate_edge)
-	# The frame: slim raked pillars, a thin header and roof struts running back off the corners.
-	k.beam("PillarLeft", sill_far_l, k.far_tl, k.thick * 0.9, plate_edge)
-	k.beam("PillarRight", sill_far_r, k.far_tr, k.thick * 0.9, plate_edge)
-	k.beam("Header", k.far_tl, k.far_tr, k.thick, plate_edge)
-	k.beam("StrutLeft", k.near_tl, k.far_tl, k.thick * 0.9, plate_edge)
-	k.beam("StrutRight", k.near_tr, k.far_tr, k.thick * 0.9, plate_edge)
-	# The mane: a short fringe of spikes along the header, in the mech's main colour.
-	var spikes := 13
-	for i in spikes:
-		var f := (float(i) + 0.5) / spikes
-		var root_l := k.far_tl.lerp(k.far_tr, f - 0.5 / spikes)
-		var root_r := k.far_tl.lerp(k.far_tr, f + 0.5 / spikes)
-		var tip := k.far_tl.lerp(k.far_tr, f) + Vector3(0.0, -0.03 - 0.015 * float(i % 2), 0.03)
-		k.tri("ManeSpike", [root_l, root_r, tip], k.primary if i % 2 == 0 else k.primary.darkened(0.2), 3)
-	# Gauges along the sills, facing the pilot.
-	for side in [-1.0, 1.0]:
-		var near_end := sill_near_l if side < 0.0 else sill_near_r
-		var far_end := sill_far_l if side < 0.0 else sill_far_r
-		k.gauge(near_end.lerp(far_end, 0.3) + Vector3(0.0, -0.05, 0.02), k.thick * 2.4)
-	# Twin throttle levers down at the console's outer corners, outside the readout bays.
-	for side in [-1.0, 1.0]:
-		var base := k.at(side * 0.92, -0.86, k.depth * 0.42)
-		k.lever(base, base + Vector3(-side * 0.01, 0.07, -0.02), k.thick * 0.35, k.accent)
-	for corner in [k.far_tl, k.far_tr]:
-		k.bolt(corner + Vector3(0.0, 0.0, 0.03), k.thick * 1.6)
+func _ready() -> void:
+	get_viewport().size_changed.connect(_fit)
+	_fit()
 
 
-## The velociraptor: a narrow, ribbed cab. Thin ribs arch over the roof like a rib cage, slats run
-## down the walls like feathers, the sniper's periscope eyepiece hangs from the roof, joysticks sit
-## either side and a lit strip runs along the console's far edge.
-static func _raptor(k: _Kit) -> void:
-	var hull := k.dark.darkened(0.45)
-	var rib := k.dark.lightened(0.15)
-	# Walls below the windscreen's waist, so the sides stay open above for looking round.
-	var waist := 0.05
-	var wl_far := k.far_bl.lerp(k.far_tl, waist)
-	var wr_far := k.far_br.lerp(k.far_tr, waist)
-	var wl_near := k.near_bl.lerp(k.near_tl, 0.38)
-	var wr_near := k.near_br.lerp(k.near_tr, 0.38)
-	k.quad("WallLeft", [k.near_bl, k.far_bl, wl_far, wl_near], hull, 0)
-	k.quad("WallRight", [k.near_br, wr_near, wr_far, k.far_br], hull, 0)
-	# Frame: slim pillars raked back, and a header.
-	k.beam("Header", k.far_tl, k.far_tr, k.thick * 0.9, rib)
-	k.beam("PillarLeft", k.far_bl, k.far_tl, k.thick, rib)
-	k.beam("PillarRight", k.far_br, k.far_tr, k.thick, rib)
-	k.beam("Lip", k.far_bl, k.far_br, k.thick * 0.7, rib)
-	# The rib cage: arches over the roof from the near struts to the windscreen.
-	for f in [0.0, 0.3, 0.55, 0.8]:
-		var left := k.near_tl.lerp(k.far_tl, f)
-		var right := k.near_tr.lerp(k.far_tr, f)
-		var crown := (left + right) * 0.5 + Vector3(0.0, 0.08 + 0.1 * (1.0 - f), 0.0)
-		k.beam("Rib", left, crown, k.thick * 0.7, rib)
-		k.beam("Rib", crown, right, k.thick * 0.7, rib)
-	k.beam("Spine", (k.near_tl + k.near_tr) * 0.5 + Vector3(0.0, 0.18, 0.0), (k.far_tl + k.far_tr) * 0.5 + Vector3(0.0, 0.08, 0.0), k.thick * 0.8, rib)
-	k.beam("StrutLeft", k.near_tl, k.far_tl, k.thick, rib)
-	k.beam("StrutRight", k.near_tr, k.far_tr, k.thick, rib)
-	# Feather slats down each wall, in the mech's main colour.
-	for side in [-1.0, 1.0]:
-		var near_low := k.near_bl if side < 0.0 else k.near_br
-		var near_high := wl_near if side < 0.0 else wr_near
-		var far_low := k.far_bl if side < 0.0 else k.far_br
-		var far_high := wl_far if side < 0.0 else wr_far
-		for i in 5:
-			var f := 0.15 + 0.17 * i
-			var a := near_low.lerp(far_low, f).lerp(near_high.lerp(far_high, f), 0.25)
-			var b := near_low.lerp(far_low, f + 0.12).lerp(near_high.lerp(far_high, f + 0.12), 0.85)
-			k.beam("Slat", a, b, k.thick * 0.55, k.primary if i % 2 == 0 else k.primary.darkened(0.25))
-	# The periscope eyepiece for the tail scope, hanging from the roof.
-	var scope_at := k.at(-0.3, 0.9, k.depth * 0.55)
-	k.beam("PeriscopeTube", scope_at + Vector3(0.0, 0.1, 0.0), scope_at, k.thick * 1.1, hull.lightened(0.1))
-	k.gauge(scope_at + Vector3(0.0, -0.01, 0.03), k.thick * 1.8)
-	# Joysticks either side, and a lit strip along the console's far edge.
-	for side in [-1.0, 1.0]:
-		var base := k.at(side * 0.9, -0.84, k.depth * 0.42)
-		k.lever(base, base + Vector3(0.0, 0.07, 0.0), k.thick * 0.35, k.accent)
-	k.beam("LightStrip", k.far_bl + Vector3(0.0, 0.012, 0.02), k.far_br + Vector3(0.0, 0.012, 0.02), k.thick * 0.3, k.accent.lightened(0.35), 4)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _layer != null:
+		_layer.visible = is_visible_in_tree()
+		if _layer.visible:
+			_redraw()
 
 
-## The pterodactyl: a fighter's bubble canopy. Curved bows arch over the top instead of a header
-## beam, rails run along the canopy's sides and a throttle sits on the left. The beak is fixed out ahead by the mech (its "nose").
-static func _pterodactyl(k: _Kit) -> void:
-	var frame := k.dark.lightened(0.3)
-	var sill := k.dark.darkened(0.4)
-	var bottom: Array = k.frame["bottom"]
-	var bx := float(bottom[0])
-	var by := float(bottom[1])
-	# Canopy sills: low walls along each side up to the rails.
-	var rail_near_l := k.near_bl.lerp(k.near_tl, 0.3)
-	var rail_near_r := k.near_br.lerp(k.near_tr, 0.3)
-	var rail_far_l := k.at(-bx - 0.05, by + 0.08, k.depth)
-	var rail_far_r := k.at(bx + 0.05, by + 0.08, k.depth)
-	k.quad("SillLeft", [k.near_bl, k.far_bl, rail_far_l, rail_near_l], sill, 0)
-	k.quad("SillRight", [k.near_br, rail_near_r, rail_far_r, k.far_br], sill, 0)
-	k.beam("RailLeft", rail_near_l, rail_far_l, k.thick * 1.1, frame)
-	k.beam("RailRight", rail_near_r, rail_far_r, k.thick * 1.1, frame)
-	# Canopy bows: the front one rises from the rails' far ends and arches high over the view;
-	# the others, nearer the pilot, sweep off the sides of the screen.
-	k.arc("BowFront", rail_far_l, rail_far_r, 0.96, k.depth, k.thick * 0.75, frame)
-	k.arc("BowRear", k.at(-1.3, -0.2, NEAR * 1.6), k.at(1.3, -0.2, NEAR * 1.6), 1.12, NEAR * 1.6, k.thick * 0.7, frame)
-	# A throttle on the left sill.
-	var base := k.at(-0.9, -0.8, k.depth * 0.42)
-	k.lever(base, base + Vector3(0.02, 0.07, -0.02), k.thick * 0.35, k.accent)
-	for corner in [rail_far_l, rail_far_r]:
-		k.bolt(corner + Vector3(0.0, 0.0, 0.03), k.thick * 1.8)
+## Matches the picture to the window and draws it again.
+func _fit() -> void:
+	if not is_inside_tree():
+		return
+	var size := Vector2i(get_viewport().get_visible_rect().size)
+	_view.size = Vector2i(maxi(size.x, 1), maxi(size.y, 1))
+	_redraw()
 
 
-# -------------------------------------------------------------------------------------- building
+func _redraw() -> void:
+	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
-## The shared numbers and the pieces cockpits are built from. Every piece goes straight under the
-## interior's root, unshaded and drawn over the mech's own body.
-class _Kit extends RefCounted:
-	var root: Node3D
-	var frame: Dictionary
-	var depth: float
-	var thick: float
-	var primary: Color
-	var accent: Color
-	var dark: Color
-	var structure: Color
-	var console_color: Color
-	var far_tl: Vector3
-	var far_tr: Vector3
-	var far_bl: Vector3
-	var far_br: Vector3
-	var near_tl: Vector3
-	var near_tr: Vector3
-	var near_bl: Vector3
-	var near_br: Vector3
 
-	func _init(parent: Node3D, frame_def: Dictionary, palette: Dictionary) -> void:
-		root = parent
-		frame = frame_def
-		depth = float(frame["distance"])
-		thick = float(frame.get("beam", 0.06))
-		primary = Color.html(palette["primary"])
-		accent = Color.html(palette["accent"])
-		dark = Color.html(palette["dark"])
-		structure = Color(0.5, 0.52, 0.56).lerp(dark, 0.12)
-		console_color = accent.darkened(0.55)
-		var top: Array = frame["top"]
-		var bottom: Array = frame["bottom"]
-		far_tl = at(-float(top[0]), float(top[1]), depth)
-		far_tr = at(float(top[0]), float(top[1]), depth)
-		far_bl = at(-float(bottom[0]), float(bottom[1]), depth)
-		far_br = at(float(bottom[0]), float(bottom[1]), depth)
-		near_tl = at(-1.0, 1.0, NEAR)
-		near_tr = at(1.0, 1.0, NEAR)
-		near_bl = at(-1.0, -1.0, NEAR)
-		near_br = at(1.0, -1.0, NEAR)
+## Fixes the mech's nose (a copy of one of its parts, already placed in cockpit space: x right,
+## y up, -z ahead of the eyes) into the pod's scene, so it is drawn with the cockpit, out past the
+## windscreen.
+func add_nose(nose: Node3D) -> void:
+	_view.add_child(nose)
+	_redraw()
 
-	func at(nx: float, ny: float, d: float) -> Vector3:
-		return CockpitInterior.screen_point(nx, ny, d)
 
-	## A flat surface with any number of corners (in order round the edge).
-	func quad(piece_name: String, corners: Array, color: Color, priority: int) -> MeshInstance3D:
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in range(1, corners.size() - 1):
-			tool.add_vertex(corners[0])
-			tool.add_vertex(corners[i])
-			tool.add_vertex(corners[i + 1])
-		tool.generate_normals()
-		var node := MeshInstance3D.new()
-		node.name = piece_name
-		node.mesh = tool.commit()
-		node.material_override = _flat(color, priority)
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(node)
-		return node
+## The mech's nose in the pod's scene, if it has one.
+func nose() -> Node3D:
+	return _view.get_node_or_null("Nose") as Node3D
 
-	func tri(piece_name: String, corners: Array, color: Color, priority: int) -> MeshInstance3D:
-		return quad(piece_name, corners, color, priority)
 
-	## A rectangle on the console between two fractions across it, just above its surface.
-	func bay(bay_name: String, from: float, to: float) -> void:
-		var lift := Vector3(0.0, 0.004, 0.0)
-		var nearest_a := near_bl.lerp(near_br, from).lerp(far_bl.lerp(far_br, from), 0.05) + lift
-		var nearest_b := near_bl.lerp(near_br, to).lerp(far_bl.lerp(far_br, to), 0.05) + lift
-		var farthest_a := near_bl.lerp(near_br, from).lerp(far_bl.lerp(far_br, from), 0.8) + lift
-		var farthest_b := near_bl.lerp(near_br, to).lerp(far_bl.lerp(far_br, to), 0.8) + lift
-		quad(bay_name, [nearest_a, nearest_b, farthest_b, farthest_a], accent.darkened(0.75), 1)
+## The pod scene: its own world with the model, lights and the pilot's-eye camera (for tests).
+func view() -> SubViewport:
+	return _view
 
-	## A flat-coloured box stretched between two points.
-	func beam(piece_name: String, from: Vector3, to: Vector3, thickness: float, color: Color, priority: int = 2) -> MeshInstance3D:
-		var node := MeshInstance3D.new()
-		node.name = piece_name
-		var mesh := BoxMesh.new()
-		var along := to - from
-		mesh.size = Vector3(thickness, thickness, maxf(along.length(), 0.001))
-		node.mesh = mesh
-		node.material_override = _flat(color, priority)
-		var dir := along.normalized()
-		var up := Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT
-		node.transform = Transform3D(Basis.looking_at(dir, up), (from + to) * 0.5)
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(node)
-		return node
 
-	## A curved bow of beams from `from` up over the top to `to`, peaking at screen height `peak`,
-	## at a depth.
-	func arc(piece_name: String, from: Vector3, to: Vector3, peak: float, d: float, thickness: float, color: Color) -> void:
-		var steps := 10
-		var top_y := at(0.0, peak, d).y
-		var last := from
-		for i in range(1, steps + 1):
-			var f := float(i) / steps
-			var p := from.lerp(to, f)
-			# A half-ellipse: up from the ends, flat across the top.
-			var rise := sin(f * PI)
-			p.y = lerpf(from.y, to.y, f) + (top_y - lerpf(from.y, to.y, f)) * sqrt(rise)
-			p.z = -d
-			beam(piece_name, last, p, thickness, color)
-			last = p
+func pilot_camera() -> Camera3D:
+	return _camera
 
-	func bolt(pos: Vector3, diameter: float) -> void:
-		_round("Bolt", pos, diameter, diameter * 0.35, Color("#d3d6da"), 6, 5)
 
-	## A round gauge: a dark dial in a pale bezel, with a needle.
-	func gauge(pos: Vector3, diameter: float) -> void:
-		_round("GaugeBezel", pos, diameter, diameter * 0.2, Color("#c9ccd0"), 12, 3)
-		_round("GaugeDial", pos + Vector3(0.0, 0.0, 0.004), diameter * 0.8, diameter * 0.2, Color("#141619"), 12, 4)
-		beam("GaugeNeedle", pos + Vector3(0.0, 0.0, 0.008), pos + Vector3(diameter * 0.25, diameter * 0.18, 0.008), diameter * 0.06, accent.lightened(0.3), 5)
+func pod() -> Node3D:
+	return _pod
 
-	## A lever or joystick: a shaft and a knob.
-	func lever(from: Vector3, to: Vector3, thickness: float, color: Color) -> void:
-		beam("LeverShaft", from, to, thickness, Color("#3a3d42"), 3)
-		var knob := MeshInstance3D.new()
-		knob.name = "LeverKnob"
-		var sphere := SphereMesh.new()
-		sphere.radius = thickness * 0.9
-		sphere.height = thickness * 1.8
-		sphere.radial_segments = 8
-		sphere.rings = 4
-		knob.mesh = sphere
-		knob.material_override = _flat(color, 4)
-		knob.position = to
-		knob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(knob)
 
-	func _round(piece_name: String, pos: Vector3, diameter: float, height: float, color: Color, segments: int, priority: int) -> void:
-		var node := MeshInstance3D.new()
-		node.name = piece_name
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = diameter * 0.5
-		mesh.bottom_radius = diameter * 0.5
-		mesh.height = height
-		mesh.radial_segments = segments
-		mesh.rings = 1
-		node.mesh = mesh
-		node.material_override = _flat(color, priority)
-		node.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-		node.position = pos
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(node)
-
-	static func _flat(color: Color, priority: int = 0) -> StandardMaterial3D:
-		var material := StandardMaterial3D.new()
-		material.albedo_color = color
-		# Unshaded, so the cockpit reads the same whatever the sun does: it is the pilot's own.
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		if color.a < 1.0:
-			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		# Always drawn over the mech's own body, which would otherwise poke through. With no depth
-		# test, `priority` decides what is drawn on top of what.
-		material.no_depth_test = true
-		material.render_priority = priority
-		return material
+## Whether the pod is showing on screen.
+func showing() -> bool:
+	return _layer != null and _layer.visible

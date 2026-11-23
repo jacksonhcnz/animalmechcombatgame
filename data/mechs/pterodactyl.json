@@ -38,20 +38,7 @@
 		0.3,
 		-0.3
 	],
-	"cockpit_frame": {
-		"style": "pterodactyl",
-		"nose": {"part": "beak", "pos": [0.0, -1.22, -2.3], "rot_deg": [4.0, 0.0, 0.0], "scale": 1.6},
-		"distance": 1.2,
-		"top": [
-			0.8,
-			0.75
-		],
-		"bottom": [
-			0.36,
-			-0.55
-		],
-		"beam": 0.06
-	},
+	"cockpit_frame": {},
 	"third_person": {
 		"height": 3.0,
 		"distance": 16.0

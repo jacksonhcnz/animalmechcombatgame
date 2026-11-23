@@ -2,6 +2,14 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.7.5
+
+- **New cockpit for every mech**, from your Blender model. All three mechs now sit in the same cockpit pod: a blue hull with a big windscreen, roof and side windows, the red seat, side consoles with throttle grips, and a centre console with switches, gauges and coloured tanks.
+  - It's drawn from the pilot's eyes and laid over the view, so the ground and the mech's own body never poke through it. It stays fixed on screen as you look around, and covers about 14% of the view above the console.
+  - It hides in third-person view and while looking through the sniper scope.
+  - The health and weapon readouts now sit over the side consoles, so the centre console stays visible.
+  - The old drawn cockpits (the lion's open canopy, the raptor's ribbed cab and the pterodactyl's fighter canopy) are gone. So is the pterodactyl's beak in cockpit view; it can no longer swing across the view either.
+
 ## 0.7.4
 
 - **Ground mechs can shoot straight up.** The lion and the velociraptor can now aim all the way up instead of stopping at about 30°, so they can fight back against a pterodactyl overhead. It works with both Halo and tank handling.

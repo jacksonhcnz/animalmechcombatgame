@@ -257,17 +257,17 @@ func _update_layout() -> void:
 		label.anchor_bottom = 0.96
 		label.offset_top = 0.0
 		label.offset_bottom = 0.0
-	_parts_label.anchor_left = 0.2
-	_parts_label.anchor_right = 0.5
-	_weapons_label.anchor_left = 0.54
-	_weapons_label.anchor_right = 0.8
+	_parts_label.anchor_left = CockpitInterior.READOUTS_LEFT.x
+	_parts_label.anchor_right = CockpitInterior.READOUTS_LEFT.y
+	_weapons_label.anchor_left = CockpitInterior.READOUTS_RIGHT.x
+	_weapons_label.anchor_right = CockpitInterior.READOUTS_RIGHT.y
 	for label in [_parts_label, _weapons_label]:
 		label.offset_left = 0.0
 		label.offset_right = 0.0
 
 
 ## Puts the health picture bottom left and the weapon cards bottom right, or in the cockpit
-## console's two bays.
+## either side of the centre console.
 func _place_pictures(wanted: String, height: float) -> void:
 	if wanted == "corners":
 		var tall := clampf(height * 0.3, 190.0, 330.0)
@@ -290,10 +290,10 @@ func _place_pictures(wanted: String, height: float) -> void:
 		picture.offset_right = 0.0
 		picture.offset_top = 0.0
 		picture.offset_bottom = 0.0
-	_diagram.anchor_left = 0.2
-	_diagram.anchor_right = 0.5
-	_rack.anchor_left = 0.54
-	_rack.anchor_right = 0.8
+	_diagram.anchor_left = CockpitInterior.READOUTS_LEFT.x
+	_diagram.anchor_right = CockpitInterior.READOUTS_LEFT.y
+	_rack.anchor_left = CockpitInterior.READOUTS_RIGHT.x
+	_rack.anchor_right = CockpitInterior.READOUTS_RIGHT.y
 
 
 func _apply_rules() -> void:

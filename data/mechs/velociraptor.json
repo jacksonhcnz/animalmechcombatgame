@@ -38,19 +38,7 @@
 		0.3,
 		-0.3
 	],
-	"cockpit_frame": {
-		"style": "raptor",
-		"distance": 1.2,
-		"top": [
-			0.66,
-			0.7
-		],
-		"bottom": [
-			0.4,
-			-0.46
-		],
-		"beam": 0.06
-	},
+	"cockpit_frame": {},
 	"third_person": {
 		"height": 5.0,
 		"distance": 20.0

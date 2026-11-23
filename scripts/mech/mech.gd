@@ -83,7 +83,7 @@ var view_third_person: bool = false
 var cockpit_camera: Camera3D
 var third_person_camera: Camera3D
 ## The cockpit frame around the camera. Only the local pilot has one, and only the cockpit view shows it.
-var cockpit_interior: Node3D
+var cockpit_interior: CockpitInterior
 ## Holds every visible part and hitbox, so the animator can bob and tilt the whole body.
 var rig: Node3D
 ## Everything but the legs, when the mech can stand upright: it tips about the hips while the legs stay put.
@@ -376,6 +376,8 @@ func _animate(delta: float) -> void:
 	if is_player and cockpit_camera != null:
 		# Looking back through the scope, the mech's own tail would fill the view: hide it.
 		var hide_tail := sniping and not view_third_person
+		if cockpit_interior.visible != (not view_third_person and not sniping):
+			_show_cockpit()
 		for part in def["parts"]:
 			if part.get("kind", "") == "tail" and _part_meshes.has(part["id"]):
 				_part_meshes[part["id"]].visible = not hide_tail
@@ -1576,7 +1578,13 @@ func _update_cameras() -> void:
 	# hanging from it (the pterodactyl's beak swings across the view when it perches).
 	for part_id in _head_parts():
 		_part_meshes[part_id].visible = view_third_person
-	cockpit_interior.visible = not view_third_person
+	_show_cockpit()
+
+
+## The cockpit pod shows in cockpit view, except through the sniper scope, which fills the view.
+func _show_cockpit() -> void:
+	if cockpit_interior != null:
+		cockpit_interior.visible = not view_third_person and not sniping
 
 
 ## A copy of one of the mech's own parts fixed to the cockpit, seen ahead of the pilot like an
@@ -1600,7 +1608,7 @@ func _attach_nose() -> void:
 		stack.append_array(node.get_children())
 		if node is GeometryInstance3D:
 			(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cockpit_interior.add_child(copy)
+	cockpit_interior.add_nose(copy)
 
 
 ## The head and every part attached to it.
