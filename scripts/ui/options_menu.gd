@@ -28,6 +28,7 @@ const BINDING_ROWS := [
 	{"title": "Use equipment", "desc": "Switch the sniper scope on and off.", "caps": [["use_equipment"]]},
 	{"title": "Toggle view", "desc": "Cockpit or third person.", "caps": [["toggle_view"]]},
 	{"title": "Centre aim", "desc": "Point the weapons straight ahead.", "caps": [["center_aim"]]},
+	{"title": "Free look", "desc": "Hold to look around without moving your aim.", "caps": [["free_look"]]},
 ]
 
 var _draft: Dictionary = {}

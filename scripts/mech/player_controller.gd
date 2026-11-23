@@ -19,17 +19,28 @@ var _sprint_latched: bool = false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		# Moving the mouse right looks right (a negative yaw); moving it up looks up.
-		# A zoomed scope slows the aim in step, so it stays steady on a far target.
-		var steady := 1.0 / maxf(mech.scope_zoom, 1.0) if mech != null else 1.0
-		var sensitivity := mouse_sensitivity * Settings.mouse_sens() * steady
-		_mouse_yaw -= event.relative.x * sensitivity
-		_mouse_pitch -= event.relative.y * sensitivity * (-1.0 if Settings.get_value("invert_y") else 1.0)
+		mouse_moved((event as InputEventMouseMotion).relative)
 	elif event is InputEventMouseButton and event.pressed and mech != null and enabled and mech.sniping \
 			and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		mech.zoom_scope(1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
 	elif event.is_action_pressed("toggle_view") and mech != null and enabled:
 		mech.toggle_view()
+
+
+## The mouse moved by this many pixels: it aims, or with free look held it turns the view.
+func mouse_moved(relative: Vector2) -> void:
+	# Moving the mouse right looks right (a negative yaw); moving it up looks up.
+	# A zoomed scope slows the aim in step, so it stays steady on a far target.
+	var steady := 1.0 / maxf(mech.scope_zoom, 1.0) if mech != null else 1.0
+	var sensitivity := mouse_sensitivity * Settings.mouse_sens() * steady
+	var yaw := -relative.x * sensitivity
+	var pitch := -relative.y * sensitivity * (-1.0 if Settings.get_value("invert_y") else 1.0)
+	if mech != null and mech.free_look:
+		# Free look: the mouse turns the view, not the aim.
+		mech.add_look(yaw, pitch)
+	else:
+		_mouse_yaw += yaw
+		_mouse_pitch += pitch
 
 
 func _physics_process(delta: float) -> void:
@@ -38,6 +49,7 @@ func _physics_process(delta: float) -> void:
 	var c := mech.controls
 	if not enabled or mech.is_dead():
 		c.clear()
+		mech.free_look = false
 		_mouse_yaw = 0.0
 		_mouse_pitch = 0.0
 		return
@@ -79,8 +91,15 @@ func _physics_process(delta: float) -> void:
 	elif mech.is_flying():
 		# Landed on its feet: walk like a ground mech, and Space takes off.
 		c.jump = Input.is_action_pressed("jump")
-	c.aim_yaw_delta += _mouse_yaw - Input.get_axis("aim_left", "aim_right") * stick_aim_rate * delta
-	c.aim_pitch_delta += _mouse_pitch + Input.get_axis("aim_down", "aim_up") * stick_aim_rate * delta
+	mech.free_look = Input.is_action_pressed("free_look") and not mech.sniping and not mech.is_dead()
+	var stick_yaw := -Input.get_axis("aim_left", "aim_right") * stick_aim_rate * delta
+	var stick_pitch := Input.get_axis("aim_down", "aim_up") * stick_aim_rate * delta
+	if mech.free_look:
+		mech.add_look(stick_yaw, stick_pitch)
+		stick_yaw = 0.0
+		stick_pitch = 0.0
+	c.aim_yaw_delta += _mouse_yaw + stick_yaw
+	c.aim_pitch_delta += _mouse_pitch + stick_pitch
 	_mouse_yaw = 0.0
 	_mouse_pitch = 0.0
 	if Input.is_action_just_pressed("center_aim"):

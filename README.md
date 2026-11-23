@@ -39,6 +39,7 @@ Open the project in Godot 4.7 and press Play. Click the window to capture the mo
 | Scoped: click to fire, wheel to zoom, moving leaves the scope | Fire button, mouse wheel, W A S D | Trigger |
 | Aim head and weapons | Mouse | Right stick |
 | Centre the aim | Z | Right stick click |
+| Free look: hold to look around with the mouse without moving the aim, let go to swing back (cockpit and third person) | Left Alt | D-pad up (with the right stick) |
 | Fire primary / secondary | Left / right mouse button | Right / left trigger |
 | Melee | G | D-pad left |
 | Switch cockpit / third-person | C | Y |

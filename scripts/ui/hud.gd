@@ -195,11 +195,17 @@ func _to_hud(screen: Vector2) -> Vector2:
 func _update_crosshair() -> void:
 	var screen := Vector2(get_viewport().get_visible_rect().size) * 0.5
 	var camera := get_viewport().get_camera_3d()
-	if _mech.view_third_person and not _mech.is_dead() and camera != null:
+	var on_screen := true
+	if (_mech.view_third_person or _mech.looking_around()) and not _mech.is_dead() and camera != null:
+		# The crosshair marks where the shots go: off the middle in third person, and wherever the
+		# aim is while looking around (gone when the aim is behind the view).
 		var spot := _mech.aim_point()
 		if not camera.is_position_behind(spot):
 			screen = camera.unproject_position(spot)
+		elif _mech.looking_around():
+			on_screen = false
 	_crosshair.position = _to_hud(screen)
+	_crosshair.modulate.a = 1.0 if on_screen else 0.0
 
 
 ## An orange marker on the ground where the bomb would land, with its distance.

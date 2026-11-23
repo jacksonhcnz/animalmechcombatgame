@@ -144,6 +144,14 @@ func _redraw() -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+## Turns the pilot's head inside the cockpit (free look): x is up and down, y left and right.
+func look(head: Vector3) -> void:
+	if _camera == null or _camera.rotation == head:
+		return
+	_camera.rotation = head
+	_redraw()
+
+
 ## Fixes the mech's nose (a copy of one of its parts, already placed in cockpit space: x right,
 ## y up, -z ahead of the eyes) into the pod's scene, so it is drawn with the cockpit, out past the
 ## windscreen.

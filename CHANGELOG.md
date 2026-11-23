@@ -2,6 +2,14 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.7.6
+
+- **Free look.** Hold Left Alt (D-pad up on a gamepad) and the mouse or right stick turns your view without moving your aim, so you can check around you while your guns stay on target. Let go and the view swings back to your aim.
+  - Works in cockpit view, where you turn your head inside the cockpit and see its windows and frame, and in third person, where the camera swings round the mech.
+  - The crosshair stays on where your guns are pointing, and disappears if that's out of view.
+  - You can turn up to 135° either side and 75° up or down. It switches off while using the sniper scope.
+  - Rebind it in Options > Controls.
+
 ## 0.7.5
 
 - **New cockpit for every mech**, from your Blender model. All three mechs now sit in the same cockpit pod: a blue hull with a big windscreen, roof and side windows, the red seat, side consoles with throttle grips, and a centre console with switches, gauges and coloured tanks.

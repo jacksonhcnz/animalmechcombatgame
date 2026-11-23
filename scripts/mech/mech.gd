@@ -23,6 +23,11 @@ signal sound_cue(clip: String, pos: Vector3, team: int)
 signal melee_struck(mount_id: String)
 
 const LAYER_WORLD := 1
+## How far free look turns the view from the aim, left or right and up or down (radians).
+const LOOK_YAW_LIMIT := deg_to_rad(135.0)
+const LOOK_PITCH_LIMIT := deg_to_rad(75.0)
+## How quickly the view swings back to the aim after free look (per second).
+const LOOK_RETURN_RATE := 9.0
 ## How far above the mech's feet the third-person camera stays when the pilot looks up (metres).
 const THIRD_CAMERA_CLEARANCE := 2.5
 const LAYER_HITBOX := 2
@@ -106,6 +111,12 @@ var _aim_pivot: Node3D
 var _aim_base_y: float = 0.0
 var _aim_base: Vector3 = Vector3.ZERO
 var _third_pivot: Node3D
+## Free look: while the pilot holds the free look button, the mouse turns the view (cockpit or
+## third-person camera) without moving the aim, as this offset from it. Let go and the view swings
+## back to the aim. It is the local player's view only: nothing about it is sent online.
+var free_look: bool = false
+var look_yaw: float = 0.0
+var look_pitch: float = 0.0
 ## How far up the third-person camera swings round before it stays put and tilts (radians).
 var _third_orbit_max: float = PI * 0.5
 var _dead: bool = false
@@ -397,6 +408,7 @@ func _animate(delta: float) -> void:
 
 
 func _update_aim() -> void:
+	_settle_look(get_physics_process_delta_time())
 	_hold_aim()
 	var base: Dictionary = def["base"]
 	var twist := deg_to_rad(float(base["twist_limit_deg"]))
@@ -491,10 +503,45 @@ func _apply_aim_pivots() -> void:
 	_aim_pivot.rotation = Vector3(aim_pitch, aim_yaw, 0.0)
 	# Looking up, the third-person camera swings down behind the mech only until it is near the
 	# ground (any further and it would go under it); past that it stays put and tilts up on its own.
-	var orbit := minf(aim_pitch, _third_orbit_max)
-	_third_pivot.rotation = Vector3(orbit, aim_yaw, 0.0)
+	# Free look swings it round the mech too.
+	var view_pitch := clampf(aim_pitch + look_pitch, -PI * 0.49, PI * 0.49)
+	var orbit := minf(view_pitch, _third_orbit_max)
+	_third_pivot.rotation = Vector3(orbit, aim_yaw + look_yaw, 0.0)
 	if third_person_camera != null:
-		third_person_camera.rotation.x = aim_pitch - orbit
+		third_person_camera.rotation.x = view_pitch - orbit
+	if cockpit_camera != null:
+		# In the cockpit the pilot turns their head inside the cockpit, which turns with them.
+		var head := Vector3(clampf(look_pitch, -PI * 0.49 - aim_pitch, PI * 0.49 - aim_pitch), look_yaw, 0.0)
+		cockpit_camera.rotation = head
+		if cockpit_interior != null:
+			cockpit_interior.look(head)
+
+
+## Turns the view by this much while free look is held (radians; the mouse and right stick).
+func add_look(yaw: float, pitch: float) -> void:
+	if not free_look:
+		return
+	look_yaw = clampf(look_yaw + yaw, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT)
+	look_pitch = clampf(look_pitch + pitch, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT)
+
+
+## Whether the view is turned away from the aim (free look held, or still swinging back).
+func looking_around() -> bool:
+	return free_look or look_yaw != 0.0 or look_pitch != 0.0
+
+
+## Lets go of free look smoothly: the view swings back to the aim.
+func _settle_look(delta: float) -> void:
+	if free_look and (sniping or _dead):
+		free_look = false
+	if free_look or (look_yaw == 0.0 and look_pitch == 0.0):
+		return
+	var keep := exp(-LOOK_RETURN_RATE * delta)
+	look_yaw *= keep
+	look_pitch *= keep
+	if absf(look_yaw) < 0.002 and absf(look_pitch) < 0.002:
+		look_yaw = 0.0
+		look_pitch = 0.0
 
 
 ## Seconds of boost in a full tank (flying mechs).
