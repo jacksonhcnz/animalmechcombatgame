@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.7.8
+
+- **Crater Town's town is a dense jumble.** About 80 buildings instead of about 35, of every size and height, from 5 m sheds to 45 m towers (mostly low, with the odd tall one). Each block is split into uneven plots with narrow alleys, and each building sits at its own size and spot on its plot. You can't see through the town except straight down the main streets.
+- **Start zones are hidden.** Each of the four start zones sits in a hollow 9 m below the dunes, so you can't see mechs starting in the other zones.
+- **Cover into town.** A winding sunken gully runs from each start hollow to the edge of town, so you can get there under cover. Its bends stop anyone in town from looking straight down it into a start zone.
+- New map features for these: `hollows`, `trenches`, and the town's `lots`, `fill`, `foot` and `alley`.
+
 ## 0.7.7
 
 - **Fixed: the pterodactyl could start stuck under the ground on Crater Town.** Mechs now start 2 m higher and drop onto the ground (a safe landing, no damage). The pterodactyl's start height also allows for its collision box hanging below its middle, so it never starts partly in the ground.

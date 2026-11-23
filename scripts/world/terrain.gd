@@ -67,6 +67,7 @@ static func _place_buildings(grid: Canyon.Grid, map_def: Dictionary) -> void:
 	var street := float(town.get("street", 24.0))
 	var at := float(town.get("streets_at", radius * 0.5))
 	var heights: Array = town.get("height", [10, 30])
+	var fill := float(town.get("fill", 0.88))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(town.get("seed", 1))
 	# The stretches between streets, along each axis.
@@ -74,25 +75,33 @@ static func _place_buildings(grid: Canyon.Grid, map_def: Dictionary) -> void:
 		Vector2(-radius, -at - street * 0.5), Vector2(-at + street * 0.5, -avenue * 0.5),
 		Vector2(avenue * 0.5, at - street * 0.5), Vector2(at + street * 0.5, radius),
 	]
-	var alley := 8.0
+	var alley := float(town.get("alley", 8.0))
+	var lots := int(town.get("lots", 2))
+	var foot_range: Array = town.get("foot", [0.4, 0.85])
 	for sx in spans:
 		for sz in spans:
-			# Each block is split into a two-by-two of lots with narrow alleys between.
-			var mid_x := (sx.x + sx.y) * 0.5
-			var mid_z := (sz.x + sz.y) * 0.5
-			for lot_x in [Vector2(sx.x, mid_x - alley * 0.5), Vector2(mid_x + alley * 0.5, sx.y)]:
-				for lot_z in [Vector2(sz.x, mid_z - alley * 0.5), Vector2(mid_z + alley * 0.5, sz.y)]:
+			# Each block is split into lots (lots by lots) with alleys between, split unevenly.
+			for lot_x in _uneven_split(sx, lots, alley, rng):
+				for lot_z in _uneven_split(sz, lots, alley, rng):
 					var lo := Vector2(lot_x.x + 2.0, lot_z.x + 2.0)
 					var hi := Vector2(lot_x.y - 2.0, lot_z.y - 2.0)
-					if hi.x - lo.x < 8.0 or hi.y - lo.y < 8.0:
+					if hi.x - lo.x < 6.0 or hi.y - lo.y < 6.0:
 						continue
 					var inside := true
 					for corner in [lo, hi, Vector2(lo.x, hi.y), Vector2(hi.x, lo.y)]:
 						if corner.length() > radius - 10.0:
 							inside = false
-					if not inside or rng.randf() < 0.12 or _on_road(grid, lo, hi):
+					if not inside or rng.randf() > fill or _on_road(grid, lo, hi):
 						continue  # outside the town, an empty lot, or a road runs through
-					var tall := rng.randf_range(float(heights[0]), float(heights[1]))
+					# A building of its own size somewhere on its lot, so the town is ragged and
+					# there are gaps to see (and shoot) through.
+					var size := Vector2(hi.x - lo.x, hi.y - lo.y)
+					var foot := Vector2(maxf(6.0, size.x * rng.randf_range(foot_range[0], foot_range[1])), maxf(6.0, size.y * rng.randf_range(foot_range[0], foot_range[1])))
+					foot = foot.min(size)
+					lo += Vector2(rng.randf_range(0.0, size.x - foot.x), rng.randf_range(0.0, size.y - foot.y))
+					hi = lo + foot
+					# Mostly low buildings with the odd tall tower.
+					var tall := lerpf(float(heights[0]), float(heights[1]), pow(rng.randf(), 1.7))
 					var ground := grid.height_at((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5)
 					grid.buildings.append(AABB(Vector3(lo.x, ground - 1.0, lo.y), Vector3(hi.x - lo.x, tall + 1.0, hi.y - lo.y)))
 					# Now and then a smaller block on top, so the skyline is not all flat roofs.
@@ -101,6 +110,18 @@ static func _place_buildings(grid: Canyon.Grid, map_def: Dictionary) -> void:
 						grid.buildings.append(AABB(Vector3(lo.x + inset.x, ground + tall - 0.5, lo.y + inset.y), Vector3(hi.x - lo.x - inset.x * 2.0, rng.randf_range(4.0, 10.0), hi.y - lo.y - inset.y * 2.0)))
 	for box in grid.buildings:
 		_block_cells(grid, box)
+
+
+## Splits the stretch from span.x to span.y into `count` uneven pieces with `gap` between them.
+static func _uneven_split(span: Vector2, count: int, gap: float, rng: RandomNumberGenerator) -> Array[Vector2]:
+	var cuts: Array[float] = [span.x]
+	for k in range(1, count):
+		cuts.append(lerpf(span.x, span.y, (float(k) + rng.randf_range(-0.3, 0.3)) / count))
+	cuts.append(span.y)
+	var pieces: Array[Vector2] = []
+	for k in count:
+		pieces.append(Vector2(cuts[k] + (gap * 0.5 if k > 0 else 0.0), cuts[k + 1] - (gap * 0.5 if k < count - 1 else 0.0)))
+	return pieces
 
 
 ## Whether a road (with a little room either side) crosses the rectangle from `lo` to `hi`.
@@ -433,6 +454,12 @@ static func validate(def: Dictionary, tag: String) -> Array[String]:
 	for tunnel: Variant in def.get("tunnels", []):
 		if not (tunnel is Dictionary and tunnel.has_all(["from", "to", "width", "clearance"])):
 			p.append("%s: every tunnel needs from, to, width and clearance" % tag)
+	for trench: Variant in def.get("trenches", []):
+		if not (trench is Dictionary and trench.get("points") is Array and trench["points"].size() >= 2 and float(trench.get("width", 0.0)) > 0.0 and float(trench.get("depth", -1.0)) >= 0.0):
+			p.append("%s: every trench needs at least 2 points, a width and a depth" % tag)
+	for hollow: Variant in def.get("hollows", []):
+		if not (hollow is Dictionary and hollow.get("at") is Array and float(hollow.get("radius", 0.0)) > float(hollow.get("floor_radius", 0.0)) and float(hollow.get("depth", 0.0)) > 0.0):
+			p.append("%s: every hollow needs at [x, z], a radius bigger than its floor_radius, and a depth above 0" % tag)
 	for road: Variant in def.get("roads", []):
 		if not (road is Dictionary and road.get("points") is Array and road["points"].size() >= 2):
 			p.append("%s: every road needs at least 2 points" % tag)
@@ -467,6 +494,10 @@ class _Shape extends RefCounted:
 	var slopes: Array = []
 	## Each road: {points (Array[Vector2]), width}.
 	var roads: Array = []
+	## Each hollow (a dip with a flat floor): {at (Vector2), radius, floor_radius, depth}.
+	var hollows: Array = []
+	## Each trench (a sunken gully): {points (Array[Vector2]), width, shoulder, depth, end_depth}.
+	var trenches: Array = []
 
 	func _init(def: Dictionary, hx: float, hz: float) -> void:
 		half_x = hx
@@ -498,6 +529,16 @@ class _Shape extends RefCounted:
 		if not crater.is_empty():
 			tallest = maxf(tallest, float(crater["height"]))
 		dunes = def.get("dunes", {})
+		for tr: Dictionary in def.get("trenches", []):
+			var line: Array[Vector2] = []
+			for point: Array in tr["points"]:
+				line.append(Vector2(float(point[0]), float(point[1])))
+			trenches.append({"points": line, "width": float(tr["width"]), "shoulder": float(tr.get("shoulder", 16.0)),
+				"depth": float(tr["depth"]), "end_depth": float(tr.get("end_depth", tr["depth"]))})
+		for hl: Dictionary in def.get("hollows", []):
+			var radius := float(hl["radius"])
+			hollows.append({"at": Vector2(float(hl["at"][0]), float(hl["at"][1])), "radius": radius,
+				"floor_radius": float(hl.get("floor_radius", radius * 0.55)), "depth": float(hl["depth"])})
 		for rd: Dictionary in def.get("roads", []):
 			var points: Array[Vector2] = []
 			for point: Array in rd["points"]:
@@ -563,6 +604,19 @@ class _Shape extends RefCounted:
 			var on := _slope_surface(sl, p)
 			if not is_nan(on):
 				h = on
+		# Hollows: the ground dies away into a flat floor sunk `depth` below the crater floor.
+		for hl: Dictionary in hollows:
+			var into := 1.0 - smoothstep(float(hl["floor_radius"]), float(hl["radius"]), p.distance_to(hl["at"]))
+			h = h * (1.0 - into) - float(hl["depth"]) * into
+		# Trenches: a sunken gully with a flat floor (from `depth` at its start to `end_depth` at its
+		# end, below the crater floor). They only ever dig down.
+		for tr: Dictionary in trenches:
+			var along := _line_position(p, tr["points"])
+			var half := float(tr["width"]) * 0.5
+			var into := 1.0 - smoothstep(half, half + float(tr["shoulder"]), along.x)
+			if into > 0.0:
+				var floor_y := -lerpf(float(tr["depth"]), float(tr["end_depth"]), along.y)
+				h = minf(h, h * (1.0 - into) + floor_y * into)
 		# The wall round the edge rises over `edge_width` metres.
 		var inside := minf(half_x - absf(x), half_z - absf(z))
 		if inside >= edge_width:
@@ -660,6 +714,26 @@ class _Shape extends RefCounted:
 			# Two climbs with a flat ledge halfway up.
 			return h * (0.48 * smoothstep(0.0, 0.42, t) + 0.52 * smoothstep(0.56, 0.96, t))
 		return h * smoothstep(0.0, 1.0, t)
+
+	## How far `p` is from a line through `points` (x), and how far along the line its nearest
+	## point is, from 0 at the first point to 1 at the last (y).
+	static func _line_position(p: Vector2, points: Array[Vector2]) -> Vector2:
+		var total := 0.0
+		for k in points.size() - 1:
+			total += points[k].distance_to(points[k + 1])
+		var best := INF
+		var best_at := 0.0
+		var walked := 0.0
+		for k in points.size() - 1:
+			var a := points[k]
+			var b := points[k + 1]
+			var near := Geometry2D.get_closest_point_to_segment(p, a, b)
+			var d := p.distance_to(near)
+			if d < best:
+				best = d
+				best_at = walked + a.distance_to(near)
+			walked += a.distance_to(b)
+		return Vector2(best, best_at / maxf(total, 0.001))
 
 	static func _distance_to_line(p: Vector2, points: Array[Vector2]) -> float:
 		var best := 1.0e9

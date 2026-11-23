@@ -43,7 +43,7 @@ func _go() -> void:
 	var map := Canyon.load_map("crater_town")
 	_check(not map.is_empty() and Canyon.validate("crater_town").is_empty(), "the crater town map data is valid: %s" % [Canyon.validate("crater_town")])
 	var grid := Canyon.grid_for(map)
-	_check(grid.buildings.size() > 30, "the town has buildings (%d)" % grid.buildings.size())
+	_check(grid.buildings.size() > 15, "the town has buildings (%d)" % grid.buildings.size())
 	_check(grid.roofs.size() > 10, "the tunnels have rock over them (%d slices)" % grid.roofs.size())
 
 	# The rim all round, apart from the tunnels.
@@ -86,6 +86,87 @@ func _go() -> void:
 			dune_high = maxf(dune_high, grid.height_at(p.x, p.y))
 	_check(dune_high - dune_low > 10.0, "the dunes rise and fall a long way (%.0f m)" % (dune_high - dune_low))
 	_check(not grid.blocked_at(_at(45.0, 600.0).x, _at(45.0, 600.0).y), "the dunes reach out to 600 m from the middle")
+
+	# The town is a dense jumble of buildings of all sizes and heights: you can only see right
+	# through it straight down the main streets.
+	var through := 0
+	var lines := 0
+	for bearing in range(0, 180, 4):
+		for offset in [-120.0, -60.0, 0.0, 60.0, 120.0]:
+			var along := _at(float(bearing), 1.0)
+			var side: Vector2 = along.orthogonal() * offset
+			lines += 1
+			if not _sight_blocked(grid, Vector3(side.x - along.x * 260.0, 4.0, side.y - along.y * 260.0), Vector3(side.x + along.x * 260.0, 4.0, side.y + along.y * 260.0), false):
+				through += 1
+	_check(through <= 14, "you can't see through the town except straight down its streets (%d of %d lines; the old town of even blocks let 16 through)" % [through, lines])
+	_check(grid.buildings.size() > 70, "it is packed with buildings (%d)" % grid.buildings.size())
+	var low := 0
+	var tall := 0
+	for box: AABB in grid.buildings:
+		if box.position.y < 0.0:
+			if box.size.y < 15.0:
+				low += 1
+			elif box.size.y > 30.0:
+				tall += 1
+	_check(low > 15 and tall > 5, "of all heights: low buildings (%d) and tall towers (%d)" % [low, tall])
+	var sizes := {}
+	for box: AABB in grid.buildings:
+		sizes[Vector2i(roundi(box.size.x / 4.0), roundi(box.size.z / 4.0))] = true
+	_check(sizes.size() > 10, "its buildings come in all sizes (%d different)" % sizes.size())
+
+	# Each start zone sits in a hollow, out of sight of the other zones.
+	for zone: String in map["spawns"]:
+		var spot := Arena.map_spawn("crater_town", zone, 0).origin
+		var around := 0.0
+		for bearing in range(0, 360, 30):
+			var p := Vector2(spot.x, spot.z) + _at(float(bearing), 110.0)
+			around += grid.height_at(p.x, p.y) / 12.0
+		_check(around - spot.y > 7.0, "start zone %s sits in a hollow (%.0f m below the dunes round it)" % [zone, around - spot.y])
+	var seen: Array[String] = []
+	for zone: String in map["spawns"]:
+		for other: String in map["spawns"]:
+			if other <= zone:
+				continue
+			for i in 6:
+				for j in 6:
+					var a := Arena.map_spawn("crater_town", zone, i).origin + Vector3(0.0, 5.0, 0.0)
+					var b := Arena.map_spawn("crater_town", other, j).origin + Vector3(0.0, 4.0, 0.0)
+					if not _sight_blocked(grid, a, b, true):
+						seen.append("%s%d-%s%d" % [zone, i, other, j])
+	_check(seen.is_empty(), "no start zone can see a mech starting in another (seen: %s)" % ", ".join(seen))
+
+	# A sunken gully leads from each start hollow to the edge of town, for cover on the way in.
+	_check((map.get("trenches", []) as Array).size() == 4, "there is a gully from each start zone")
+	for trench: Dictionary in map.get("trenches", []):
+		var line: Array = trench["points"]
+		var first := Vector2(float(line[0][0]), float(line[0][1]))
+		var last := Vector2(float(line[line.size() - 1][0]), float(line[line.size() - 1][1]))
+		var covered := 0
+		var samples := 0
+		var deepest_step := 0.0
+		var previous := NAN
+		for k in line.size() - 1:
+			var a := Vector2(float(line[k][0]), float(line[k][1]))
+			var b := Vector2(float(line[k + 1][0]), float(line[k + 1][1]))
+			for t in 12:
+				var at := a.lerp(b, t / 12.0)
+				var floor_y := grid.height_at(at.x, at.y)
+				if not is_nan(previous):
+					deepest_step = maxf(deepest_step, absf(floor_y - previous) / (a.distance_to(b) / 12.0))
+				previous = floor_y
+				if at.length() < 300.0:
+					continue  # the last stretch climbs out into the town
+				samples += 1
+				var side := (b - a).normalized().orthogonal()
+				var banks := 0.0
+				for offset in [-30.0, 30.0]:
+					var bank: Vector2 = at + side * offset
+					banks = maxf(banks, grid.height_at(bank.x, bank.y))
+				if banks - floor_y > 6.0:
+					covered += 1
+		_check(first.length() > 430.0 and last.length() < 270.0, "the gully runs from the start hollow to the edge of town")
+		_check(float(covered) / samples > 0.8, "the gully keeps a mech under cover most of the way (%d of %d spots)" % [covered, samples])
+		_check(deepest_step < 0.5, "its floor is easy going (steepest %.2f)" % deepest_step)
 
 	# Roads: from the town's corners out through each tunnel, clear and smooth.
 	_check(grid.roads.size() == 2, "two roads are laid (%d)" % grid.roads.size())
@@ -133,6 +214,7 @@ func _go() -> void:
 		return not route.is_empty() and Vector2(route[route.size() - 1].x, route[route.size() - 1].z).distance_to(Vector2(to.x, to.z)) < 24.0
 	_check(reach.call(Arena.map_spawn("crater_town", "3", 0).origin), "a route crosses the crater from start 1 to start 3")
 	_check(reach.call(Vector3(0.0, 0.0, -60.0)), "a route leads into the town")
+	_check(reach.call(Vector3(0.0, 0.0, -240.0)), "a route leads out of the start hollow to the edge of town")
 	var outside := _at(0.0, 825.0)
 	_check(reach.call(Vector3(outside.x, 0.0, outside.y)), "a route leads out through a tunnel to outside the rim")
 	var rim := _at(0.0, 722.0)
@@ -206,6 +288,19 @@ func _go() -> void:
 	_check(always_apart, "the two teams never start in the same zone")
 	_check(pairs.size() >= 5, "the start zones change from round to round (%d different pairs in 40 rounds)" % pairs.size())
 	_finish()
+
+
+## Whether the ground (with `ground`) or a building gets in the way between two points.
+func _sight_blocked(grid: Canyon.Grid, a: Vector3, b: Vector3, ground: bool) -> bool:
+	var steps := int(a.distance_to(b) / 3.0)
+	for k in range(1, steps):
+		var p := a.lerp(b, float(k) / steps)
+		if ground and grid.height_at(p.x, p.z) > p.y:
+			return true
+		for box: AABB in grid.buildings:
+			if box.has_point(p):
+				return true
+	return false
 
 
 func _place(mech: Mech, at: Vector3, yaw: float, grid: Canyon.Grid) -> void:

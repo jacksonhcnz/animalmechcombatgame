@@ -1,7 +1,7 @@
 {
  "id": "crater_town",
  "name": "Crater Town",
- "notes": "Traced from the designer's top-down sketch: a town in the middle of a round crater, a ring of sand dunes round it with four start points (1 north, 2 east, 3 south, 4 west), and the crater's raised rim all round the outside. Two tunnels run out through the rim, north-west and south-east, each to a steep ramp that climbs the rim's outer face to its top. A road runs from each of the town's diagonal street corners out across the dunes and through each tunnel. Every round the two teams start at two different start points picked at random. x and z are metres from the middle; z runs from north (-) to south (+).",
+ "notes": "Traced from the designer's top-down sketch: a town in the middle of a round crater, a ring of sand dunes round it with four start points (1 north, 2 east, 3 south, 4 west), and the crater's raised rim all round the outside. Two tunnels run out through the rim, north-west and south-east, each to a steep ramp that climbs the rim's outer face to its top. A road runs from each of the town's diagonal street corners out across the dunes and through each tunnel. Each start zone sits in a hollow in the dunes, out of sight of the others, with a winding sunken gully leading from it to the edge of town for cover. Every round the two teams start at two different start points picked at random. x and z are metres from the middle; z runs from north (-) to south (+).",
  "terrain": true,
  "random_spawns": true,
  "cell": 8,
@@ -44,7 +44,7 @@
  },
  "crater": {"x": 0, "z": 0, "inner": 675.0, "top": [705.0, 740.0], "outer": 770.0, "height": 56},
  "dunes": {"inner": 262, "outer": 668, "height": 11, "wavelength": 130, "seed": 4},
- "town": {"radius": 250, "avenue": 32, "street": 24, "streets_at": 125, "height": [10, 30], "seed": 9},
+ "town": {"radius": 250, "avenue": 32, "street": 24, "streets_at": 125, "height": [5, 45], "seed": 9, "fill": 0.95, "foot": [0.7, 0.95], "lots": 3, "alley": 7},
  "tunnels": [
   {
    "from": [-456.1, -456.1],
@@ -58,6 +58,18 @@
    "width": 44,
    "clearance": 18
   }
+ ],
+ "hollows": [
+  {"at": [0.0, -478.8], "radius": 95, "floor_radius": 58, "depth": 9},
+  {"at": [478.8, 0.0], "radius": 95, "floor_radius": 58, "depth": 9},
+  {"at": [0.0, 478.8], "radius": 95, "floor_radius": 58, "depth": 9},
+  {"at": [-478.8, 0.0], "radius": 95, "floor_radius": 58, "depth": 9}
+ ],
+ "trenches": [
+  {"points": [[0.0, -450.0], [38.0, -395.0], [-34.0, -330.0], [12.0, -262.0]], "width": 16, "shoulder": 14, "depth": 9, "end_depth": 1},
+  {"points": [[450.0, -0.0], [395.0, 38.0], [330.0, -34.0], [262.0, 12.0]], "width": 16, "shoulder": 14, "depth": 9, "end_depth": 1},
+  {"points": [[0.0, 450.0], [-38.0, 395.0], [34.0, 330.0], [-12.0, 262.0]], "width": 16, "shoulder": 14, "depth": 9, "end_depth": 1},
+  {"points": [[-450.0, -0.0], [-395.0, -38.0], [-330.0, 34.0], [-262.0, -12.0]], "width": 16, "shoulder": 14, "depth": 9, "end_depth": 1}
  ],
  "roads": [
   {
