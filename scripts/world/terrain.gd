@@ -70,6 +70,11 @@ static func _place_buildings(grid: Canyon.Grid, map_def: Dictionary) -> void:
 	var fill := float(town.get("fill", 0.88))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(town.get("seed", 1))
+	if str(town.get("layout", "grid")) == "scatter":
+		_scatter_buildings(grid, town, rng)
+		for box in grid.buildings:
+			_block_cells(grid, box)
+		return
 	# The stretches between streets, along each axis.
 	var spans: Array[Vector2] = [
 		Vector2(-radius, -at - street * 0.5), Vector2(-at + street * 0.5, -avenue * 0.5),
@@ -110,6 +115,46 @@ static func _place_buildings(grid: Canyon.Grid, map_def: Dictionary) -> void:
 						grid.buildings.append(AABB(Vector3(lo.x + inset.x, ground + tall - 0.5, lo.y + inset.y), Vector3(hi.x - lo.x - inset.x * 2.0, rng.randf_range(4.0, 10.0), hi.y - lo.y - inset.y * 2.0)))
 	for box in grid.buildings:
 		_block_cells(grid, box)
+
+
+## A town with no street grid: buildings of random sizes dropped at random spots in the circle,
+## each at least `gap` metres from the next (wide enough for any mech and for computer pilots'
+## route planning), so the ways through wind between them and none runs straight across. The
+## middle (`square` metres across) and the roads are kept clear.
+static func _scatter_buildings(grid: Canyon.Grid, town: Dictionary, rng: RandomNumberGenerator) -> void:
+	var radius := float(town["radius"])
+	var gap := float(town.get("gap", 24.0))
+	var square := float(town.get("square", 50.0)) * 0.5
+	var sizes: Array = town.get("size", [10, 36])
+	var heights: Array = town.get("height", [10, 30])
+	var placed: Array[Rect2] = []
+	for attempt in int(town.get("tries", 8000)):
+		var foot := Vector2(rng.randf_range(float(sizes[0]), float(sizes[1])), rng.randf_range(float(sizes[0]), float(sizes[1])))
+		var centre := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * radius
+		var rect := Rect2(centre - foot * 0.5, foot)
+		var corners := [rect.position, rect.end, Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, rect.position.y)]
+		var fits := true
+		for corner: Vector2 in corners:
+			if corner.length() > radius - 10.0:
+				fits = false
+		if not fits or rect.grow(4.0).intersects(Rect2(-square, -square, square * 2.0, square * 2.0)):
+			continue
+		if _on_road(grid, rect.grow(gap * 0.5).position, rect.grow(gap * 0.5).end):
+			continue
+		for other in placed:
+			if rect.grow(gap * 0.5).intersects(other.grow(gap * 0.5)):
+				fits = false
+				break
+		if not fits:
+			continue
+		placed.append(rect)
+		# Mostly low buildings with the odd tall tower.
+		var tall := lerpf(float(heights[0]), float(heights[1]), pow(rng.randf(), 1.7))
+		var ground := grid.height_at(centre.x, centre.y)
+		grid.buildings.append(AABB(Vector3(rect.position.x, ground - 1.0, rect.position.y), Vector3(foot.x, tall + 1.0, foot.y)))
+		if rng.randf() < 0.35:
+			var inset := foot * 0.25
+			grid.buildings.append(AABB(Vector3(rect.position.x + inset.x, ground + tall - 0.5, rect.position.y + inset.y), Vector3(foot.x - inset.x * 2.0, rng.randf_range(4.0, 10.0), foot.y - inset.y * 2.0)))
 
 
 ## Splits the stretch from span.x to span.y into `count` uneven pieces with `gap` between them.

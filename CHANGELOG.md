@@ -2,6 +2,10 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.7.9
+
+- **Crater Town's town has no street grid.** About 60 buildings of random sizes (6 to 34 m across) and heights (5 to 45 m) are scattered at random, at least 24 m apart, with an open square in the middle. The ways through wind between them, and no street runs straight across. Of 225 test lines across the town, only 3 get through, against 16 for the old grid. There's always room to drive between buildings, and computer pilots find their way through.
+
 ## 0.7.8
 
 - **Crater Town's town is a dense jumble.** About 80 buildings instead of about 35, of every size and height, from 5 m sheds to 45 m towers (mostly low, with the odd tall one). Each block is split into uneven plots with narrow alleys, and each building sits at its own size and spot on its plot. You can't see through the town except straight down the main streets.

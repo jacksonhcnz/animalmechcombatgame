@@ -87,8 +87,8 @@ func _go() -> void:
 	_check(dune_high - dune_low > 10.0, "the dunes rise and fall a long way (%.0f m)" % (dune_high - dune_low))
 	_check(not grid.blocked_at(_at(45.0, 600.0).x, _at(45.0, 600.0).y), "the dunes reach out to 600 m from the middle")
 
-	# The town is a dense jumble of buildings of all sizes and heights: you can only see right
-	# through it straight down the main streets.
+	# The town is a jumble of buildings of all sizes and heights scattered with no street grid, so
+	# the ways through wind between them and you can hardly ever see right through.
 	var through := 0
 	var lines := 0
 	for bearing in range(0, 180, 4):
@@ -98,8 +98,13 @@ func _go() -> void:
 			lines += 1
 			if not _sight_blocked(grid, Vector3(side.x - along.x * 260.0, 4.0, side.y - along.y * 260.0), Vector3(side.x + along.x * 260.0, 4.0, side.y + along.y * 260.0), false):
 				through += 1
-	_check(through <= 14, "you can't see through the town except straight down its streets (%d of %d lines; the old town of even blocks let 16 through)" % [through, lines])
+	_check(through <= 6, "you can hardly ever see right through the town (%d of %d lines; the old town of even blocks let 16 through)" % [through, lines])
 	_check(grid.buildings.size() > 70, "it is packed with buildings (%d)" % grid.buildings.size())
+	var xs := {}
+	for box: AABB in grid.buildings:
+		if box.position.y < 0.0:
+			xs[roundi(box.position.x)] = true
+	_check(xs.size() > 50, "they are not lined up on a grid (%d different west edges)" % xs.size())
 	var low := 0
 	var tall := 0
 	for box: AABB in grid.buildings:
@@ -213,7 +218,7 @@ func _go() -> void:
 		var route := pilot.plan(one, to)
 		return not route.is_empty() and Vector2(route[route.size() - 1].x, route[route.size() - 1].z).distance_to(Vector2(to.x, to.z)) < 24.0
 	_check(reach.call(Arena.map_spawn("crater_town", "3", 0).origin), "a route crosses the crater from start 1 to start 3")
-	_check(reach.call(Vector3(0.0, 0.0, -60.0)), "a route leads into the town")
+	_check(reach.call(Vector3(0.0, 0.0, -10.0)), "a route winds into the square in the middle of town")
 	_check(reach.call(Vector3(0.0, 0.0, -240.0)), "a route leads out of the start hollow to the edge of town")
 	var outside := _at(0.0, 825.0)
 	_check(reach.call(Vector3(outside.x, 0.0, outside.y)), "a route leads out through a tunnel to outside the rim")
