@@ -10,7 +10,7 @@ PORT=7777
 MAX_PLAYERS=8
 MAP=crater_town
 RULESET=standard_match
-WEB_PORT=8080
+WEB_PORT=7878
 WEB_BIND="*"
 ADMIN_PASSWORD=""
 if [ -f "$here/server.cfg" ]; then

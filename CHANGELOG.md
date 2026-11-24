@@ -2,6 +2,10 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.8.1
+
+- **The server's web page is now on port 7878** (it was 8080): `http://<server>:7878`. Open TCP 7878 in the firewall to see it from elsewhere. If you've already set up a server, change `WEB_PORT` in its `server.cfg`.
+
 ## 0.8.0
 
 - **Linux dedicated server.** A separate server build, `AnimalMechCombat-server-0.8.0-linux-x86_64.tar.gz`, for running matches on a Linux machine or VPS without playing in them. It has no window and needs no graphics card.

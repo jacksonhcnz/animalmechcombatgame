@@ -31,7 +31,7 @@ Edit `server.cfg`:
 | `MAP` | `field`, `canyon`, `archipelago`, `mesa_basin` or `crater_town` | crater_town |
 | `RULESET` | `standard`, `standard_match` (rounds), `arcade`, `hardcore` or `practice` | standard_match |
 
-| `WEB_PORT` | The TCP port of the web page (0 turns it off) | 8080 |
+| `WEB_PORT` | The TCP port of the web page (0 turns it off) | 7878 |
 | `WEB_BIND` | Which network the web page listens on: `*` for all, `127.0.0.1` for this machine only | * |
 | `ADMIN_PASSWORD` | Password for the web page's admin controls (empty turns them off) | (empty) |
 
@@ -39,7 +39,7 @@ You can also give any of these as options, which win over `server.cfg`: `./run_s
 
 ## The web page
 
-Open `http://<server address>:8080` in any browser, on a computer or a phone. It shows, updating every 2 seconds:
+Open `http://<server address>:7878` in any browser, on a computer or a phone. It shows, updating every 2 seconds:
 
 - the server's name, version and how long it's been up
 - the map, the rules, where the match is (waiting, in play, round over) and the time left
@@ -51,7 +51,7 @@ Set `ADMIN_PASSWORD` in `server.cfg` to turn on the admin controls. Type the pas
 The page is plain HTTP, so the admin password crosses the network unencrypted. On a home network that's usually fine. On a VPS, either open the web port only to your own address, or keep it private and reach it through an SSH tunnel:
 
     # in server.cfg: WEB_BIND=127.0.0.1
-    ssh -L 8080:127.0.0.1:8080 you@your-server     # then open http://localhost:8080
+    ssh -L 7878:127.0.0.1:7878 you@your-server     # then open http://localhost:7878
 
 or put it behind an HTTPS reverse proxy (Caddy, nginx) with `WEB_BIND=127.0.0.1`.
 
@@ -60,7 +60,7 @@ or put it behind an HTTPS reverse proxy (Caddy, nginx) with `WEB_BIND=127.0.0.1`
 Open the port for UDP (not TCP) in the machine's firewall, and in your cloud provider's firewall or security group if it has one. For example, with `ufw`:
 
     sudo ufw allow 7777/udp
-    sudo ufw allow 8080/tcp      # the web page, if you want to see it from elsewhere
+    sudo ufw allow 7878/tcp      # the web page, if you want to see it from elsewhere
 
 On a home network, also forward UDP 7777 on your router to the server machine.
 
