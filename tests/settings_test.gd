@@ -40,7 +40,23 @@ func _run() -> void:
 	GameSettings.load_settings()
 	_check(LaunchConfig.player_name == "Pilot", "a --name on the command line wins over the saved name")
 	LaunchConfig.name_from_args = false
+
+	# The last address used to join is kept, alongside the name, and fills the Join box.
+	GameSettings.save_last_join("  203.0.113.7:7777 ")
+	GameSettings.last_join = ""
+	LaunchConfig.player_name = "Pilot"
+	GameSettings.load_settings()
+	_check(GameSettings.last_join == "203.0.113.7:7777", "the last join address survives a restart")
+	_check(LaunchConfig.player_name == "Ace", "saving it keeps the pilot name")
+	var join_menu: Node = load("res://scenes/main_menu.tscn").instantiate()
+	root.add_child(join_menu)
+	await process_frame
+	_check(join_menu._address_edit.text == "203.0.113.7:7777", "the main menu's Join box starts with it")
+	join_menu.queue_free()
+	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.PATH))
+	GameSettings.last_join = ""
+	_check(GameSettings.last_join == "", "with nothing saved it is empty")
 
 	# Save, change, reload.
 	Settings.values["mouse_sens"] = 2.0

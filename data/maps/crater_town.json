@@ -44,7 +44,7 @@
  },
  "crater": {"x": 0, "z": 0, "inner": 675.0, "top": [705.0, 740.0], "outer": 770.0, "height": 56},
  "dunes": {"inner": 262, "outer": 668, "height": 11, "wavelength": 130, "seed": 4},
- "town": {"radius": 250, "layout": "scatter", "gap": 24, "size": [6, 34], "square": 50, "height": [5, 45], "seed": 9},
+ "town": {"radius": 250, "layout": "scatter", "gap": 16, "size": [6, 18], "square": 50, "tries": 20000, "height": [5, 45], "seed": 9},
  "tunnels": [
   {
    "from": [-456.1, -456.1],

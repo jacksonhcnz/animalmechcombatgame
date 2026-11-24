@@ -43,6 +43,7 @@ func _run() -> void:
 	# Before round 1 the pilot picks too: the panel is up and a swap is accepted.
 	await process_frame
 	_check(session.choice_window() and scene._choice.is_open(), "the panel is up before round 1")
+	_check(scene._choice.picked_slot() >= 0 and scene._choice.can_ready(), "before round 1 the loadout from the loadout screen is already picked")
 	session.choose("velociraptor", {})
 	_check(session.chosen_mech() == "velociraptor", "a pre-match swap is accepted")
 	session.choose("lion", {})
@@ -63,6 +64,14 @@ func _run() -> void:
 	await process_frame
 	_check(session.can_choose(), "a swap is allowed between rounds")
 	_check(scene._choice.is_open(), "the choice panel opens between rounds")
+	_check(scene._choice.picked_slot() == -1, "between rounds no loadout starts picked")
+	_check(not scene._choice.can_ready(), "and Ready waits until one is")
+	var picked: Array = []
+	scene._choice.chosen.connect(func(mech_id: String, load: Dictionary) -> void: picked.append(mech_id))
+	scene._choice._pick_mech("pterodactyl")
+	_check(picked.is_empty() and scene._choice.picked_slot() == -1, "picking a mech alone sends nothing yet")
+	scene._choice._pick_slot(2)
+	_check(picked == ["pterodactyl"] and scene._choice.can_ready(), "picking a loadout sends the choice and allows Ready")
 
 	# Pick the raptor with its second loadout (a sniper-style or whatever is stored there).
 	var wanted: Dictionary = LoadoutStore.slots("velociraptor")[1]["loadout"]

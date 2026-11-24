@@ -170,7 +170,8 @@ func _build_multiplayer_card(parent: Control) -> void:
 	box.add_child(UiKit.label("Join by address", 18))
 	var join_row := UiKit.hbox(box, 10)
 	_address_edit = LineEdit.new()
-	_address_edit.text = "127.0.0.1"
+	GameSettings.load_settings()
+	_address_edit.text = GameSettings.last_join if GameSettings.last_join != "" else "127.0.0.1"
 	_address_edit.placeholder_text = "address or address:port"
 	_address_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_address_edit.add_theme_font_override("font", UiKit.mono_font())
@@ -239,6 +240,8 @@ func _on_host() -> void:
 func _on_join() -> void:
 	_read_choices()
 	var target := _address_edit.text.strip_edges()
+	if target != "":
+		GameSettings.save_last_join(target)
 	LaunchConfig.port = NetProtocol.DEFAULT_PORT
 	if ":" in target:
 		LaunchConfig.port = int(target.get_slice(":", 1))

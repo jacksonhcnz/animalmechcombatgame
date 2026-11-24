@@ -99,7 +99,11 @@ func _go() -> void:
 			if not _sight_blocked(grid, Vector3(side.x - along.x * 260.0, 4.0, side.y - along.y * 260.0), Vector3(side.x + along.x * 260.0, 4.0, side.y + along.y * 260.0), false):
 				through += 1
 	_check(through <= 6, "you can hardly ever see right through the town (%d of %d lines; the old town of even blocks let 16 through)" % [through, lines])
-	_check(grid.buildings.size() > 70, "it is packed with buildings (%d)" % grid.buildings.size())
+	var standing := 0
+	for box: AABB in grid.buildings:
+		if box.position.y < 0.0:
+			standing += 1
+	_check(standing >= 120, "it is packed with buildings (%d, twice the 63 of 0.7.9)" % standing)
 	var xs := {}
 	for box: AABB in grid.buildings:
 		if box.position.y < 0.0:

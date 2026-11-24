@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.8.2
+
+- **Pick your loadout each round.** In the break between rounds, the mech and loadout panel now opens with no loadout picked, and Ready waits until you choose one. Switching mech also clears the pick, so you choose one of that mech's loadouts. Before round 1 your pick from the loadout screen is still there. If the break runs out before you choose, you keep what you had.
+- **The game remembers the last address you joined.** The Join by address box starts with it next time, whether you typed it or picked a server from the list.
+- **Crater Town has twice as many buildings.** About 130 instead of about 60: smaller buildings packed closer, at least 16 m apart, which still leaves room to drive between them and for computer pilots to find their way through.
+
 ## 0.8.1
 
 - **The server's web page is now on port 7878** (it was 8080): `http://<server>:7878`. Open TCP 7878 in the firewall to see it from elsewhere. If you've already set up a server, change `WEB_PORT` in its `server.cfg`.

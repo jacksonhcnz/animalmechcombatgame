@@ -112,7 +112,9 @@ func _process(_delta: float) -> void:
 	# The mech-and-loadout panel is up before round 1 and in the breaks between rounds and matches.
 	var between := session != null and session.rules != null and session.choice_window() and session.has_local_pilot()
 	if between and not _choice.is_open() and not _pause.is_open():
-		_choice.open(session.chosen_mech())
+		# Before round 1 the pilot has just chosen on the loadout screen; between rounds they pick again.
+		var first := session.phase == NetSession.Phase.COUNTDOWN and session.round_number <= 1
+		_choice.open(session.chosen_mech(), first)
 	elif not between and _choice.is_open():
 		_choice.close()
 

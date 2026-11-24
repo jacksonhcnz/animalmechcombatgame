@@ -1,7 +1,10 @@
 class_name ChoicePanel
 extends CanvasLayer
 ## Shown in the break between rounds: pick a mech and one of its four saved loadouts for the next
-## round, then press Ready. The choice is sent as soon as it changes; the server has the last word.
+## round, then press Ready. Between rounds no loadout starts picked, so the pilot chooses afresh
+## each time (Ready waits for one); before round 1 the loadout from the loadout screen is kept. The
+## choice is sent once a loadout is picked; the server has the last word, and a pilot who picks
+## nothing keeps what they had.
 
 signal chosen(mech_id: String, loadout: Dictionary)
 signal ready_pressed
@@ -11,6 +14,9 @@ var _body: VBoxContainer
 var _mech: String = ""
 var _slot: int = 0
 var _ready_sent: bool = false
+## True between rounds: the pilot must pick a loadout ( _slot is -1 until they do).
+var _must_pick: bool = false
+var _ready_button: Button
 
 
 func _ready() -> void:
@@ -35,12 +41,14 @@ func is_open() -> bool:
 	return _root != null and _root.visible
 
 
-## Shows the panel with `mech_id` selected (the mech the pilot is flying now).
-func open(mech_id: String) -> void:
+## Shows the panel with `mech_id` selected (the mech the pilot is flying now), and with its active
+## loadout picked if `keep_loadout`, or none picked yet if not.
+func open(mech_id: String, keep_loadout: bool = true) -> void:
 	if is_open():
 		return
 	_mech = mech_id
-	_slot = LoadoutStore.active_index(mech_id)
+	_must_pick = not keep_loadout
+	_slot = -1 if _must_pick else LoadoutStore.active_index(mech_id)
 	_ready_sent = false
 	_build()
 	_root.visible = true
@@ -86,9 +94,10 @@ func _build() -> void:
 		button.disabled = not fits
 		load_row.add_child(button)
 	_body.add_child(UiKit.label("Loadouts are made in Manage loadouts on the main menu.", 12, UiKit.DIM))
-	var ready := UiKit.primary_button("Waiting for the others" if _ready_sent else "Ready", _on_ready)
-	ready.disabled = _ready_sent
-	_body.add_child(ready)
+	var label := "Waiting for the others" if _ready_sent else ("Ready" if _slot >= 0 else "Pick a loadout")
+	_ready_button = UiKit.primary_button(label, _on_ready) if _slot >= 0 else UiKit.outline_button(label, _on_ready)
+	_ready_button.disabled = _ready_sent or _slot < 0
+	_body.add_child(_ready_button)
 
 
 func _item_name(slot: String, id: String) -> String:
@@ -103,8 +112,11 @@ func _pick_mech(id: String) -> void:
 	if id == _mech:
 		return
 	_mech = id
-	_slot = LoadoutStore.active_index(id)
-	_send()
+	if _must_pick:
+		_slot = -1  # a loadout of the new mech still has to be picked
+	else:
+		_slot = LoadoutStore.active_index(id)
+		_send()
 	_build()
 
 
@@ -119,7 +131,19 @@ func _send() -> void:
 	chosen.emit(_mech, load.duplicate())
 
 
+## The loadout picked, or -1 if none is yet.
+func picked_slot() -> int:
+	return _slot
+
+
+## Whether Ready can be pressed (a loadout is picked and Ready not already sent).
+func can_ready() -> bool:
+	return _ready_button != null and not _ready_button.disabled
+
+
 func _on_ready() -> void:
+	if _slot < 0:
+		return
 	_ready_sent = true
 	_send()
 	ready_pressed.emit()
