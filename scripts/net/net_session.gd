@@ -95,7 +95,7 @@ var test_balance: int = -1
 ## Starts a server. With `local_player` (a dictionary with "name", "mech" and optionally "loadout") the machine
 ## also plays, as a listen server; without it the server is dedicated.
 ## Returns an Error code.
-func start_server(port: int, ruleset_id: String, name_text: String, players: int, local_player: Dictionary = {}) -> int:
+func start_server(port: int, ruleset_id: String, name_text: String, players: int, local_player: Dictionary = {}, map_id: String = "") -> int:
 	is_server = true
 	self.port = port
 	server_name = name_text
@@ -104,6 +104,14 @@ func start_server(port: int, ruleset_id: String, name_text: String, players: int
 		push_error("Unknown ruleset '%s'" % ruleset_id)
 		return ERR_DOES_NOT_EXIST
 	rules = Ruleset.load_id(ruleset_id)
+	if map_id != "" and map_id != rules.map:
+		if map_id != "field" and GameData.get_entry("maps", map_id).is_empty():
+			push_error("Unknown map '%s'" % map_id)
+			return ERR_DOES_NOT_EXIST
+		rules.map = map_id
+		if map_id != "field":
+			# The maps are a long way across, so a round gets longer.
+			rules.match_time = maxf(rules.match_time, 300.0)
 
 	var peer := ENetMultiplayerPeer.new()
 	var clients := max_players - (1 if not local_player.is_empty() else 0)
@@ -400,6 +408,97 @@ func _set_phase(new_phase: Phase) -> void:
 			slot.mech.controls.clear()
 	_refresh_local_controller()
 	_broadcast_match()
+	match phase:
+		Phase.COUNTDOWN:
+			log_event("Round %d starting with %d players" % [round_number, _slots.size()] if _round_mode() else "Match starting with %d players" % _slots.size())
+		Phase.ROUND_OVER:
+			log_event("Round %d over: %s (team wins %d to %d)" % [round_number, result_text, int(team_wins[0]), int(team_wins[1])])
+		Phase.FINISHED:
+			log_event("Match over: %s" % result_text)
+		Phase.WAITING:
+			if old_phase != Phase.WAITING:
+				log_event("Waiting for players (%d of %d here)" % [_slots.size(), max_players])
+
+
+## A dedicated server's recent log lines, newest last, for its web page: {n, time, text}.
+var log_lines: Array[Dictionary] = []
+var _log_count := 0
+var _started_at := Time.get_unix_time_from_system()
+const LOG_KEEP := 300
+
+
+## A line in a dedicated server's log, with the time. Players' games keep quiet.
+func log_event(text: String) -> void:
+	if is_server and not has_local_pilot():
+		var stamp := Time.get_datetime_string_from_system(false, true)
+		print("[%s] %s" % [stamp, text])
+		_log_count += 1
+		log_lines.append({"n": _log_count, "time": stamp, "text": text})
+		if log_lines.size() > LOG_KEEP:
+			log_lines.pop_front()
+
+
+## Everything a dedicated server's web page shows: the server, the match and the players.
+func status() -> Dictionary:
+	var players: Array = []
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	for slot: Slot in _slots.values():
+		var ping := -1
+		var address := ""
+		if enet != null and slot.peer != 1 and slot.pilot == null:
+			var link := enet.get_peer(slot.peer)
+			if link != null:
+				ping = int(link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+				address = link.get_remote_address()
+		var alive := slot.mech != null and is_instance_valid(slot.mech) and not slot.mech.is_dead()
+		players.append({
+			"id": slot.peer, "name": slot.pilot_name, "mech": slot.mech_id, "team": slot.team,
+			"kills": slot.kills, "deaths": slot.deaths, "alive": alive,
+			"health": slot.mech.damage.total_ratio() if alive else 0.0,
+			"ping": ping, "address": address, "computer": slot.pilot != null,
+		})
+	var map_def := GameData.get_entry("maps", rules.map) if rules != null else {}
+	return {
+		"name": server_name,
+		"version": str(ProjectSettings.get_setting("application/config/version", "")),
+		"port": port,
+		"map": rules.map if rules != null else "",
+		"map_name": str(map_def.get("name", rules.map if rules != null else "")),
+		"ruleset": rules.id if rules != null else "",
+		"ruleset_name": str(GameData.get_entry("rulesets", rules.id).get("display_name", rules.id)) if rules != null else "",
+		"rounds": _round_mode(),
+		"phase": str(Phase.keys()[phase]).to_lower(),
+		"time_left": time_left if phase == Phase.ACTIVE else _phase_left,
+		"round": round_number,
+		"team_wins": team_wins,
+		"result": result_text,
+		"max_players": max_players,
+		"players": players,
+		"uptime": int(Time.get_unix_time_from_system() - _started_at),
+	}
+
+
+## Removes a player from a dedicated server, telling them why.
+func kick(peer: int, reason: String) -> bool:
+	if not is_server or not _slots.has(peer) or peer == 1:
+		return false
+	var slot: Slot = _slots[peer]
+	log_event("%s was kicked: %s" % [slot.pilot_name, reason])
+	s_rejected.rpc_id(peer, reason)
+	get_tree().create_timer(0.4).timeout.connect(func() -> void:
+		if multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(peer):
+			multiplayer.multiplayer_peer.disconnect_peer(peer))
+	return true
+
+
+## Throws away the match in progress and starts again from waiting for players.
+func restart_match() -> void:
+	if not is_server:
+		return
+	log_event("The match was restarted")
+	for slot: Slot in _slots.values():
+		slot.ready = false
+	_set_phase(Phase.WAITING)
 
 
 func _round_mode() -> bool:
@@ -696,6 +795,7 @@ func _on_peer_left(peer: int) -> void:
 	_remove_mech(slot)
 	_slots.erase(peer)
 	_broadcast_match()
+	log_event("%s left (%d of %d players)" % [slot.pilot_name, _slots.size(), max_players])
 
 
 func _broadcast_match() -> void:
@@ -753,6 +853,7 @@ func c_hello(info: Dictionary) -> void:
 	var reason := _check_hello(info)
 	if reason != "":
 		s_rejected.rpc_id(peer, reason)
+		log_event("Turned away a player: %s" % reason)
 		get_tree().create_timer(0.4).timeout.connect(func() -> void:
 			if multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(peer):
 				multiplayer.multiplayer_peer.disconnect_peer(peer))
@@ -772,6 +873,7 @@ func c_hello(info: Dictionary) -> void:
 	var slot := _add_slot(peer, _clean_name(str(info["name"])), str(info["mech"]))
 	slot.loadout = Loadout.sanitize(GameData.get_entry("mechs", slot.mech_id), info.get("loadout", {}))
 	slot.paint = str(info.get("paint", "")).left(7)
+	log_event("%s joined in a %s from %s (%d of %d players)" % [slot.pilot_name, slot.mech_id, (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(peer).get_remote_address(), _slots.size(), max_players])
 	# In a round match a late arrival waits for the next round, so nobody joins a fight half way.
 	if _joins_now():
 		_spawn_mech(slot, slot.spawn_index)

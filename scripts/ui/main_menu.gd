@@ -19,7 +19,13 @@ var _scanner: LanDiscovery.Scanner
 
 func _ready() -> void:
 	Settings.apply_all()
-	if LaunchConfig.from_args(OS.get_cmdline_user_args()):
+	var args := OS.get_cmdline_user_args()
+	if OS.has_feature("dedicated_server"):
+		# The server build takes its options with or without a "--" before them.
+		for arg in OS.get_cmdline_args():
+			if arg.begins_with("--") and "=" in arg and not args.has(arg):
+				args.append(arg)
+	if LaunchConfig.from_args(args):
 		_start_match.call_deferred()
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

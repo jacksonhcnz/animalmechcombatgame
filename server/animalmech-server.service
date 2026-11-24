@@ -1,0 +1,22 @@
+# systemd service for the Animal Mech Combat dedicated server: starts it when the machine boots
+# and restarts it if it stops. See README.md for installing it.
+[Unit]
+Description=Animal Mech Combat dedicated server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=animalmech
+WorkingDirectory=/opt/animalmech
+ExecStart=/opt/animalmech/run_server.sh
+Restart=always
+RestartSec=5
+# The server needs nothing else on the machine: keep it to its own folder.
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

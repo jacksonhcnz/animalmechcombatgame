@@ -2,6 +2,19 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.8.0
+
+- **Linux dedicated server.** A separate server build, `AnimalMechCombat-server-0.8.0-linux-x86_64.tar.gz`, for running matches on a Linux machine or VPS without playing in them. It has no window and needs no graphics card.
+  - Unpack it and run `./run_server.sh`. Set the name, port, player limit, map and rules in `server.cfg`.
+  - Players join with Join by address from the main menu.
+  - It logs, with times, when it starts, each player joining or leaving (and from where), each round and each result.
+  - It comes with a systemd service so it starts when the machine boots and restarts if it stops. Setup, firewall and update steps are in its README.
+- **Web page for the server.** Open `http://<server>:8080` in any browser, on a computer or a phone, to see the server, the map, the match and time left, each player's mech, kills, deaths, health and ping, team wins, and the server log, live.
+  - Set an admin password and the page can also kick players and restart the match.
+  - Wrong passwords lock an address out for a minute after 5 tries.
+- **Servers can pick their map.** `--map=` now works for servers as well as practice matches, so any map can be played online. It's also sent to everyone who joins.
+- Servers log when they turn a player away (full, or a different game version).
+
 ## 0.7.9
 
 - **Crater Town's town has no street grid.** About 60 buildings of random sizes (6 to 34 m across) and heights (5 to 45 m) are scattered at random, at least 24 m apart, with an open square in the middle. The ways through wind between them, and no street runs straight across. Of 225 test lines across the town, only 3 get through, against 16 for the old grid. There's always room to drive between buildings, and computer pilots find their way through.

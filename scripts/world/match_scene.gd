@@ -24,8 +24,8 @@ func _ready() -> void:
 	session.world_ready.connect(_build_world)
 	if LaunchConfig.mode != LaunchConfig.CLIENT:
 		var world_rules := Ruleset.load_id(LaunchConfig.ruleset_id)
-		# A practice match can be played on another map than its ruleset's own.
-		if LaunchConfig.mode == LaunchConfig.PRACTICE and LaunchConfig.map != "":
+		# A practice match or a server can be played on another map than its ruleset's own.
+		if LaunchConfig.map != "" and GameData.get_entry("maps", LaunchConfig.map).size() > 0:
 			world_rules.map = LaunchConfig.map
 		_build_world(world_rules)
 	_mechs_root = Node3D.new()
@@ -57,11 +57,22 @@ func _ready() -> void:
 			var local := {}
 			if LaunchConfig.mode == LaunchConfig.HOST:
 				local = {"name": LaunchConfig.player_name, "mech": LaunchConfig.mech_id, "loadout": LaunchConfig.loadout, "paint": LoadoutStore.paint()}
-			var error := session.start_server(LaunchConfig.port, LaunchConfig.ruleset_id, LaunchConfig.server_name, LaunchConfig.max_players, local)
-			if error != OK:
-				_leave("Could not start the server (error %d). Is the port in use?" % error)
+			var error := session.start_server(LaunchConfig.port, LaunchConfig.ruleset_id, LaunchConfig.server_name, LaunchConfig.max_players, local, LaunchConfig.map)
+			if error == ERR_DOES_NOT_EXIST:
+				_leave("Could not start the server: unknown ruleset '%s' or map '%s'" % [LaunchConfig.ruleset_id, LaunchConfig.map])
+			elif error != OK:
+				_leave("Could not start the server (error %d). Is UDP port %d already in use?" % [error, LaunchConfig.port])
 			else:
-				print("Server '%s' running on port %d, ruleset %s" % [LaunchConfig.server_name, LaunchConfig.port, LaunchConfig.ruleset_id])
+				session.log_event("Server '%s' (version %s) running on UDP port %d: ruleset %s, map %s, up to %d players" % [LaunchConfig.server_name, ProjectSettings.get_setting("application/config/version", "?"), LaunchConfig.port, LaunchConfig.ruleset_id, session.rules.map, session.max_players])
+				if LaunchConfig.mode == LaunchConfig.SERVER and LaunchConfig.web_port > 0:
+					var web := WebAdmin.new()
+					web.session = session
+					web.password = LaunchConfig.admin_password
+					add_child(web)
+					if web.listen(LaunchConfig.web_port, LaunchConfig.web_bind) == OK:
+						session.log_event("Web page on TCP port %d%s" % [LaunchConfig.web_port, "" if LaunchConfig.admin_password != "" else " (admin controls off: no admin password set)"])
+					else:
+						session.log_event("Could not open the web page on TCP port %d: is it in use?" % LaunchConfig.web_port)
 		LaunchConfig.PRACTICE:
 			var local := {"name": LaunchConfig.player_name, "mech": LaunchConfig.mech_id, "loadout": LaunchConfig.loadout, "paint": LoadoutStore.paint()}
 			var error := session.start_offline(LaunchConfig.ruleset_id, local, LaunchConfig.team_size, LaunchConfig.bot_level, LaunchConfig.map)

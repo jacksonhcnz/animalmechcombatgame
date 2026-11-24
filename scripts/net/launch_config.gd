@@ -6,9 +6,14 @@ extends RefCounted
 ##
 ##   godot --headless --path . -- --server --port=7777 --ruleset=standard --max-players=2
 ##
+## The Linux server build (tools/build_linux_server.sh) is a server on its own: run it with no
+## options and it serves, headless, with the defaults (see server/README.md).
+##
 ## Options: --server (dedicated, no player), --host (listen server, you play too),
 ## --join=ADDRESS[:PORT], --port=N, --ruleset=ID, --name=PILOT, --mech=ID,
-## --max-players=N, --server-name=TEXT, --practice=1|2|3 (play offline against computer pilots, that many a side) and --bot-level=easy|normal|hard, --map=field|canyon (practice), and --primary=ID --secondary=ID --equipment=ID --perk=ID.
+## --max-players=N, --server-name=TEXT, --practice=1|2|3 (play offline against computer pilots, that many a side) and --bot-level=easy|normal|hard, --map=ID (a server's or a practice match's map in place of its ruleset's own: field, canyon,
+## archipelago, mesa_basin, crater_town), and for a dedicated server's web page --web-port=N,
+## --web-bind=ADDRESS and --admin-password=TEXT., and --primary=ID --secondary=ID --equipment=ID --perk=ID.
 
 const SERVER := "server"
 const HOST := "host"
@@ -33,6 +38,12 @@ static var team_size: int = 1
 static var bot_level: String = ""
 ## Practice matches: the map to play on ("" keeps the ruleset's own: the open field).
 static var map: String = ""
+## A dedicated server's web page: the TCP port it is served on (0: none), the address it listens
+## on ("*" for every network) and the password for its admin controls ("" turns them off). The
+## password can also come from the AMC_ADMIN_PASSWORD environment variable.
+static var web_port: int = 0
+static var web_bind: String = "*"
+static var admin_password: String = ""
 
 
 ## Reads the command line. Returns true if it asked for a server, a host or a join.
@@ -82,4 +93,15 @@ static func from_args(args: PackedStringArray) -> bool:
 			max_players = clampi(int(arg.trim_prefix("--max-players=")), 2, NetProtocol.MAX_PLAYERS)
 		elif arg.begins_with("--server-name="):
 			server_name = arg.trim_prefix("--server-name=")
+		elif arg.begins_with("--web-port="):
+			web_port = clampi(int(arg.trim_prefix("--web-port=")), 0, 65535)
+		elif arg.begins_with("--web-bind="):
+			web_bind = arg.trim_prefix("--web-bind=")
+		elif arg.begins_with("--admin-password="):
+			admin_password = arg.trim_prefix("--admin-password=")
+	if admin_password == "":
+		admin_password = OS.get_environment("AMC_ADMIN_PASSWORD")
+	# The dedicated server build has nothing else to be.
+	if mode == "" and OS.has_feature("dedicated_server"):
+		mode = SERVER
 	return mode != ""
