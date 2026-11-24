@@ -141,6 +141,17 @@ static func _scatter_buildings(grid: Canyon.Grid, town: Dictionary, rng: RandomN
 			continue
 		if _on_road(grid, rect.grow(gap * 0.5).position, rect.grow(gap * 0.5).end):
 			continue
+		var on_lane := false
+		for lane: Array in town.get("lanes", []):
+			var line: Array[Vector2] = []
+			for point: Array in lane:
+				line.append(Vector2(float(point[0]), float(point[1])))
+			# Kept clear a lane's width, plus a map cell either side (buildings block whole cells).
+			if _rect_to_line(rect, line) < float(town.get("lane_width", 24.0)) * 0.5 + 8.0:
+				on_lane = true
+				break
+		if on_lane:
+			continue
 		for other in placed:
 			if rect.grow(gap * 0.5).intersects(other.grow(gap * 0.5)):
 				fits = false
@@ -148,13 +159,47 @@ static func _scatter_buildings(grid: Canyon.Grid, town: Dictionary, rng: RandomN
 		if not fits:
 			continue
 		placed.append(rect)
-		# Mostly low buildings with the odd tall tower.
-		var tall := lerpf(float(heights[0]), float(heights[1]), pow(rng.randf(), 1.7))
 		var ground := grid.height_at(centre.x, centre.y)
-		grid.buildings.append(AABB(Vector3(rect.position.x, ground - 1.0, rect.position.y), Vector3(foot.x, tall + 1.0, foot.y)))
-		if rng.randf() < 0.35:
-			var inset := foot * 0.25
-			grid.buildings.append(AABB(Vector3(rect.position.x + inset.x, ground + tall - 0.5, rect.position.y + inset.y), Vector3(foot.x - inset.x * 2.0, rng.randf_range(4.0, 10.0), foot.y - inset.y * 2.0)))
+		# Each spot holds a terrace of `split` buildings joined wall to wall along its long side,
+		# each with its own height, so the town is packed without closing the streets.
+		var split: Array = town.get("split", [1, 1])
+		var along_x := foot.x >= foot.y
+		var length := foot.x if along_x else foot.y
+		var count := clampi(rng.randi_range(int(split[0]), int(split[1])), 1, maxi(1, floori(length / 4.0)))
+		var cuts: Array[float] = [0.0]
+		for k in range(1, count):
+			cuts.append(length * (float(k) + rng.randf_range(-0.25, 0.25)) / count)
+		cuts.append(length)
+		for k in count:
+			var part := Rect2(rect.position + (Vector2(cuts[k], 0.0) if along_x else Vector2(0.0, cuts[k])),
+				Vector2(cuts[k + 1] - cuts[k], foot.y) if along_x else Vector2(foot.x, cuts[k + 1] - cuts[k]))
+			# Mostly low buildings with the odd tall tower.
+			var tall := lerpf(float(heights[0]), float(heights[1]), pow(rng.randf(), 1.7))
+			grid.buildings.append(AABB(Vector3(part.position.x, ground - 1.0, part.position.y), Vector3(part.size.x, tall + 1.0, part.size.y)))
+			if rng.randf() < 0.35:
+				var inset := part.size * 0.25
+				grid.buildings.append(AABB(Vector3(part.position.x + inset.x, ground + tall - 0.5, part.position.y + inset.y), Vector3(part.size.x - inset.x * 2.0, rng.randf_range(4.0, 10.0), part.size.y - inset.y * 2.0)))
+
+
+## How far a rectangle is from a line through `points` (0 if the line crosses it).
+static func _rect_to_line(rect: Rect2, points: Array[Vector2]) -> float:
+	var corners: Array[Vector2] = [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
+	var best := INF
+	for k in points.size() - 1:
+		var a := points[k]
+		var b := points[k + 1]
+		if rect.has_point(a) or rect.has_point(b):
+			return 0.0
+		for c in 4:
+			var e0 := corners[c]
+			var e1 := corners[(c + 1) % 4]
+			if Geometry2D.segment_intersects_segment(a, b, e0, e1) != null:
+				return 0.0
+			best = minf(best, e0.distance_to(Geometry2D.get_closest_point_to_segment(e0, a, b)))
+		for end in [a, b]:
+			for c in 4:
+				best = minf(best, end.distance_to(Geometry2D.get_closest_point_to_segment(end, corners[c], corners[(c + 1) % 4])))
+	return best
 
 
 ## Splits the stretch from span.x to span.y into `count` uneven pieces with `gap` between them.

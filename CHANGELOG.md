@@ -2,6 +2,11 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.8.3
+
+- **Crater Town has twice as many buildings again**: about 275, up from about 130. Each spot in town now holds a terrace of 4 or 5 buildings joined wall to wall, each its own height, so the skyline steps up and down along every block.
+- **Four winding lanes** run from the edges of town into the square in the middle, one from each start zone's gully. They're always clear, so however packed the town gets, there's a way in for you and for computer pilots. They zigzag, so you can't see straight down them.
+
 ## 0.8.2
 
 - **Pick your loadout each round.** In the break between rounds, the mech and loadout panel now opens with no loadout picked, and Ready waits until you choose one. Switching mech also clears the pick, so you choose one of that mech's loadouts. Before round 1 your pick from the loadout screen is still there. If the break runs out before you choose, you keep what you had.

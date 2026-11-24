@@ -103,7 +103,7 @@ func _go() -> void:
 	for box: AABB in grid.buildings:
 		if box.position.y < 0.0:
 			standing += 1
-	_check(standing >= 120, "it is packed with buildings (%d, twice the 63 of 0.7.9)" % standing)
+	_check(standing >= 250, "it is packed with buildings (%d, twice the 129 of 0.8.2)" % standing)
 	var xs := {}
 	for box: AABB in grid.buildings:
 		if box.position.y < 0.0:
@@ -224,6 +224,12 @@ func _go() -> void:
 	_check(reach.call(Arena.map_spawn("crater_town", "3", 0).origin), "a route crosses the crater from start 1 to start 3")
 	_check(reach.call(Vector3(0.0, 0.0, -10.0)), "a route winds into the square in the middle of town")
 	_check(reach.call(Vector3(0.0, 0.0, -240.0)), "a route leads out of the start hollow to the edge of town")
+	# However packed the town, its lanes lead into the square from every side.
+	for zone: String in map["spawns"]:
+		var start := Arena.map_spawn("crater_town", zone, 0).origin
+		var route := pilot.plan(start, Vector3(0.0, 0.0, 0.0))
+		var arrived := not route.is_empty() and Vector2(route[route.size() - 1].x, route[route.size() - 1].z).length() < 24.0
+		_check(arrived, "from start zone %s a route leads into the square" % zone)
 	var outside := _at(0.0, 825.0)
 	_check(reach.call(Vector3(outside.x, 0.0, outside.y)), "a route leads out through a tunnel to outside the rim")
 	var rim := _at(0.0, 722.0)
