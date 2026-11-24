@@ -2,6 +2,11 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.8.4
+
+- **Crater Town has twice as many buildings again**: about 575, up from about 275. Terraces are now built back to back, two rows deep, so each block is a cluster of 8 to 10 buildings of different heights, and the streets between blocks are a little narrower.
+- The four winding lanes into the square are still kept clear, so there's always a way in.
+
 ## 0.8.3
 
 - **Crater Town has twice as many buildings again**: about 275, up from about 130. Each spot in town now holds a terrace of 4 or 5 buildings joined wall to wall, each its own height, so the skyline steps up and down along every block.

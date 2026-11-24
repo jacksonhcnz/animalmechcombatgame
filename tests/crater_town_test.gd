@@ -103,7 +103,7 @@ func _go() -> void:
 	for box: AABB in grid.buildings:
 		if box.position.y < 0.0:
 			standing += 1
-	_check(standing >= 250, "it is packed with buildings (%d, twice the 129 of 0.8.2)" % standing)
+	_check(standing >= 554, "it is packed with buildings (%d, twice the 277 of 0.8.3)" % standing)
 	var xs := {}
 	for box: AABB in grid.buildings:
 		if box.position.y < 0.0:

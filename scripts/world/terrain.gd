@@ -166,19 +166,32 @@ static func _scatter_buildings(grid: Canyon.Grid, town: Dictionary, rng: RandomN
 		var along_x := foot.x >= foot.y
 		var length := foot.x if along_x else foot.y
 		var count := clampi(rng.randi_range(int(split[0]), int(split[1])), 1, maxi(1, floori(length / 4.0)))
-		var cuts: Array[float] = [0.0]
-		for k in range(1, count):
-			cuts.append(length * (float(k) + rng.randf_range(-0.25, 0.25)) / count)
-		cuts.append(length)
-		for k in count:
-			var part := Rect2(rect.position + (Vector2(cuts[k], 0.0) if along_x else Vector2(0.0, cuts[k])),
-				Vector2(cuts[k + 1] - cuts[k], foot.y) if along_x else Vector2(foot.x, cuts[k + 1] - cuts[k]))
-			# Mostly low buildings with the odd tall tower.
-			var tall := lerpf(float(heights[0]), float(heights[1]), pow(rng.randf(), 1.7))
-			grid.buildings.append(AABB(Vector3(part.position.x, ground - 1.0, part.position.y), Vector3(part.size.x, tall + 1.0, part.size.y)))
-			if rng.randf() < 0.35:
-				var inset := part.size * 0.25
-				grid.buildings.append(AABB(Vector3(part.position.x + inset.x, ground + tall - 0.5, part.position.y + inset.y), Vector3(part.size.x - inset.x * 2.0, rng.randf_range(4.0, 10.0), part.size.y - inset.y * 2.0)))
+		var cuts := _terrace_cuts(length, count, rng)
+		# And `rows` deep: terraces built back to back across the short side.
+		var rows_range: Array = town.get("rows", [1, 1])
+		var depth := foot.y if along_x else foot.x
+		var rows := clampi(rng.randi_range(int(rows_range[0]), int(rows_range[1])), 1, maxi(1, floori(depth / 4.0)))
+		var row_cuts := _terrace_cuts(depth, rows, rng)
+		for r in rows:
+			for k in count:
+				var a := Vector2(cuts[k], row_cuts[r]) if along_x else Vector2(row_cuts[r], cuts[k])
+				var b := Vector2(cuts[k + 1], row_cuts[r + 1]) if along_x else Vector2(row_cuts[r + 1], cuts[k + 1])
+				var part := Rect2(rect.position + a, b - a)
+				# Mostly low buildings with the odd tall tower.
+				var tall := lerpf(float(heights[0]), float(heights[1]), pow(rng.randf(), 1.7))
+				grid.buildings.append(AABB(Vector3(part.position.x, ground - 1.0, part.position.y), Vector3(part.size.x, tall + 1.0, part.size.y)))
+				if rng.randf() < 0.35:
+					var inset := part.size * 0.25
+					grid.buildings.append(AABB(Vector3(part.position.x + inset.x, ground + tall - 0.5, part.position.y + inset.y), Vector3(part.size.x - inset.x * 2.0, rng.randf_range(4.0, 10.0), part.size.y - inset.y * 2.0)))
+
+
+## Where to cut a stretch `length` long into `count` slightly uneven pieces (0 and length included).
+static func _terrace_cuts(length: float, count: int, rng: RandomNumberGenerator) -> Array[float]:
+	var cuts: Array[float] = [0.0]
+	for k in range(1, count):
+		cuts.append(length * (float(k) + rng.randf_range(-0.25, 0.25)) / count)
+	cuts.append(length)
+	return cuts
 
 
 ## How far a rectangle is from a line through `points` (0 if the line crosses it).
