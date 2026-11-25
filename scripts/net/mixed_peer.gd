@@ -1,8 +1,8 @@
 class_name MixedPeer
 extends MultiplayerPeerExtension
 ## A server's side of the network that takes players over two links at once: ENet (UDP) for the
-## desktop game, and WebSocket (TCP) for the game in a web browser, which cannot use UDP. Both
-## listen on the same port number (one UDP, one TCP). To the game it is one peer: players from
+## desktop game, and WebSocket (TCP) for the game in a web browser, which cannot use UDP. They
+## listen on the same port number (one UDP, one TCP) unless given another for browsers. To the game it is one peer: players from
 ## either link get their own ids and every RPC reaches them the same way.
 
 var enet := ENetMultiplayerPeer.new()
@@ -18,13 +18,14 @@ var _status := CONNECTION_DISCONNECTED
 var _refuse := false
 
 
-## Listens for desktop players (UDP) and browser players (TCP) on `port`. Returns an Error code;
-## the browser side failing to start leaves the desktop side running (see `web_ok`).
-func create_server(port: int, max_clients: int) -> Error:
+## Listens for desktop players on UDP `port` and browser players on TCP `browser_port` (0: the
+## same number). Returns an Error code; the browser side failing to start leaves the desktop side
+## running (see `web_ok`).
+func create_server(port: int, max_clients: int, browser_port: int = 0) -> Error:
 	var error := enet.create_server(port, max_clients)
 	if error != OK:
 		return error
-	web_ok = web.create_server(port) == OK
+	web_ok = web.create_server(browser_port if browser_port > 0 else port) == OK
 	for link: MultiplayerPeer in _links():
 		link.peer_connected.connect(_on_joined.bind(link))
 		link.peer_disconnected.connect(_on_left)

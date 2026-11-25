@@ -57,6 +57,7 @@ func _ready() -> void:
 			var local := {}
 			if LaunchConfig.mode == LaunchConfig.HOST:
 				local = {"name": LaunchConfig.player_name, "mech": LaunchConfig.mech_id, "loadout": LaunchConfig.loadout, "paint": LoadoutStore.paint()}
+			session.browser_port = LaunchConfig.browser_game_port()
 			var error := session.start_server(LaunchConfig.port, LaunchConfig.ruleset_id, LaunchConfig.server_name, LaunchConfig.max_players, local, LaunchConfig.map)
 			if error == ERR_DOES_NOT_EXIST:
 				_leave("Could not start the server: unknown ruleset '%s' or map '%s'" % [LaunchConfig.ruleset_id, LaunchConfig.map])
@@ -73,7 +74,7 @@ func _ready() -> void:
 					if web.listen(LaunchConfig.web_port, LaunchConfig.web_bind) == OK:
 						session.log_event("Web page on TCP port %d%s" % [LaunchConfig.web_port, "" if LaunchConfig.admin_password != "" else " (admin controls off: no admin password set)"])
 						if FileAccess.file_exists(web.game_root.path_join("index.html")):
-							session.log_event("Play in a web browser at http://<this server>:%d/ (status page at /admin); browsers join over TCP port %d" % [LaunchConfig.web_port, LaunchConfig.port])
+							session.log_event("Play in a web browser at http://<this server>:%d/ (status page at /admin); browsers join over TCP port %d" % [LaunchConfig.web_port, LaunchConfig.browser_game_port()])
 						else:
 							session.log_event("No web game in %s, so the web page is just the status page" % web.game_root)
 					else:

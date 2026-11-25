@@ -7,6 +7,8 @@ extends SceneTree
 
 const PORT := 17790
 const WEB_PORT := 18090
+## Browsers join on a port of their own, as `BROWSER_PORT` in server.cfg sets.
+const BROWSER_PORT := 18091
 const SECRET := "test-secret"
 const LOG := "/tmp/amc_dedicated_server_test.log"
 ## A stand-in for the Web export of the game, for the server to serve.
@@ -91,7 +93,7 @@ func _server_log() -> String:
 func _run() -> void:
 	InputSetup.ensure_actions()
 	_make_game()
-	var options := "--port=%d --map=crater_town --max-players=4 --server-name=Dedicated --web-port=%d --web-bind=127.0.0.1 --web-root=%s" % [PORT, WEB_PORT, GAME]
+	var options := "--port=%d --map=crater_town --max-players=4 --server-name=Dedicated --web-port=%d --web-bind=127.0.0.1 --web-root=%s --browser-port=%d" % [PORT, WEB_PORT, GAME, BROWSER_PORT]
 	var binary := OS.get_environment("SERVER_BINARY")
 	var command: String
 	if binary != "":
@@ -130,7 +132,7 @@ func _run() -> void:
 	_check(_server_log().contains("Tester joined in a lion from 127.0.0.1 (1 of 4 players)"), "the server logs who joined")
 
 	# A second player starts a round.
-	_pids.append(OS.create_process(OS.get_executable_path(), PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"), "--", "--join=ws://127.0.0.1:%d" % PORT, "--name=Second", "--mech=velociraptor"])))
+	_pids.append(OS.create_process(OS.get_executable_path(), PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"), "--", "--join=ws://127.0.0.1:%d" % BROWSER_PORT, "--name=Second", "--mech=velociraptor"])))
 	await _wait_until(func() -> bool: return session.phase == NetSession.Phase.ACTIVE or session.phase == NetSession.Phase.COUNTDOWN, 20.0)
 	_check(session.phase == NetSession.Phase.ACTIVE or session.phase == NetSession.Phase.COUNTDOWN, "with two players in, a round starts")
 	await _wait_until(func() -> bool: return _server_log().contains("starting with 2 players"), 3.0)
@@ -140,7 +142,7 @@ func _run() -> void:
 	# The web page.
 	var page: Array = await _http("/admin", HTTPClient.METHOD_GET)
 	_check(page[0] == 200 and str(page[1]).contains("<title>Animal Mech Combat server</title>"), "the server serves its status page at /admin (%d)" % page[0])
-	_check(_server_log().contains("Play in a web browser at http://<this server>:%d/" % WEB_PORT), "and says where to play in a browser")
+	_check(_server_log().contains("Play in a web browser at http://<this server>:%d/" % WEB_PORT) and _server_log().contains("browsers join over TCP port %d" % BROWSER_PORT), "and says where to play in a browser, and the port browsers join on")
 
 	# The game to play in a browser, kept by the browser between visits.
 	var game: Array = await _http("/", HTTPClient.METHOD_GET)
@@ -169,6 +171,7 @@ func _run() -> void:
 			if player.get("browser", false):
 				browsers.append(player["name"])
 		_check(browsers == ["Second"], "and which of them play in a browser (%s)" % [browsers])
+		_check(int(status.get("browser_port", 0)) == BROWSER_PORT, "and the port browsers join on, for the browser game to find (%s)" % status.get("browser_port"))
 	var log_reply: Array = await _http("/api/log?after=0", HTTPClient.METHOD_GET)
 	_check(str(log_reply[1]).contains("Tester joined"), "the web page shows the server log")
 	var wrong: Array = await _http("/api/restart", HTTPClient.METHOD_POST, "{}", "wrong")

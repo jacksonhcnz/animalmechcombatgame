@@ -231,8 +231,9 @@ func _build_web_multiplayer(box: VBoxContainer) -> void:
 	box.add_child(_list)
 
 
-## In a web browser: the game server this page was loaded from, as "address:port" (the game's
-## port, unless the page's address says ?port=N), or "" outside a browser.
+## In a web browser: the game server this page was loaded from, as "address:port", or "" outside
+## a browser. The port is the one the server says browsers join on, unless the page's address
+## says ?port=N.
 static func page_server() -> String:
 	if not OS.has_feature("web"):
 		return ""
@@ -245,6 +246,18 @@ static func page_server() -> String:
 	var asked := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('port') || ''", true))
 	if asked.is_valid_int():
 		port = int(asked)
+	else:
+		# Ask the server this page came from (a quick request to its own status).
+		var said := str(JavaScriptBridge.eval("""(function () {
+			try {
+				var request = new XMLHttpRequest();
+				request.open('GET', '/api/status', false);
+				request.send();
+				return request.status == 200 ? String(JSON.parse(request.responseText).browser_port || '') : '';
+			} catch (e) { return ''; }
+		})()""", true))
+		if said.is_valid_int() and int(said) > 0:
+			port = int(said)
 	return "%s:%d" % [host, port]
 
 

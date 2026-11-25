@@ -95,6 +95,10 @@ var test_balance: int = -1
 ## Starts a server. With `local_player` (a dictionary with "name", "mech" and optionally "loadout") the machine
 ## also plays, as a listen server; without it the server is dedicated.
 ## Returns an Error code.
+## The TCP port browser players join a server on (0: the same number as the game port).
+var browser_port := 0
+
+
 func start_server(port: int, ruleset_id: String, name_text: String, players: int, local_player: Dictionary = {}, map_id: String = "") -> int:
 	is_server = true
 	self.port = port
@@ -116,11 +120,11 @@ func start_server(port: int, ruleset_id: String, name_text: String, players: int
 	# Desktop players over ENet (UDP) and browser players over WebSocket (TCP), on the same port.
 	var peer := MixedPeer.new()
 	var clients := max_players - (1 if not local_player.is_empty() else 0)
-	var error := peer.create_server(port, clients)
+	var error := peer.create_server(port, clients, browser_port)
 	if error != OK:
 		return error
 	if not peer.web_ok:
-		log_event("Could not listen for browser players on TCP port %d (is it in use?)" % port)
+		log_event("Could not listen for browser players on TCP port %d (is it in use?)" % (browser_port if browser_port > 0 else port))
 	multiplayer.multiplayer_peer = peer
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 
@@ -488,6 +492,7 @@ func status() -> Dictionary:
 		"name": server_name,
 		"version": str(ProjectSettings.get_setting("application/config/version", "")),
 		"port": port,
+		"browser_port": browser_port if browser_port > 0 else port,
 		"map": rules.map if rules != null else "",
 		"map_name": str(map_def.get("name", rules.map if rules != null else "")),
 		"ruleset": rules.id if rules != null else "",

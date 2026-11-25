@@ -26,7 +26,8 @@ Edit `server.cfg`:
 | Setting | What it does | Default |
 |---|---|---|
 | `SERVER_NAME` | The name players see when they find it on their network | Animal Mech Combat server |
-| `PORT` | The port players connect to: UDP for the desktop game, TCP (same number) for the game in a browser | 7777 |
+| `PORT` | The UDP port the desktop game connects to | 7777 |
+| `BROWSER_PORT` | The TCP port the game in a browser connects to (empty: the same number as `PORT`) | (same as `PORT`) |
 | `MAX_PLAYERS` | How many can join, 2 to 8 | 8 |
 | `MAP` | `field`, `canyon`, `archipelago`, `mesa_basin` or `crater_town` | crater_town |
 | `RULESET` | `standard`, `standard_match` (rounds), `arcade`, `hardcore` or `practice` | standard_match |
@@ -35,7 +36,7 @@ Edit `server.cfg`:
 | `WEB_BIND` | Which network the web page listens on: `*` for all, `127.0.0.1` for this machine only | * |
 | `ADMIN_PASSWORD` | Password for the web page's admin controls (empty turns them off) | (empty) |
 
-You can also give any of these as options, which win over `server.cfg`: `./run_server.sh --port=7800 --map=canyon`. The server program takes the same options on its own too (`--server-name=`, `--port=`, `--max-players=`, `--map=`, `--ruleset=`, `--web-port=`, `--web-bind=`, and `--web-root=` for a browser game kept somewhere other than `play/`; the admin password comes from the `AMC_ADMIN_PASSWORD` environment variable, which `run_server.sh` sets, so it never shows in the process list).
+You can also give any of these as options, which win over `server.cfg`: `./run_server.sh --port=7800 --map=canyon`. The server program takes the same options on its own too (`--server-name=`, `--port=`, `--max-players=`, `--map=`, `--ruleset=`, `--web-port=`, `--web-bind=`, `--browser-port=`, and `--web-root=` for a browser game kept somewhere other than `play/`; the admin password comes from the `AMC_ADMIN_PASSWORD` environment variable, which `run_server.sh` sets, so it never shows in the process list).
 
 ## Play in a web browser
 
@@ -43,7 +44,7 @@ The package has the game built for web browsers in `play/`, and the server serve
 
 The first visit downloads about 12 MB. The browser keeps it, so later visits only check it hasn't changed and start straight away. After you update the server, players get the new version the next time they open the page.
 
-Browser players join over TCP on the game port (7777): browsers can't use UDP. They play alongside players in the desktop game. The status page marks them "(browser)".
+Browser players join over TCP on the game port's number (7777), or on `BROWSER_PORT` if you set it: browsers can't use UDP. The page finds out the port from the server by itself. They play alongside players in the desktop game. The status page marks them "(browser)".
 
 The page is plain HTTP. If you put the site behind an HTTPS reverse proxy, the browser game will want a secure connection to the game port too (`wss://`), which means proxying TCP 7777 as WebSocket with TLS as well; on a home network, plain HTTP is simplest.
 
@@ -75,6 +76,14 @@ Open the ports in the machine's firewall, and in your cloud provider's firewall 
 
 On a home network, also forward these on your router to the server machine: UDP 7777, TCP 7777 and TCP 7878.
 
+All three can be other numbers. For example, to use TCP 9001 for the web site, TCP 9002 for browsers joining and UDP 9003 for the desktop game, set in `server.cfg`:
+
+    WEB_PORT=9001
+    BROWSER_PORT=9002
+    PORT=9003
+
+Players then open `http://<server address>:9001`, and desktop players join `<server address>:9003`.
+
 Players join from the main menu with **Join by address**: the server's address, or `address:port` if you changed the port. Players on the same network as the server also find it in the menu's server list without typing anything (that uses UDP port 7778).
 
 ## Keep it running (systemd)
@@ -100,6 +109,6 @@ To update, stop the service, copy the new version's files over `/opt/animalmech`
 ## Troubleshooting
 
 - **"Is UDP port 7777 already in use?"**: another server (or another copy of this one) is using the port. Stop it or pick another `PORT`.
-- **The browser game loads but can't join**: TCP 7777 isn't open all the way (the web page uses 7878, but joining uses 7777).
+- **The browser game loads but can't join**: TCP 7777 (or your `BROWSER_PORT`) isn't open all the way (the web page uses 7878, but joining uses the other port).
 - **Players can't connect**: check UDP 7777 is open all the way (the machine's firewall, the provider's firewall, and your router on a home network), and that they're typing the server's public address.
 - **"Different game version" or "Balance version mismatch"**: the player's game and the server are different versions. Update whichever is older.

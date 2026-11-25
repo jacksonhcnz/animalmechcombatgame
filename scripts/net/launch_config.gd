@@ -13,7 +13,7 @@ extends RefCounted
 ## --join=ADDRESS[:PORT], --port=N, --ruleset=ID, --name=PILOT, --mech=ID,
 ## --max-players=N, --server-name=TEXT, --practice=1|2|3 (play offline against computer pilots, that many a side) and --bot-level=easy|normal|hard, --map=ID (a server's or a practice match's map in place of its ruleset's own: field, canyon,
 ## archipelago, mesa_basin, crater_town), and for a dedicated server's web page --web-port=N,
-## --web-bind=ADDRESS, --web-root=FOLDER (the game to play in a browser; play/ next to the server unless set) and --admin-password=TEXT., and --primary=ID --secondary=ID --equipment=ID --perk=ID.
+## --web-bind=ADDRESS, --web-root=FOLDER (the game to play in a browser; play/ next to the server unless set), --browser-port=N (the TCP port browsers join on; the game port unless set) and --admin-password=TEXT., and --primary=ID --secondary=ID --equipment=ID --perk=ID.
 
 const SERVER := "server"
 const HOST := "host"
@@ -47,6 +47,8 @@ static var admin_password: String = ""
 ## Where the Web export of the game is, for the web page to serve so people can play in a browser:
 ## "" for the default, the play/ folder next to the server.
 static var web_root: String = ""
+## The TCP port the game in a web browser joins on (WebSocket): 0 for the same number as `port`.
+static var browser_port: int = 0
 
 
 ## Reads the command line. Returns true if it asked for a server, a host or a join.
@@ -102,6 +104,8 @@ static func from_args(args: PackedStringArray) -> bool:
 			web_port = clampi(int(arg.trim_prefix("--web-port=")), 0, 65535)
 		elif arg.begins_with("--web-bind="):
 			web_bind = arg.trim_prefix("--web-bind=")
+		elif arg.begins_with("--browser-port="):
+			browser_port = clampi(int(arg.trim_prefix("--browser-port=")), 0, 65535)
 		elif arg.begins_with("--web-root="):
 			web_root = arg.trim_prefix("--web-root=")
 		elif arg.begins_with("--admin-password="):
@@ -112,6 +116,11 @@ static func from_args(args: PackedStringArray) -> bool:
 	if mode == "" and OS.has_feature("dedicated_server"):
 		mode = SERVER
 	return mode != ""
+
+
+## The TCP port browser players join on: --browser-port, or the game port's number.
+static func browser_game_port() -> int:
+	return browser_port if browser_port > 0 else port
 
 
 ## The folder of the game to play in a web browser: --web-root, or play/ next to the server.

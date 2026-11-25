@@ -7,6 +7,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 
 SERVER_NAME="Animal Mech Combat server"
 PORT=7777
+BROWSER_PORT=""
 MAX_PLAYERS=8
 MAP=crater_town
 RULESET=standard_match
@@ -28,4 +29,5 @@ fi
 # machine could read it.
 export AMC_ADMIN_PASSWORD="$ADMIN_PASSWORD"
 exec "$binary" --server-name="$SERVER_NAME" --port="$PORT" --max-players="$MAX_PLAYERS" \
-  --map="$MAP" --ruleset="$RULESET" --web-port="$WEB_PORT" --web-bind="$WEB_BIND" "$@"
+  --map="$MAP" --ruleset="$RULESET" --web-port="$WEB_PORT" --web-bind="$WEB_BIND" \
+  --browser-port="${BROWSER_PORT:-0}" "$@"

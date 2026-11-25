@@ -2,6 +2,11 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.9.1
+
+- **The dedicated server's ports can all be different numbers.** New `BROWSER_PORT` setting in `server.cfg`: the TCP port the browser game joins on, which until now had to be the same number as the game's UDP `PORT`. For example `WEB_PORT=9001`, `BROWSER_PORT=9002`, `PORT=9003`. Left empty, it's the same number as `PORT`, as before.
+- The browser game asks the server which port to join on, so players still just open the page and press **Join**.
+
 ## 0.9.0
 
 - **Play in a web browser.** The dedicated server now serves the game itself: open `http://<server address>:7878` in Chrome, Edge or Firefox and play, with nothing to install. The main menu's **Join** button joins the server the page came from. Practice against computer pilots and the test range work in the browser too.
