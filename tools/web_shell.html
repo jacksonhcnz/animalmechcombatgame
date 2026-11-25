@@ -126,6 +126,22 @@ if (!window.isSecureContext && window.BaseAudioContext && !('audioWorklet' in Ba
 		return node;
 	};
 }
+(function () {
+	// Notes in the browser console (F12) about sound, to help when there is none.
+	const Original = window.AudioContext || window.webkitAudioContext;
+	if (!Original) {
+		console.warn('[sound] this browser has no Web Audio');
+		return;
+	}
+	const Wrapped = function (options) {
+		const context = new Original(options);
+		console.log('[sound] started (' + (window.isSecureContext ? 'HTTPS' : 'plain HTTP') + '), ' + context.state + ', ' + context.sampleRate + ' Hz');
+		context.addEventListener('statechange', () => console.log('[sound] now ' + context.state));
+		return context;
+	};
+	Wrapped.prototype = Original.prototype;
+	window.AudioContext = Wrapped;
+}());
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {

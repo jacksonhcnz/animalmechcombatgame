@@ -279,17 +279,27 @@ static func apply_audio() -> void:
 	var device := str(get_value("output_device"))
 	if AudioServer.get_output_device_list().has(device):
 		AudioServer.output_device = device
+	if OS.has_feature("web"):
+		# A note in the browser console (F12), to help when there is no sound.
+		var levels := PackedStringArray()
+		for bus in AudioServer.bus_count:
+			levels.append("%s %.0f dB%s" % [AudioServer.get_bus_name(bus), AudioServer.get_bus_volume_db(bus), " (muted)" if AudioServer.is_bus_mute(bus) else ""])
+		print("[sound] driver %s, output %s; %s" % [AudioServer.get_driver_name(), AudioServer.output_device, ", ".join(levels)])
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null and (_focus_node == null or not is_instance_valid(_focus_node)):
 		_focus_node = FocusMute.new()
 		tree.root.add_child.call_deferred(_focus_node)
 
 
-## Mutes the game while its window is in the background, if that option is on.
+## Mutes the game while its window is in the background, if that option is on. Not in a web
+## browser: there "focus" is the game's canvas, which a click on the address bar or a browser
+## message takes away, and a muted web game did not come back. Browsers handle background tabs.
 class FocusMute:
 	extends Node
 
 	func _notification(what: int) -> void:
+		if OS.has_feature("web"):
+			return
 		if what == NOTIFICATION_APPLICATION_FOCUS_OUT and bool(Settings.get_value("mute_unfocused")):
 			AudioServer.set_bus_mute(0, true)
 		elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
