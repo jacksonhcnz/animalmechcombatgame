@@ -103,7 +103,19 @@ func _go() -> void:
 	for box: AABB in grid.buildings:
 		if box.position.y < 0.0:
 			standing += 1
-	_check(standing >= 554, "it is packed with buildings (%d, twice the 277 of 0.8.3)" % standing)
+	_check(standing >= 100, "it is packed with buildings (%d; 0.8.4 had about 65 clumps)" % standing)
+	# Each spot is one building on its own, never a row of small ones joined wall to wall.
+	var closest := INF
+	var feet: Array[Rect2] = []
+	for box: AABB in grid.buildings:
+		if box.position.y < 0.0:
+			feet.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
+	for a in feet.size():
+		for b in range(a + 1, feet.size()):
+			var dx := maxf(0.0, maxf(feet[a].position.x, feet[b].position.x) - minf(feet[a].end.x, feet[b].end.x))
+			var dz := maxf(0.0, maxf(feet[a].position.y, feet[b].position.y) - minf(feet[a].end.y, feet[b].end.y))
+			closest = minf(closest, Vector2(dx, dz).length())
+	_check(closest >= 9.9, "every building stands on its own with a street round it (closest two %.1f m apart)" % closest)
 	var xs := {}
 	for box: AABB in grid.buildings:
 		if box.position.y < 0.0:

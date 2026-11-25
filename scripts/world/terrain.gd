@@ -131,6 +131,18 @@ static func _scatter_buildings(grid: Canyon.Grid, town: Dictionary, rng: RandomN
 	for attempt in int(town.get("tries", 8000)):
 		var foot := Vector2(rng.randf_range(float(sizes[0]), float(sizes[1])), rng.randf_range(float(sizes[0]), float(sizes[1])))
 		var centre := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * radius
+		# Packed towns mostly try spots right next to a building already placed, a street's
+		# width away on a random side, which fills the gaps random spots would leave.
+		if not placed.is_empty() and rng.randf() < float(town.get("pack", 0.0)):
+			var near: Rect2 = placed[rng.randi() % placed.size()]
+			var side := rng.randi() % 4
+			var street := gap * rng.randf_range(1.0, 1.15)
+			if side < 2:
+				var x := near.end.x + street + foot.x * 0.5 if side == 0 else near.position.x - street - foot.x * 0.5
+				centre = Vector2(x, rng.randf_range(near.position.y - foot.y * 0.5, near.end.y + foot.y * 0.5))
+			else:
+				var y := near.end.y + street + foot.y * 0.5 if side == 2 else near.position.y - street - foot.y * 0.5
+				centre = Vector2(rng.randf_range(near.position.x - foot.x * 0.5, near.end.x + foot.x * 0.5), y)
 		var rect := Rect2(centre - foot * 0.5, foot)
 		var corners := [rect.position, rect.end, Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, rect.position.y)]
 		var fits := true
@@ -153,7 +165,7 @@ static func _scatter_buildings(grid: Canyon.Grid, town: Dictionary, rng: RandomN
 		if on_lane:
 			continue
 		for other in placed:
-			if rect.grow(gap * 0.5).intersects(other.grow(gap * 0.5)):
+			if rect.grow(gap * 0.5 - 0.01).intersects(other.grow(gap * 0.5 - 0.01)):
 				fits = false
 				break
 		if not fits:
