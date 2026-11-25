@@ -2,6 +2,11 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.9.2
+
+- **The browser game now starts on plain HTTP** from another computer, rather than stopping with "Secure Context - Check web server configuration (use HTTPS)". Over plain HTTP the browser holds back some features, so the game plays without sound there (and without game controllers).
+- **HTTPS through Caddy or nginx**: served over HTTPS, the game has sound, and joins through the same address as the page (at `/ws`), so the router only needs the one HTTPS port for browsers. `server/README.md` has a Caddyfile to copy.
+
 ## 0.9.1
 
 - **The dedicated server's ports can all be different numbers.** New `BROWSER_PORT` setting in `server.cfg`: the TCP port the browser game joins on, which until now had to be the same number as the game's UDP `PORT`. For example `WEB_PORT=9001`, `BROWSER_PORT=9002`, `PORT=9003`. Left empty, it's the same number as `PORT`, as before.

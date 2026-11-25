@@ -204,7 +204,8 @@ func _build_web_multiplayer(box: VBoxContainer) -> void:
 	UiKit.rule(box)
 	var here := page_server()
 	box.add_child(UiKit.label("Join this server", 18))
-	box.add_child(UiKit.label("The server this page came from (%s)." % here if here != "" else "Type the server's address below.", 13, UiKit.DIM))
+	var shown := str(JavaScriptBridge.eval("window.location.host", true)) if here.begins_with("wss://") else here
+	box.add_child(UiKit.label("The server this page came from (%s)." % shown if here != "" else "Type the server's address below.", 13, UiKit.DIM))
 	if here != "":
 		var join_here := UiKit.primary_button("Join", func() -> void:
 			_address_edit.text = here
@@ -240,6 +241,10 @@ static func page_server() -> String:
 	var host := str(JavaScriptBridge.eval("window.location.hostname", true))
 	if host == "":
 		return ""
+	if str(JavaScriptBridge.eval("window.location.protocol", true)) == "https:":
+		# Behind an HTTPS reverse proxy (Caddy, nginx): the game is joined through the same address
+		# as the page, at /ws, which the proxy passes on to the server's browser port.
+		return "wss://%s/ws" % str(JavaScriptBridge.eval("window.location.host", true))
 	if ":" in host:
 		host = "[%s]" % host  # an IPv6 address
 	var port := NetProtocol.DEFAULT_PORT

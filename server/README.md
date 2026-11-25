@@ -46,7 +46,20 @@ The first visit downloads about 12 MB. The browser keeps it, so later visits onl
 
 Browser players join over TCP on the game port's number (7777), or on `BROWSER_PORT` if you set it: browsers can't use UDP. The page finds out the port from the server by itself. They play alongside players in the desktop game. The status page marks them "(browser)".
 
-The page is plain HTTP. If you put the site behind an HTTPS reverse proxy, the browser game will want a secure connection to the game port too (`wss://`), which means proxying TCP 7777 as WebSocket with TLS as well; on a home network, plain HTTP is simplest.
+### HTTPS (recommended): sound, and no "Not secure"
+
+Browsers only give a page served over HTTPS everything the game uses. Over plain HTTP the game still runs and plays, but **without sound** (and without game controllers). If you have Caddy (or nginx) on the machine with a domain name, put the game behind it.
+
+With Caddy, add a site to the Caddyfile (usually `/etc/caddy/Caddyfile`) that sends `/ws` to the browser port and everything else to the web port. With the ports set to `WEB_PORT=19001`, `BROWSER_PORT=19002`:
+
+    mech.example.com {
+        reverse_proxy /ws 127.0.0.1:19002
+        reverse_proxy 127.0.0.1:19001
+    }
+
+then `sudo systemctl reload caddy`. Players open `https://mech.example.com`. `mech.example.com` needs a DNS record pointing at your address, like your other sites. If you'd rather not add one, use your existing domain on a port of its own, `example.com:19443 { ... }` (the same two lines inside), forward TCP 19443 on the router, and players open `https://example.com:19443`.
+
+The game sees it was loaded over HTTPS and joins through the same address at `/ws`, so browsers no longer need TCP 19001 or 19002 forwarded on the router (Caddy reaches them on the machine itself); you can close those. Desktop players still need the UDP port.
 
 ## The status page
 
@@ -64,7 +77,7 @@ The page is plain HTTP, so the admin password crosses the network unencrypted. O
     # in server.cfg: WEB_BIND=127.0.0.1
     ssh -L 7878:127.0.0.1:7878 you@your-server     # then open http://localhost:7878/admin
 
-or put it behind an HTTPS reverse proxy (Caddy, nginx) with `WEB_BIND=127.0.0.1`.
+or put it behind an HTTPS reverse proxy (see "HTTPS" above).
 
 ## Let players in
 

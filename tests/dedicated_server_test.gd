@@ -132,7 +132,7 @@ func _run() -> void:
 	_check(_server_log().contains("Tester joined in a lion from 127.0.0.1 (1 of 4 players)"), "the server logs who joined")
 
 	# A second player starts a round.
-	_pids.append(OS.create_process(OS.get_executable_path(), PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"), "--", "--join=ws://127.0.0.1:%d" % BROWSER_PORT, "--name=Second", "--mech=velociraptor"])))
+	_pids.append(OS.create_process(OS.get_executable_path(), PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"), "--", "--join=ws://127.0.0.1:%d/ws" % BROWSER_PORT, "--name=Second", "--mech=velociraptor"])))
 	await _wait_until(func() -> bool: return session.phase == NetSession.Phase.ACTIVE or session.phase == NetSession.Phase.COUNTDOWN, 20.0)
 	_check(session.phase == NetSession.Phase.ACTIVE or session.phase == NetSession.Phase.COUNTDOWN, "with two players in, a round starts")
 	await _wait_until(func() -> bool: return _server_log().contains("starting with 2 players"), 3.0)
