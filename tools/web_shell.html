@@ -111,10 +111,20 @@ body {
 		<script>
 const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
-if (!window.isSecureContext) {
-	// Without HTTPS the browser has no AudioWorklet, which Godot's web sound needs, so play
-	// without sound rather than not at all. Served over HTTPS, the game has sound.
-	GODOT_CONFIG['args'] = (GODOT_CONFIG['args'] || []).concat(['--audio-driver', 'Dummy']);
+if (!window.isSecureContext && window.BaseAudioContext && !('audioWorklet' in BaseAudioContext.prototype)) {
+	// Without HTTPS the browser has no AudioWorklet. Mix the sound the older way (ScriptProcessor),
+	// and stand in for the small worklet Godot only uses to report how far a sound has played.
+	GODOT_CONFIG['args'] = (GODOT_CONFIG['args'] || []).concat(['--audio-driver', 'ScriptProcessor']);
+	Object.defineProperty(BaseAudioContext.prototype, 'audioWorklet', {
+		configurable: true,
+		get() { return { addModule: () => Promise.resolve() }; },
+	});
+	window.AudioWorkletNode = function (context) {
+		const node = context.createGain();  // goes nowhere: the sound itself takes its own path
+		node.port = { onmessage: null, postMessage() {} };
+		node.parameters = new Map([['reset', context.createGain().gain]]);
+		return node;
+	};
 }
 const engine = new Engine(GODOT_CONFIG);
 
@@ -166,8 +176,8 @@ const engine = new Engine(GODOT_CONFIG);
 	}
 
 	// Animal Mech Combat: the game runs on plain HTTP too (a home game server usually has no
-	// certificate). Without HTTPS the browser leaves out a few things (sound, controllers), but a
-	// missing secure context is no reason to stop.
+	// certificate). Without HTTPS the browser leaves out a few things (game controllers, and the
+	// newer sound path, which is stood in for below), but that is no reason to stop.
 	const missing = Engine.getMissingFeatures({
 		threads: GODOT_THREADS_ENABLED,
 	}).filter((feature) => !feature.startsWith('Secure Context'));

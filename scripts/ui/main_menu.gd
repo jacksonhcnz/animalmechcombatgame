@@ -74,6 +74,10 @@ func _build() -> void:
 	footer.add_child(gap)
 	if not OS.has_feature("web"):  # a browser tab is closed, not quit
 		footer.add_child(UiKit.link_button("Quit game", UiKit.DIM, func() -> void: get_tree().quit()))
+	else:
+		footer.add_child(UiKit.link_button("Full screen", UiKit.DIM, func() -> void:
+			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)))
 
 
 func _card(parent: Control, stretch: float, step: String, title: String, subtitle: String) -> VBoxContainer:

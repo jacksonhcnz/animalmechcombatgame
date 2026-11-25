@@ -216,6 +216,12 @@ static func apply_display() -> void:
 	if _headless():
 		return
 	var mode: String = get_value("display_mode")
+	if OS.has_feature("web"):
+		# In a browser the game always fills the page; full screen is the browser's (a browser
+		# only allows it straight after a click or key press, so the menu has a button for it).
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if get_value("vsync") else DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = int(get_value("fps_limit"))
+		return
 	var size_parts := str(get_value("resolution")).split("x")
 	var wanted := Vector2i(int(size_parts[0]), int(size_parts[1]))
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, mode == "borderless")

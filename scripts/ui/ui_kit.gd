@@ -213,14 +213,6 @@ static func page(parent: Control) -> VBoxContainer:
 	margin.add_theme_constant_override("margin_top", 18)
 	margin.add_theme_constant_override("margin_bottom", 16)
 	holder.add_child(margin)
-	# The layout is drawn for a window of at least PAGE_SIZE: smaller windows shrink it to fit.
-	var fit := func() -> void:
-		var factor := minf(1.0, minf(holder.size.x / PAGE_SIZE.x, holder.size.y / PAGE_SIZE.y))
-		factor = maxf(factor, 0.1)
-		margin.scale = Vector2(factor, factor)
-		margin.size = holder.size / factor
-	holder.resized.connect(fit)
-	fit.call_deferred()
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	margin.add_child(scroll)
@@ -229,6 +221,18 @@ static func page(parent: Control) -> VBoxContainer:
 	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 10)
 	scroll.add_child(column)
+	# The layout is drawn for a window of at least PAGE_SIZE, and for its content to fit
+	# without scrolling: windows smaller than that (or wider and shorter, like a browser's,
+	# with its bars along the top) shrink it to fit. Very short windows still scroll.
+	var fit := func() -> void:
+		var tall := maxf(PAGE_SIZE.y, column.get_combined_minimum_size().y + 34.0)
+		var factor := minf(1.0, minf(holder.size.x / PAGE_SIZE.x, holder.size.y / tall))
+		factor = maxf(factor, 0.55)
+		margin.scale = Vector2(factor, factor)
+		margin.size = holder.size / factor
+	holder.resized.connect(fit)
+	column.minimum_size_changed.connect(func() -> void: fit.call_deferred())
+	fit.call_deferred()
 	return column
 
 

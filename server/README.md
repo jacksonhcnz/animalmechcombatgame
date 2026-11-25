@@ -46,9 +46,9 @@ The first visit downloads about 12 MB. The browser keeps it, so later visits onl
 
 Browser players join over TCP on the game port's number (7777), or on `BROWSER_PORT` if you set it: browsers can't use UDP. The page finds out the port from the server by itself. They play alongside players in the desktop game. The status page marks them "(browser)".
 
-### HTTPS (recommended): sound, and no "Not secure"
+### HTTPS (recommended): controllers, and no "Not secure"
 
-Browsers only give a page served over HTTPS everything the game uses. Over plain HTTP the game still runs and plays, but **without sound** (and without game controllers). If you have Caddy (or nginx) on the machine with a domain name, put the game behind it.
+Browsers only give a page served over HTTPS everything the game uses. Over plain HTTP the game still runs, plays and has sound, but game controllers don't work, and the browser marks the page "Not secure". If you have Caddy (or nginx) on the machine with a domain name, put the game behind it.
 
 With Caddy, add a site to the Caddyfile (usually `/etc/caddy/Caddyfile`) that sends `/ws` to the browser port and everything else to the web port. With the ports set to `WEB_PORT=19001`, `BROWSER_PORT=19002`:
 

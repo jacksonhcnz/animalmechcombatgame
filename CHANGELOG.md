@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.9.3
+
+- **The browser game has sound on plain HTTP too**, not only over HTTPS.
+- **Menus fit the window.** The main menu and the other menu pages shrink to fit a short or wide window (a browser's, with its bars along the top, or a small desktop window) instead of cutting off the bottom and scrolling.
+- **Full screen button** at the bottom of the main menu in the browser (or press F11).
+
 ## 0.9.2
 
 - **The browser game now starts on plain HTTP** from another computer, rather than stopping with "Secure Context - Check web server configuration (use HTTPS)". Over plain HTTP the browser holds back some features, so the game plays without sound there (and without game controllers).
