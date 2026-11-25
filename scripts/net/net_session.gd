@@ -113,11 +113,14 @@ func start_server(port: int, ruleset_id: String, name_text: String, players: int
 			# The maps are a long way across, so a round gets longer.
 			rules.match_time = maxf(rules.match_time, 300.0)
 
-	var peer := ENetMultiplayerPeer.new()
+	# Desktop players over ENet (UDP) and browser players over WebSocket (TCP), on the same port.
+	var peer := MixedPeer.new()
 	var clients := max_players - (1 if not local_player.is_empty() else 0)
 	var error := peer.create_server(port, clients)
 	if error != OK:
 		return error
+	if not peer.web_ok:
+		log_event("Could not listen for browser players on TCP port %d (is it in use?)" % port)
 	multiplayer.multiplayer_peer = peer
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 
@@ -191,8 +194,23 @@ func start_client(address: String, port: int, pilot_name: String, mech_id: Strin
 	_pilot_name = pilot_name
 	_mech_choice = mech_id
 	_loadout_choice = loadout
-	var peer := ENetMultiplayerPeer.new()
-	var error := peer.create_client(address, port)
+	var peer: MultiplayerPeer
+	var error: Error
+	# A web browser cannot use UDP, so the game in a browser joins over WebSocket (TCP, same port).
+	if OS.has_feature("web") or address.begins_with("ws://") or address.begins_with("wss://"):
+		var socket := WebSocketMultiplayerPeer.new()
+		var url := address
+		if not "://" in address:
+			var host := "[%s]" % address if ":" in address else address
+			# A page loaded over HTTPS may only open secure sockets.
+			var secure := OS.has_feature("web") and str(JavaScriptBridge.eval("window.location.protocol", true)) == "https:"
+			url = "%s://%s:%d" % ["wss" if secure else "ws", host, port]
+		error = socket.create_client(url)
+		peer = socket
+	else:
+		var enet := ENetMultiplayerPeer.new()
+		error = enet.create_client(address, port)
+		peer = enet
 	if error != OK:
 		return error
 	multiplayer.multiplayer_peer = peer
@@ -438,24 +456,32 @@ func log_event(text: String) -> void:
 			log_lines.pop_front()
 
 
+## Where a player is connecting from (and "in a browser" for the web game).
+func _address_of(peer: int) -> String:
+	var mixed := multiplayer.multiplayer_peer as MixedPeer
+	if mixed == null:
+		return "?"
+	return mixed.address_of(peer) + (" in a web browser" if mixed.is_web(peer) else "")
+
+
 ## Everything a dedicated server's web page shows: the server, the match and the players.
 func status() -> Dictionary:
 	var players: Array = []
-	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var mixed := multiplayer.multiplayer_peer as MixedPeer
 	for slot: Slot in _slots.values():
 		var ping := -1
 		var address := ""
-		if enet != null and slot.peer != 1 and slot.pilot == null:
-			var link := enet.get_peer(slot.peer)
-			if link != null:
-				ping = int(link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
-				address = link.get_remote_address()
+		var browser := false
+		if mixed != null and slot.peer != 1 and slot.pilot == null:
+			ping = mixed.ping_of(slot.peer)
+			address = mixed.address_of(slot.peer)
+			browser = mixed.is_web(slot.peer)
 		var alive := slot.mech != null and is_instance_valid(slot.mech) and not slot.mech.is_dead()
 		players.append({
 			"id": slot.peer, "name": slot.pilot_name, "mech": slot.mech_id, "team": slot.team,
 			"kills": slot.kills, "deaths": slot.deaths, "alive": alive,
 			"health": slot.mech.damage.total_ratio() if alive else 0.0,
-			"ping": ping, "address": address, "computer": slot.pilot != null,
+			"ping": ping, "address": address, "computer": slot.pilot != null, "browser": browser,
 		})
 	var map_def := GameData.get_entry("maps", rules.map) if rules != null else {}
 	return {
@@ -873,7 +899,7 @@ func c_hello(info: Dictionary) -> void:
 	var slot := _add_slot(peer, _clean_name(str(info["name"])), str(info["mech"]))
 	slot.loadout = Loadout.sanitize(GameData.get_entry("mechs", slot.mech_id), info.get("loadout", {}))
 	slot.paint = str(info.get("paint", "")).left(7)
-	log_event("%s joined in a %s from %s (%d of %d players)" % [slot.pilot_name, slot.mech_id, (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(peer).get_remote_address(), _slots.size(), max_players])
+	log_event("%s joined in a %s from %s (%d of %d players)" % [slot.pilot_name, slot.mech_id, _address_of(peer), _slots.size(), max_players])
 	# In a round match a late arrival waits for the next round, so nobody joins a fight half way.
 	if _joins_now():
 		_spawn_mech(slot, slot.spawn_index)

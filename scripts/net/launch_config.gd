@@ -13,7 +13,7 @@ extends RefCounted
 ## --join=ADDRESS[:PORT], --port=N, --ruleset=ID, --name=PILOT, --mech=ID,
 ## --max-players=N, --server-name=TEXT, --practice=1|2|3 (play offline against computer pilots, that many a side) and --bot-level=easy|normal|hard, --map=ID (a server's or a practice match's map in place of its ruleset's own: field, canyon,
 ## archipelago, mesa_basin, crater_town), and for a dedicated server's web page --web-port=N,
-## --web-bind=ADDRESS and --admin-password=TEXT., and --primary=ID --secondary=ID --equipment=ID --perk=ID.
+## --web-bind=ADDRESS, --web-root=FOLDER (the game to play in a browser; play/ next to the server unless set) and --admin-password=TEXT., and --primary=ID --secondary=ID --equipment=ID --perk=ID.
 
 const SERVER := "server"
 const HOST := "host"
@@ -44,6 +44,9 @@ static var map: String = ""
 static var web_port: int = 0
 static var web_bind: String = "*"
 static var admin_password: String = ""
+## Where the Web export of the game is, for the web page to serve so people can play in a browser:
+## "" for the default, the play/ folder next to the server.
+static var web_root: String = ""
 
 
 ## Reads the command line. Returns true if it asked for a server, a host or a join.
@@ -65,7 +68,9 @@ static func from_args(args: PackedStringArray) -> bool:
 		elif arg.begins_with("--join="):
 			mode = CLIENT
 			var target := arg.trim_prefix("--join=")
-			if ":" in target:
+			if "://" in target:
+				address = target  # ws://host:port, joining over WebSocket as the browser game does
+			elif ":" in target:
 				address = target.get_slice(":", 0)
 				port = int(target.get_slice(":", 1))
 			else:
@@ -97,6 +102,8 @@ static func from_args(args: PackedStringArray) -> bool:
 			web_port = clampi(int(arg.trim_prefix("--web-port=")), 0, 65535)
 		elif arg.begins_with("--web-bind="):
 			web_bind = arg.trim_prefix("--web-bind=")
+		elif arg.begins_with("--web-root="):
+			web_root = arg.trim_prefix("--web-root=")
 		elif arg.begins_with("--admin-password="):
 			admin_password = arg.trim_prefix("--admin-password=")
 	if admin_password == "":
@@ -105,3 +112,10 @@ static func from_args(args: PackedStringArray) -> bool:
 	if mode == "" and OS.has_feature("dedicated_server"):
 		mode = SERVER
 	return mode != ""
+
+
+## The folder of the game to play in a web browser: --web-root, or play/ next to the server.
+static func game_folder() -> String:
+	if web_root != "":
+		return web_root
+	return OS.get_executable_path().get_base_dir().path_join("play")

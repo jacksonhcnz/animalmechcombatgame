@@ -7,6 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"
 mkdir -p build
+touch build/.gdignore  # so Godot never imports what is built here
 VERSION="$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)"
 VERSION="${VERSION:-0.0.0}"
 echo "Building version $VERSION"

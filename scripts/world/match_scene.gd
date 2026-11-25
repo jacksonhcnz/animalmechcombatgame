@@ -68,9 +68,14 @@ func _ready() -> void:
 					var web := WebAdmin.new()
 					web.session = session
 					web.password = LaunchConfig.admin_password
+					web.game_root = LaunchConfig.game_folder()
 					add_child(web)
 					if web.listen(LaunchConfig.web_port, LaunchConfig.web_bind) == OK:
 						session.log_event("Web page on TCP port %d%s" % [LaunchConfig.web_port, "" if LaunchConfig.admin_password != "" else " (admin controls off: no admin password set)"])
+						if FileAccess.file_exists(web.game_root.path_join("index.html")):
+							session.log_event("Play in a web browser at http://<this server>:%d/ (status page at /admin); browsers join over TCP port %d" % [LaunchConfig.web_port, LaunchConfig.port])
+						else:
+							session.log_event("No web game in %s, so the web page is just the status page" % web.game_root)
 					else:
 						session.log_event("Could not open the web page on TCP port %d: is it in use?" % LaunchConfig.web_port)
 		LaunchConfig.PRACTICE:

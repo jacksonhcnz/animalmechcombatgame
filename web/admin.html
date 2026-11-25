@@ -121,7 +121,7 @@
         </tr></thead>
         <tbody id="players"></tbody>
       </table></div>
-      <div class="empty" id="no-players">No one is playing. Players join from the game's main menu with Join by address.</div>
+      <div class="empty" id="no-players">No one is playing. Players join from the game's main menu with Join by address, or play in a web browser from this server's address.</div>
     </section>
     <section>
       <h2>Server log <span class="small" id="log-count"></span></h2>
@@ -239,7 +239,7 @@ function render(s) {
       action.append(kick);
     }
     row.append(who, el("td", { class: "num" }, String(p.kills)), el("td", { class: "num" }, String(p.deaths)), health,
-      el("td", { class: "num hide-narrow" }, p.ping >= 0 ? p.ping + " ms" : "–"), el("td", { class: "small hide-narrow" }, p.address || "–"), action);
+      el("td", { class: "num hide-narrow" }, p.ping >= 0 ? p.ping + " ms" : "–"), el("td", { class: "small hide-narrow" }, (p.address || "–") + (p.browser ? " (browser)" : "")), action);
     body.append(row);
   }
   $("no-players").style.display = s.players.length ? "none" : "block";

@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.9.0
+
+- **Play in a web browser.** The dedicated server now serves the game itself: open `http://<server address>:7878` in Chrome, Edge or Firefox and play, with nothing to install. The main menu's **Join** button joins the server the page came from. Practice against computer pilots and the test range work in the browser too.
+- The first visit downloads about 12 MB. The browser keeps it, so later visits start straight away, and pick up a new version by themselves when the server is updated.
+- Browser players and desktop players play together on the same server. Browsers join over TCP on the game port (7777), since they can't use UDP, so open **TCP 7777** as well as UDP 7777, and **TCP 7878** for the page.
+- The server's status page has moved to `http://<server address>:7878/admin`, and marks which players are in a browser.
+
 ## 0.8.5
 
 - **Crater Town's clumps are single buildings now.** Each block that used to be a cluster of 8 to 10 small buildings joined wall to wall is one building that size, each its own height.

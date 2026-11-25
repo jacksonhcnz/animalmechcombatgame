@@ -72,7 +72,8 @@ func _build() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(24, 0)
 	footer.add_child(gap)
-	footer.add_child(UiKit.link_button("Quit game", UiKit.DIM, func() -> void: get_tree().quit()))
+	if not OS.has_feature("web"):  # a browser tab is closed, not quit
+		footer.add_child(UiKit.link_button("Quit game", UiKit.DIM, func() -> void: get_tree().quit()))
 
 
 func _card(parent: Control, stretch: float, step: String, title: String, subtitle: String) -> VBoxContainer:
@@ -151,6 +152,9 @@ func _build_range_card(parent: Control) -> void:
 
 func _build_multiplayer_card(parent: Control) -> void:
 	var box := _card(parent, 1.8, "03 / Engage", "Multiplayer", "Create a match or find your next opponent.")
+	if OS.has_feature("web"):
+		_build_web_multiplayer(box)
+		return
 	UiKit.rule(box)
 	box.add_child(UiKit.label("Host a match", 18))
 	box.add_child(UiKit.mono("Ruleset", UiKit.DIM, 10))
@@ -192,6 +196,56 @@ func _build_multiplayer_card(parent: Control) -> void:
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 6)
 	box.add_child(_list)
+
+
+## In a web browser the game came from a game server, so joining it is one button. A browser
+## cannot host a match or search the network, but another address can still be typed in.
+func _build_web_multiplayer(box: VBoxContainer) -> void:
+	UiKit.rule(box)
+	var here := page_server()
+	box.add_child(UiKit.label("Join this server", 18))
+	box.add_child(UiKit.label("The server this page came from (%s)." % here if here != "" else "Type the server's address below.", 13, UiKit.DIM))
+	if here != "":
+		var join_here := UiKit.primary_button("Join", func() -> void:
+			_address_edit.text = here
+			_on_join())
+		join_here.custom_minimum_size = Vector2(150, 44)
+		box.add_child(join_here)
+	UiKit.rule(box)
+	box.add_child(UiKit.label("Join by address", 18))
+	var join_row := UiKit.hbox(box, 10)
+	_address_edit = LineEdit.new()
+	_address_edit.text = here
+	_address_edit.placeholder_text = "address or address:port"
+	_address_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_address_edit.add_theme_font_override("font", UiKit.mono_font())
+	UiKit.style_input(_address_edit)
+	join_row.add_child(_address_edit)
+	var join := UiKit.outline_button("Join", _on_join)
+	join.custom_minimum_size = Vector2(150, 44)
+	join_row.add_child(join)
+	_ruleset_pick = OptionButton.new()  # unused in a browser, but read with the other choices
+	_ruleset_pick.add_item("Standard")
+	_ruleset_pick.set_item_metadata(0, "standard_match")
+	_list = VBoxContainer.new()
+	box.add_child(_list)
+
+
+## In a web browser: the game server this page was loaded from, as "address:port" (the game's
+## port, unless the page's address says ?port=N), or "" outside a browser.
+static func page_server() -> String:
+	if not OS.has_feature("web"):
+		return ""
+	var host := str(JavaScriptBridge.eval("window.location.hostname", true))
+	if host == "":
+		return ""
+	if ":" in host:
+		host = "[%s]" % host  # an IPv6 address
+	var port := NetProtocol.DEFAULT_PORT
+	var asked := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('port') || ''", true))
+	if asked.is_valid_int():
+		port = int(asked)
+	return "%s:%d" % [host, port]
 
 
 class TargetGraphic:
@@ -243,7 +297,15 @@ func _on_join() -> void:
 	if target != "":
 		GameSettings.save_last_join(target)
 	LaunchConfig.port = NetProtocol.DEFAULT_PORT
-	if ":" in target:
+	if "://" in target:
+		pass  # a ws:// address, used whole
+	elif target.begins_with("["):
+		# [IPv6]:port
+		var close := target.find("]")
+		if target.substr(close + 1).begins_with(":"):
+			LaunchConfig.port = int(target.substr(close + 2))
+		target = target.substr(1, close - 1)
+	elif target.count(":") == 1:
 		LaunchConfig.port = int(target.get_slice(":", 1))
 		target = target.get_slice(":", 0)
 	LaunchConfig.address = target if target != "" else "127.0.0.1"
