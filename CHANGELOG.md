@@ -2,6 +2,14 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.15.0
+
+- **The lion moves like a big cat.** It has three gaits now, and changes between them with its speed:
+  - **Walk** (up to about half speed): the four-beat walk of lions and tigers (left hind, left front, right hind, right front), with three feet on the ground most of the time. The head hangs low and steady, the shoulder blades roll up over the back as each front leg takes the weight, the hips sway and the tail swings behind.
+  - **Trot** (full speed): diagonal pairs of legs together, with a short float between them.
+  - **Gallop** (sprinting): the double-suspension gallop of cats. The back feet land one after the other, the body stretches out in the air, the front feet land, then the body bunches up in the air again. The spine flexes and stretches, the paws fold right up under the wrists, the tail lifts to balance, and the head stays level while the body rocks.
+- **Feet stay planted.** Each foot is now placed on the ground and the leg bends to reach it, so the feet no longer slide along the ground, and the paws stay flat until they lift.
+
 ## 0.14.0
 
 - **Weapon XP and upgrades.** Every gun now earns XP for kills made with it: **100 XP** for the gun that lands the killing hit, and **40 XP** for an assist (any other gun that did at least a fifth of the damage in the last 10 seconds). Kills and assists on computer pilots give half. At **300, 800, 1,600, 2,800 and 4,500 XP** a gun gains a level, and each level lets you pick one of two upgrades.

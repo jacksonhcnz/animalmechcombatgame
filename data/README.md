@@ -10,6 +10,18 @@ Mechs are animated in code from their data file, with no animation assets.
 - `strike` (per part `animation`): plays when a melee weapon fires. `{"mount": id, "axis": "x", "windup_deg", "deg", "lunge": [x,y,z], "time"}` winds the part back, swings it through `deg` and lunges its pivot by `lunge`, then returns. `mount` must be one of the mech's mounts. The lion strikes with its front paw (`claw_strike`), the raptor with its head (`jaw_bite`), the pterodactyl with both talons.
 - `anim` (per part): `pivot` is the point the part rotates around. `walk` (ground) or `flap` (flying) gives `axis`, `deg`, and optionally `phase`, `offset_deg` and `droop_deg`.
 - Parts with a `parent` move with it, so joints follow their limbs, and hitboxes move with the visible parts.
+
+### Gaits and planted feet (the lion)
+
+A ground mech can have `animation.gaits` in place of `stride_length` and the sway numbers: a list of gaits, slowest first, each `{"name", "speed", "blend", "stride_length", "body", "legs"}`. `speed` is the share of top speed the gait is fully used at (sprinting is 1.5); between two gaits the change happens over `blend` either side of halfway. The lion walks up to about half speed, trots at full speed and gallops when sprinting.
+
+- `body`: curves for the whole body: `bob` (metres), `pitch`, `roll`, `yaw` (degrees) and `drop` (how low it carries itself, metres, a number or a curve).
+- `legs`: `duty` (how much of the stride each foot is on the ground; `duty_front` and `duty_hind` override it), `touchdown` (when each leg's foot lands: `{"rl": 0.0, "fl": 0.22, ...}`), `lift_front` and `lift_hind` (how high a foot is lifted, metres), `reach_front` and `reach_hind` (moves where the feet land forward, negative, or back), and `curl_front` and `curl_hind` (how the paw folds while it swings, degrees through the swing).
+- A curve is keyframes `[[time, value], ...]`, time from 0 to 1 through the stride, joined smoothly and looping.
+- A leg whose upper part has `"ik": {"lower": id, "end": id, "leg": "fl"}` is placed by inverse kinematics: the foot is put on the ground and slides back under the body exactly as fast as the mech moves, so it stays planted, then is lifted and carried forward. The upper and lower leg turn to reach it, bending the way the leg is built, and the paw stays flat on the ground (or curls in the swing).
+- Any part can have `"gait": {"walk": [channels], "trot": [...], ...}`: a channel is `{"axis": "x"|"y"|"z"|"py"|"pz", "phase", "keys"}` (degrees, or metres for the `py`/`pz` position offsets). The lion uses these for its shoulder blades, spine (the hindquarters flexing against the chest in the gallop), tail and head.
+
+`tools/lion_gaits.py` writes the lion's gaits into `mechs/lion.json`; edit the numbers there and run it.
 - `aim` (per part, `"yaw"` or `"pitch"`): the part turns or tilts with where the pilot aims. The lion's gun mast (yaw) and gimbal bar (pitch) use it. A part that hangs from a destroyed part is knocked out too, so losing the mast takes both guns offline.
 
 ## Aim twist

@@ -324,12 +324,17 @@ static func _validate_animation(tag: String, mech: Dictionary, parts: Array, par
 	if cfg.is_empty():
 		p.append("%s: needs an animation block" % tag)
 	var required: Array[String] = ["stride_length", "bob_m"]
+	if cfg.has("gaits"):
+		required = []
+		p.append_array(_validate_gaits(tag, cfg["gaits"]))
 	if flying:
 		required = ["flap_hz", "flap_hz_climb", "hover_bob_m", "bank_deg", "pitch_deg"]
 	for key in required:
 		if float(cfg.get(key, 0.0)) <= 0.0:
 			p.append("%s: animation.%s must be greater than 0" % [tag, key])
 	for key in cfg:
+		if key == "gaits":
+			continue
 		if key == "stand_pivot":
 			if not _is_vec3(cfg[key]):
 				p.append("%s: animation.stand_pivot must be [x, y, z]" % tag)
@@ -342,7 +347,7 @@ static func _validate_animation(tag: String, mech: Dictionary, parts: Array, par
 		var ptag := "%s part '%s'" % [tag, part.get("id", "?")]
 		var anim: Dictionary = part.get("anim", {})
 		for key in anim:
-			if not ["pivot", "walk", "flap", "aim", "stabilize", "look", "strike"].has(key):
+			if not ["pivot", "walk", "gait", "ik", "flap", "aim", "stabilize", "look", "strike"].has(key):
 				p.append("%s: unknown anim entry '%s'" % [ptag, key])
 		if anim.has("aim") and not ["yaw", "pitch"].has(anim["aim"]):
 			p.append("%s: anim.aim must be 'yaw' or 'pitch'" % ptag)
@@ -440,6 +445,50 @@ static func _validate_visual(ptag: String, pieces: Variant) -> Array[String]:
 		if not TONES.has(piece.get("tone", "")) and not ["metal", "black", "eye"].has(piece.get("tone", "")):
 			p.append("%s: visual piece tone must be one of %s, metal, black or eye" % [ptag, TONES])
 	return p
+
+
+## The mech's gaits: each needs a name, the speed (share of top speed) it is used at, a stride
+## length, and body curves; listed slowest first.
+static func _validate_gaits(tag: String, gaits: Variant) -> Array[String]:
+	var p: Array[String] = []
+	if not gaits is Array or (gaits as Array).is_empty():
+		p.append("%s: animation.gaits must be a list of gaits" % tag)
+		return p
+	var last := -1.0
+	for gait in gaits:
+		if not gait is Dictionary or str(gait.get("name", "")) == "" or float(gait.get("stride_length", 0.0)) <= 0.0:
+			p.append("%s: every gait needs a name and a stride_length above 0" % tag)
+			continue
+		if float(gait.get("speed", -1.0)) <= last:
+			p.append("%s: gaits must be listed slowest first (speed going up)" % tag)
+		last = float(gait.get("speed", -1.0))
+		var legs: Variant = gait.get("legs", {})
+		if not legs is Dictionary or (not (legs as Dictionary).is_empty() and not (float(legs.get("duty", 0.0)) > 0.0 and float(legs.get("duty", 0.0)) < 1.0 and legs.get("touchdown") is Dictionary)):
+			p.append("%s: gait %s legs need a duty between 0 and 1 and touchdown times" % [tag, gait["name"]])
+		for curl in ["curl_front", "curl_hind"]:
+			if legs is Dictionary and legs.has(curl) and not _is_keys(legs[curl]):
+				p.append("%s: gait %s legs.%s must be keys" % [tag, gait["name"], curl])
+		for key in gait.get("body", {}):
+			var value: Variant = gait["body"][key]
+			if not ["bob", "pitch", "roll", "yaw", "drop"].has(key):
+				p.append("%s: gait %s has an unknown body curve '%s'" % [tag, gait["name"], key])
+			elif not (value is float or value is int or _is_keys(value)):
+				p.append("%s: gait %s body.%s must be a number or keys" % [tag, gait["name"], key])
+	return p
+
+
+## Keyframes: [[time from 0 to 1, value], ...] in time order.
+static func _is_keys(value: Variant) -> bool:
+	if not value is Array or (value as Array).is_empty():
+		return false
+	var last := -1.0
+	for key in value:
+		if not (key is Array and (key as Array).size() == 2 and (key[0] is float or key[0] is int) and (key[1] is float or key[1] is int)):
+			return false
+		if float(key[0]) < 0.0 or float(key[0]) >= 1.0 or float(key[0]) <= last:
+			return false
+		last = float(key[0])
+	return true
 
 
 static func _is_vec3(value: Variant) -> bool:

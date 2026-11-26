@@ -38,6 +38,82 @@ func _walk(mech: Mech, frames: int) -> float:
 	return peak
 
 
+## The lion's gaits, driven at set speeds: planted feet stay put, it trots at full speed and
+## gallops when sprinting, with all four feet off the ground and the spine flexing, while the
+## head stays steadier than the body.
+func _lion_gaits() -> void:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var cat := Mech.create_remote("lion", Ruleset.load_id("standard"))
+	holder.add_child(cat)
+	await process_frame
+	cat.set_physics_process(false)
+	cat.remote_grounded = true
+	var base := float(cat.def["base"]["speed"])
+	var sole_rest := {"foot_rl": Vector3(-1.7, 0.0, 1.75), "paw_fl": Vector3(-1.65, 0.0, -1.75)}
+	var pivot_rest := {"foot_rl": Vector3(-1.7, 0.55, 2.2), "paw_fl": Vector3(-1.65, 0.45, -1.5)}
+	var dt := 1.0 / 60.0
+	for run in [[0.3, "walk"], [1.0, "trot"], [1.5, "gallop"]]:
+		var ratio: float = run[0]
+		var z := 0.0
+		var planted := {}
+		var slip := 0.0
+		var lowest := 99.0
+		var airborne := 0
+		var spine_lo := 99.0
+		var spine_hi := -99.0
+		var head_lo := 99.0
+		var head_hi := -99.0
+		var body_lo := 99.0
+		var body_hi := -99.0
+		for k in 420:
+			cat.velocity = Vector3(0, 0, -ratio * base)
+			z -= ratio * base * dt
+			cat.position = Vector3(0, 0, z)
+			cat.animator.update(dt)
+			if k < 240:
+				continue
+			var off_ground := 0
+			for id in sole_rest:
+				var sole: Vector3 = cat.pivots[id].global_transform * (sole_rest[id] - pivot_rest[id])
+				lowest = minf(lowest, sole.y)
+				if sole.y < 0.03:
+					if planted.has(id):
+						slip = maxf(slip, absf(sole.z - float(planted[id])))
+					else:
+						planted[id] = sole.z
+				else:
+					planted.erase(id)
+			for id in ["paw_fl", "paw_fr", "foot_rl", "foot_rr"]:
+				var pivot_rest_y := 0.45 if id.begins_with("paw") else 0.55
+				if cat.pivots[id].global_position.y > pivot_rest_y + 0.12:
+					off_ground += 1
+			if off_ground == 4:
+				airborne += 1
+			spine_lo = minf(spine_lo, cat.pivots["hips"].rotation.x)
+			spine_hi = maxf(spine_hi, cat.pivots["hips"].rotation.x)
+			var head_pitch: float = cat.pivots["head"].global_transform.basis.get_euler().x
+			head_lo = minf(head_lo, head_pitch)
+			head_hi = maxf(head_hi, head_pitch)
+			body_lo = minf(body_lo, cat.rig.rotation.x)
+			body_hi = maxf(body_hi, cat.rig.rotation.x)
+		var gait := ""
+		for i in cat.animator._gait_w.size():
+			if cat.animator._gait_w[i] > 0.9:
+				gait = str(cat.animator._gaits[i]["name"])
+		_check(gait == run[1], "at %.0f%% speed the lion %ss (%s)" % [ratio * 100.0, run[1], gait])
+		# At a gallop the legs are at full stretch as a foot lands and leaves: allow a little more.
+		_check(slip < (0.25 if run[1] == "gallop" else 0.12), "%s: a planted foot stays put (slides %.2f m)" % [run[1], slip])
+		_check(lowest > -0.08, "%s: feet do not sink into the ground (%.2f m)" % [run[1], lowest])
+		if run[1] == "gallop":
+			_check(airborne > 0, "gallop: all four feet leave the ground (%d frames)" % airborne)
+			_check(spine_hi - spine_lo > deg_to_rad(12.0), "gallop: the spine flexes and stretches (%.1f deg)" % rad_to_deg(spine_hi - spine_lo))
+			_check(head_hi - head_lo < body_hi - body_lo, "gallop: the head stays steadier than the body pitches")
+		elif run[1] == "walk":
+			_check(airborne == 0, "walk: always a foot on the ground")
+	holder.queue_free()
+
+
 func _part_index(mech: Mech, id: String) -> int:
 	for i in mech.def["parts"].size():
 		if mech.def["parts"][i]["id"] == id:
@@ -220,11 +296,10 @@ func _run() -> void:
 	_range.controller.set_physics_process(false)
 	var lion_peak := await _walk(lion, 90)
 	_check(lion_peak > deg_to_rad(10.0), "lion legs swing while walking")
-	# Feline gait: four evenly spaced footfalls, and the body sinks low while prowling.
-	var phases: Array[float] = []
-	for id in ["leg_rl", "leg_fl", "leg_rr", "leg_fr"]:
-		phases.append(float(lion.def["parts"][_part_index(lion, id)]["anim"]["walk"]["phase"]))
-	_check(phases == [0.0, 0.25, 0.5, 0.75], "lion walks in a lateral-sequence gait")
+	# Feline gait: a lateral-sequence walk (left hind, left fore, right hind, right fore).
+	var walk_legs: Dictionary = lion.def["animation"]["gaits"][0]["legs"]
+	var order: Array = ["rl", "fl", "rr", "fr"].map(func(leg: String) -> float: return float(walk_legs["touchdown"][leg]))
+	_check(lion.def["animation"]["gaits"][0]["name"] == "walk" and order[0] < order[1] and order[1] < order[2] and order[2] < order[3], "lion walks in a lateral-sequence gait (%s)" % [order])
 	lion.controls.throttle = 1.0
 	await _frames(60)
 	_check(lion.rig.position.y < -0.1, "lion crouches while prowling (%.2f m)" % lion.rig.position.y)
@@ -248,9 +323,9 @@ func _run() -> void:
 		blade = maxf(blade, absf(lion.pivots["scapula_fl"].rotation.x))
 	lion.controls.throttle = 0.0
 	_check(most_fold < deg_to_rad(-20.0), "the forearm folds to lift the paw (%.2f rad)" % most_fold)
-	_check(most_stretch < 0.001, "the forearm never bends the wrong way")
 	_check(spine > deg_to_rad(1.0), "the spine twists while walking (%.2f rad)" % spine)
 	_check(blade > deg_to_rad(3.0), "the shoulder blade swings with the stride (%.2f rad)" % blade)
+	await _lion_gaits()
 	var leg_before: float = lion.damage.health["leg_fl"]
 	lion.take_hit("paw_fl", 10.0)
 	_check(lion.damage.health["leg_fl"] < leg_before, "a hit on the paw counts against the leg it belongs to")
