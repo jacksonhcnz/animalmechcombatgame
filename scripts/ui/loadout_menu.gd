@@ -18,6 +18,10 @@ var _weight_bar_holder: VBoxContainer
 var _save_button: Button
 var _save_note: Label
 var _paint_row: HFlowContainer
+## Under each weapon picker: the weapon's level and XP, and its Upgrades button.
+var _xp_holders: Dictionary = {}
+## The "back up your key" reminder is shown once a run.
+static var _reminded := false
 
 ## Set when the screen is laid over another scene (the test range): the back link then just closes it.
 signal back_requested
@@ -34,6 +38,11 @@ func _ready() -> void:
 	var title := UiKit.heading("Build your advantage.", 50)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title)
+	var upgrades := UiKit.outline_button("Weapon upgrades", func() -> void: _open_upgrades(_chosen()["primary"]))
+	upgrades.name = "WeaponUpgradesButton"
+	upgrades.custom_minimum_size = Vector2(190, 40)
+	upgrades.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_row.add_child(upgrades)
 
 	var body := UiKit.hbox(column, 18)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -62,6 +71,7 @@ func _ready() -> void:
 	footer.add_child(gap)
 	footer.add_child(back)
 	_refresh()
+	_remind_backup.call_deferred()
 
 
 func _back_text() -> String:
@@ -227,6 +237,7 @@ func _build_editor(parent: Control) -> void:
 			_update_weight())
 		col.add_child(pick)
 		_pickers[slot] = pick
+		_xp_holders[slot] = UiKit.vbox(col, 4)
 	_weight_label = UiKit.mono("", UiKit.TEXT, 12)
 	box.add_child(_weight_label)
 	_weight_bar_holder = UiKit.vbox(box, 0)
@@ -297,6 +308,67 @@ func _update_weight() -> void:
 	_weight_bar_holder.add_child(UiKit.progress(used, capacity))
 	_save_button.disabled = not ok
 	_save_note.text = "Edits are kept once you press Save."
+	_update_xp()
+
+
+## The weapon in a picker's column that earns XP: the gun itself, or the gun a piece of equipment
+## carries (the raptor's sniper rifle). "" for none.
+func _xp_weapon(slot: String) -> String:
+	var id := str(_chosen()[slot])
+	if slot == "equipment":
+		id = Loadout.equipment_weapon(id)
+	return id if WeaponUpgrades.has_tree(id) else ""
+
+
+## Shows each weapon's level and XP (where it was earned most recently) with its Upgrades button.
+func _update_xp() -> void:
+	var source := XpProgress.sources()[0]
+	for slot in _xp_holders:
+		var holder: VBoxContainer = _xp_holders[slot]
+		for child in holder.get_children():
+			child.queue_free()
+		var weapon := _xp_weapon(slot)
+		if weapon == "" or (slot == "secondary" and Loadout.is_two_slot(weapon)):
+			continue
+		var xp := XpProgress.xp(source, weapon)
+		var level := WeaponUpgrades.level_for(xp)
+		var next := WeaponUpgrades.next_threshold(xp)
+		var line := UiKit.mono(("Lv %d  /  %d%s XP" % [level, xp, " / %d" % next if next > 0 else " (top)"]).to_upper(), UiKit.LIME if level > 0 else UiKit.DIM, 10)
+		line.name = "XpLine"
+		line.tooltip_text = "Weapon XP on %s" % source
+		line.mouse_filter = Control.MOUSE_FILTER_PASS
+		holder.add_child(line)
+		var floor_xp := WeaponUpgrades.thresholds()[level - 1] if level > 0 else 0
+		holder.add_child(UiKit.progress(xp - floor_xp, next - floor_xp) if next > 0 else UiKit.progress(1.0, 1.0))
+		var picked := XpProgress.picks(weapon).filter(func(p: int) -> bool: return p >= 0).size()
+		var button := UiKit.link_button("Upgrades (%d picked)" % picked if picked > 0 else "Upgrades", UiKit.LIME, func() -> void: _open_upgrades(weapon), true)
+		button.name = "UpgradesButton"
+		holder.add_child(button)
+
+
+func _open_upgrades(weapon: String) -> void:
+	if not WeaponUpgrades.has_tree(weapon):
+		weapon = WeaponUpgrades.weapon_ids()[0]
+	var panel := UpgradesPanel.open(get_tree().root, weapon, XpProgress.sources()[0])
+	panel.closed.connect(_update_xp)
+
+
+## Once a weapon has a level, asks (once a run) for the key to be backed up until it has been.
+func _remind_backup() -> void:
+	if _reminded or PlayerKey.backed_up() or not XpProgress.any_level():
+		return
+	_reminded = true
+	var ask := ConfirmationDialog.new()
+	ask.name = "BackupReminder"
+	ask.title = "Back up your key"
+	ask.dialog_text = "Your guns have earned weapon levels. Back up your key so you don't lose your weapon XP: it is the only way to get it back on a new computer or browser.\n\nYou can also copy the code in Options > Account."
+	ask.dialog_autowrap = true
+	ask.min_size = Vector2i(520, 0)
+	ask.ok_button_text = "Save key file"
+	ask.cancel_button_text = "Later"
+	ask.confirmed.connect(func() -> void: _save_note.text = AccountPanel.save_key_file())
+	add_child(ask)
+	ask.popup_centered()
 
 
 func _on_save() -> void:

@@ -4,6 +4,13 @@
 	"sound_burst": "rocket_burst",
 	"name": "Rocket Pod",
 	"description": "16 fast rockets that go roughly where pointed, then a 4 s reload.",
+	"upgrades": [
+		[{"id": "big_pod", "name": "Big pod", "changes": [{"stat": "magazine", "add": 4}]}, {"id": "quick_reload", "name": "Quick reload", "changes": [{"stat": "reload_time", "mult": 0.8}]}],
+		[{"id": "tight_tubes", "name": "Tight tubes", "changes": [{"stat": "spread_deg", "mult": 0.75}]}, {"id": "salvo", "name": "Salvo", "changes": [{"stat": "fire_interval", "mult": 0.8}, {"stat": "spread_deg", "mult": 1.1}]}],
+		[{"id": "fast_motors", "name": "Fast motors", "changes": [{"stat": "projectile.speed", "mult": 1.2}]}, {"id": "big_warheads", "name": "Big warheads", "changes": [{"stat": "projectile.splash_radius", "mult": 1.2}]}],
+		[{"id": "extra_pod", "name": "Extra pod", "changes": [{"stat": "ammo", "add": 16}]}, {"id": "heavy_warheads", "name": "Heavy warheads", "changes": [{"stat": "damage", "mult": 1.1}, {"stat": "projectile.speed", "mult": 0.92}]}],
+		[{"id": "long_burn", "name": "Long burn", "changes": [{"stat": "range", "mult": 1.2}]}, {"id": "frag_heads", "name": "Frag heads", "changes": [{"stat": "projectile.splash_damage", "mult": 1.2}]}]
+	],
 	"kind": "ranged",
 	"slot": "secondary",
 	"damage": 20.0,

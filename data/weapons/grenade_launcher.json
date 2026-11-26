@@ -4,6 +4,13 @@
 	"sound_burst": "grenade_burst",
 	"name": "Grenade Launcher",
 	"description": "Lobbed grenades that arc onto the aim point and burst.",
+	"upgrades": [
+		[{"id": "extended_clip", "name": "Extended clip", "changes": [{"stat": "magazine", "add": 2}]}, {"id": "quick_reload", "name": "Quick reload", "changes": [{"stat": "reload_time", "mult": 0.8}]}],
+		[{"id": "big_blast", "name": "Big blast", "changes": [{"stat": "projectile.splash_radius", "mult": 1.2}]}, {"id": "impact_fuse", "name": "Impact fuse", "changes": [{"stat": "damage", "mult": 1.15}]}],
+		[{"id": "strong_launcher", "name": "Strong launcher", "changes": [{"stat": "projectile.speed", "mult": 1.2}]}, {"id": "tight_barrel", "name": "Tight barrel", "changes": [{"stat": "spread_deg", "mult": 0.6}]}],
+		[{"id": "extra_clip", "name": "Extra clip", "changes": [{"stat": "ammo", "add": 8}]}, {"id": "quick_pump", "name": "Quick pump", "changes": [{"stat": "fire_interval", "mult": 0.85}]}],
+		[{"id": "heavy_charge", "name": "Heavy charge", "changes": [{"stat": "projectile.splash_damage", "mult": 1.15}, {"stat": "projectile.speed", "mult": 0.9}]}, {"id": "shaped_charge", "name": "Shaped charge", "changes": [{"stat": "damage", "mult": 1.2}, {"stat": "projectile.splash_radius", "mult": 0.9}]}]
+	],
 	"kind": "ranged",
 	"slot": "secondary",
 	"damage": 30.0,

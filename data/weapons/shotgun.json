@@ -4,6 +4,13 @@
 	"sound_db": -2.0,
 	"name": "Shotgun",
 	"description": "8 pellets in a tight cone; brutal up close.",
+	"upgrades": [
+		[{"id": "choke", "name": "Choke", "changes": [{"stat": "spread_deg", "mult": 0.8}]}, {"id": "buckshot", "name": "Buckshot", "changes": [{"stat": "pellets", "add": 2}, {"stat": "spread_deg", "mult": 1.15}]}],
+		[{"id": "speed_loader", "name": "Speed loader", "changes": [{"stat": "reload_time", "mult": 0.75}]}, {"id": "tube_extension", "name": "Tube extension", "changes": [{"stat": "magazine", "add": 2}]}],
+		[{"id": "slugs", "name": "Slugs", "changes": [{"stat": "pellets", "set": 1}, {"stat": "damage", "mult": 7.5}, {"stat": "spread_deg", "mult": 0.2}, {"stat": "range", "mult": 1.6}]}, {"id": "magnum_shells", "name": "Magnum shells", "changes": [{"stat": "damage", "mult": 1.1}, {"stat": "range", "mult": 1.1}, {"stat": "fire_interval", "mult": 1.1}]}],
+		[{"id": "extra_shells", "name": "Extra shells", "changes": [{"stat": "ammo", "add": 7}]}, {"id": "pump_action", "name": "Pump action", "changes": [{"stat": "fire_interval", "mult": 0.85}]}],
+		[{"id": "long_barrel", "name": "Long barrel", "changes": [{"stat": "range", "mult": 1.25}]}, {"id": "hot_loads", "name": "Hot loads", "changes": [{"stat": "damage", "mult": 1.1}, {"stat": "spread_deg", "mult": 1.1}]}]
+	],
 	"kind": "ranged",
 	"slot": "primary",
 	"damage": 7.0,

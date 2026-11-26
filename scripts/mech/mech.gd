@@ -83,8 +83,12 @@ var realigning: bool = false
 ## How far the scope is zoomed in (1 is the plain view). Only the local pilot's copy uses it.
 var scope_zoom: float = 1.0
 var remote_grounded: bool = true
-## Whoever last damaged this mech, so a server can credit the kill.
+## Whoever last damaged this mech, so a server can credit the kill, and with which weapon.
 var last_attacker: Mech
+var last_weapon: String = ""
+## Recent hits from other mechs, for weapon XP assists: [{attacker, weapon, amount, at (msec)}].
+var hit_log: Array = []
+const HIT_LOG_KEEP_MS := 30000
 var is_player: bool = false
 var altitude_limit: float = 150.0
 var aim_yaw: float = 0.0
@@ -170,7 +174,8 @@ func setup(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: S
 	damage.destroyed.connect(_on_destroyed)
 	var ammo_load := Points.ammo_for(def)
 	for mount in def.get("mounts", []):
-		var weapon := WeaponState.new(mount["id"], GameData.get_entry("weapons", mount["weapon"]), str(mount.get("slot", "")))
+		var weapon_def: Dictionary = mount["weapon_def"] if mount.get("weapon_def") is Dictionary else GameData.get_entry("weapons", mount["weapon"])
+		var weapon := WeaponState.new(mount["id"], weapon_def, str(mount.get("slot", "")))
 		weapon.ammo = int(ammo_load.get(mount["id"], weapon.ammo))
 		weapons.append(weapon)
 	_build_body()
@@ -255,14 +260,26 @@ func toggle_view() -> void:
 	_update_cameras()
 
 
-## Applies damage to a part. Returns the result of DamageModel.apply_damage.
-func take_hit(part_id: String, amount: float, attacker: Mech = null) -> Dictionary:
+## Applies damage to a part. Returns the result of DamageModel.apply_damage. `weapon_id` is the
+## weapon that did it, for weapon XP.
+func take_hit(part_id: String, amount: float, attacker: Mech = null, weapon_id: String = "") -> Dictionary:
 	if attacker != null and attacker != self and attacker.team == team and not rules.friendly_fire:
 		return {"part": part_id, "applied": 0.0, "disabled": false, "destroyed": false}
+	# Noted before the damage goes in: a hit that destroys the mech reports it at once, and the
+	# kill (and the weapon's XP) belongs to whoever landed this hit.
+	var entry := {}
+	var before_attacker := last_attacker
+	var before_weapon := last_weapon
+	if attacker != null and attacker != self and not _dead:
+		entry = _note_hit(attacker, weapon_id, amount)
 	var result := damage.apply_damage(part_id, amount)
+	if not entry.is_empty():
+		entry["amount"] = float(result["applied"])
+		if float(result["applied"]) <= 0.0:
+			hit_log.erase(entry)
+			last_attacker = before_attacker
+			last_weapon = before_weapon
 	if result["applied"] > 0.0:
-		if attacker != null and attacker != self:
-			last_attacker = attacker
 		_refresh_colors()
 		result["raw"] = amount
 		hit_taken.emit(result)
@@ -271,22 +288,33 @@ func take_hit(part_id: String, amount: float, attacker: Mech = null) -> Dictiona
 
 ## A knockout shot: puts the part it hit out of action in one hit (a head hit knocks the
 ## pilot out). Falls back to `fallback` damage where a knockout does not apply.
-func take_knockout(part_id: String, fallback: float, attacker: Mech = null) -> Dictionary:
+func take_knockout(part_id: String, fallback: float, attacker: Mech = null, weapon_id: String = "") -> Dictionary:
 	var amount := damage.knockout_amount(part_id)
-	return take_hit(part_id, amount if amount > 0.0 else fallback, attacker)
+	return take_hit(part_id, amount if amount > 0.0 else fallback, attacker, weapon_id)
 
 
 ## A shot that destroys the whole mech outright (the ion cannon), wherever it lands.
-func take_kill(attacker: Mech = null) -> Dictionary:
+func take_kill(attacker: Mech = null, weapon_id: String = "") -> Dictionary:
 	if attacker != null and attacker != self and attacker.team == team and not rules.friendly_fire:
 		return {"part": "", "applied": 0.0, "disabled": false, "destroyed": false}
+	if attacker != null and attacker != self and not _dead:
+		_note_hit(attacker, weapon_id, 1000.0)
 	var result := damage.kill()
-	if attacker != null and attacker != self:
-		last_attacker = attacker
 	_refresh_colors()
 	result["raw"] = 0.0
 	hit_taken.emit(result)
 	return result
+
+
+func _note_hit(attacker: Mech, weapon_id: String, amount: float) -> Dictionary:
+	last_attacker = attacker
+	last_weapon = weapon_id
+	var now := Time.get_ticks_msec()
+	while not hit_log.is_empty() and now - int(hit_log[0]["at"]) > HIT_LOG_KEEP_MS:
+		hit_log.pop_front()
+	var entry := {"attacker": attacker, "weapon": weapon_id, "amount": amount, "at": now}
+	hit_log.append(entry)
+	return entry
 
 
 ## World position of the weapon mount, used as the muzzle for tracers.
@@ -1109,11 +1137,11 @@ func _fire(weapon: WeaponState) -> void:
 			var target: Mech = collider.get_meta("mech")
 			if is_instance_valid(target):
 				if bool(weapon.def.get("kill", false)):
-					target.take_kill(self)
+					target.take_kill(self, str(weapon.def.get("id", "")))
 				else:
 					var amount := float(weapon.def["damage"]) * float(def.get("damage_mult", 1.0))
 					amount = Projectile.through_armor(target, amount, float(weapon.def.get("penetration", 0.0)), float(weapon.def.get("glance_mult", 0.15)))
-					target.take_hit(collider.get_meta("part_id"), amount, self)
+					target.take_hit(collider.get_meta("part_id"), amount, self, str(weapon.def.get("id", "")))
 
 	if weapon.def.has("beam"):
 		var beam: Dictionary = weapon.def["beam"]

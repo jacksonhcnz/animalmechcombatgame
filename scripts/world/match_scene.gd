@@ -58,6 +58,8 @@ func _ready() -> void:
 			if LaunchConfig.mode == LaunchConfig.HOST:
 				local = {"name": LaunchConfig.player_name, "mech": LaunchConfig.mech_id, "loadout": LaunchConfig.loadout, "paint": LoadoutStore.paint()}
 			session.browser_port = LaunchConfig.browser_game_port()
+			if LaunchConfig.mode == LaunchConfig.SERVER:
+				session.upgrades_enabled = LaunchConfig.weapon_upgrades
 			var error := session.start_server(LaunchConfig.port, LaunchConfig.ruleset_id, LaunchConfig.server_name, LaunchConfig.max_players, local, LaunchConfig.map)
 			if error == ERR_DOES_NOT_EXIST:
 				_leave("Could not start the server: unknown ruleset '%s' or map '%s'" % [LaunchConfig.ruleset_id, LaunchConfig.map])
@@ -65,6 +67,11 @@ func _ready() -> void:
 				_leave("Could not start the server (error %d). Is UDP port %d already in use?" % [error, LaunchConfig.port])
 			else:
 				session.log_event("Server '%s' (version %s) running on UDP port %d: ruleset %s, map %s, up to %d players" % [LaunchConfig.server_name, ProjectSettings.get_setting("application/config/version", "?"), LaunchConfig.port, LaunchConfig.ruleset_id, session.rules.map, session.max_players])
+				if LaunchConfig.mode == LaunchConfig.SERVER:
+					var store := XpStore.shared()
+					session.log_event("Weapon XP for %d pilots kept in %s (weapon upgrades %s)" % [store.player_count(), ProjectSettings.globalize_path(store.path), "on" if session.upgrades_enabled else "off: everyone uses plain weapons"])
+					if not store.save():
+						session.log_event("WARNING: could not write weapon XP to %s, so nobody's XP will be saved. Let the server write to that folder (see Weapon XP in README.md)." % ProjectSettings.globalize_path(store.path.get_base_dir()))
 				if LaunchConfig.mode == LaunchConfig.SERVER and LaunchConfig.web_port > 0:
 					var web := WebAdmin.new()
 					web.session = session

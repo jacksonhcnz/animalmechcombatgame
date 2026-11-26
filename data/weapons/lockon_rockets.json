@@ -4,6 +4,13 @@
 	"sound_burst": "rocket_burst",
 	"name": "Lock-on Rockets",
 	"description": "Hold the aim on an enemy for 1.2 s to lock on; rockets fired while locked chase it.",
+	"upgrades": [
+		[{"id": "fast_seeker", "name": "Fast seeker", "changes": [{"stat": "guidance.lock_time", "mult": 0.8}]}, {"id": "wide_seeker", "name": "Wide seeker", "changes": [{"stat": "guidance.lock_cone_deg", "mult": 1.4}]}],
+		[{"id": "extra_rocket", "name": "Extra rocket", "changes": [{"stat": "magazine", "add": 1}]}, {"id": "quick_reload", "name": "Quick reload", "changes": [{"stat": "reload_time", "mult": 0.8}]}],
+		[{"id": "agile_fins", "name": "Agile fins", "changes": [{"stat": "guidance.turn_deg", "mult": 1.2}]}, {"id": "heavy_warhead", "name": "Heavy warhead", "changes": [{"stat": "damage", "mult": 1.15}, {"stat": "projectile.speed", "mult": 0.9}]}],
+		[{"id": "extra_clip", "name": "Extra clip", "changes": [{"stat": "ammo", "add": 2}]}, {"id": "long_range_seeker", "name": "Long-range seeker", "changes": [{"stat": "guidance.lock_range", "mult": 1.2}, {"stat": "range", "mult": 1.2}]}],
+		[{"id": "fast_motor", "name": "Fast motor", "changes": [{"stat": "projectile.speed", "mult": 1.2}]}, {"id": "big_blast", "name": "Big blast", "changes": [{"stat": "projectile.splash_radius", "mult": 1.25}, {"stat": "projectile.splash_damage", "mult": 1.1}]}]
+	],
 	"kind": "ranged",
 	"slot": "secondary",
 	"damage": 70.0,

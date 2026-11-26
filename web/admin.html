@@ -134,6 +134,7 @@
     <span class="note" id="admin-note"></span>
     <input type="password" id="password" placeholder="Admin password" autocomplete="current-password">
     <button id="login">Unlock</button>
+    <button id="xp-backup" disabled>Download XP backup</button>
     <button class="danger" id="restart" disabled>Restart match</button>
   </div>
 </div>
@@ -253,10 +254,12 @@ function renderAdmin() {
     note.textContent = "Admin controls are off: set ADMIN_PASSWORD in server.cfg to turn them on.";
     $("password").style.display = $("login").style.display = "none";
     $("restart").disabled = true;
+    $("xp-backup").disabled = true;
     return;
   }
   $("password").style.display = $("login").style.display = unlocked ? "none" : "";
   $("restart").disabled = !unlocked;
+  $("xp-backup").disabled = !unlocked;
   if (unlocked) { note.className = "note good"; note.textContent = "Unlocked"; }
 }
 
@@ -309,6 +312,20 @@ $("password").addEventListener("keydown", (e) => { if (e.key === "Enter") unlock
 $("restart").addEventListener("click", async () => {
   if (!confirm("Restart the match? Scores reset and everyone goes back to waiting.")) return;
   try { await admin("/api/restart"); toast("Match restarted"); poll(); } catch (e) { toast(e.message); }
+});
+
+$("xp-backup").addEventListener("click", async () => {
+  try {
+    const response = await fetch("/api/xp-backup", { method: "POST", headers: { "X-Admin-Password": password } });
+    if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || response.statusText); }
+    const blob = await response.blob();
+    const name = (response.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/);
+    const link = el("a", { href: URL.createObjectURL(blob), download: name ? name[1] : "animalmech-xp.json" });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    toast("Weapon XP backup downloaded");
+  } catch (e) { toast(e.message); }
 });
 
 poll().then(() => { if (password && adminAvailable) unlock(); });

@@ -13,7 +13,9 @@ extends RefCounted
 ## --join=ADDRESS[:PORT], --port=N, --ruleset=ID, --name=PILOT, --mech=ID,
 ## --max-players=N, --server-name=TEXT, --practice=1|2|3 (play offline against computer pilots, that many a side) and --bot-level=easy|normal|hard, --map=ID (a server's or a practice match's map in place of its ruleset's own: field, canyon,
 ## archipelago, mesa_basin, crater_town), and for a dedicated server's web page --web-port=N,
-## --web-bind=ADDRESS, --web-root=FOLDER (the game to play in a browser; play/ next to the server unless set), --browser-port=N (the TCP port browsers join on; the game port unless set) and --admin-password=TEXT., and --primary=ID --secondary=ID --equipment=ID --perk=ID.
+## --web-bind=ADDRESS, --web-root=FOLDER (the game to play in a browser; play/ next to the server unless set), --browser-port=N (the TCP port browsers join on; the game port unless set), --admin-password=TEXT,
+## --data-dir=FOLDER (where a dedicated server keeps weapon XP; data/ next to it unless set) and
+## --weapon-upgrades=on|off (off: everyone fights with plain weapons, XP still counts), and --primary=ID --secondary=ID --equipment=ID --perk=ID.
 
 const SERVER := "server"
 const HOST := "host"
@@ -49,6 +51,10 @@ static var admin_password: String = ""
 static var web_root: String = ""
 ## The TCP port the game in a web browser joins on (WebSocket): 0 for the same number as `port`.
 static var browser_port: int = 0
+## Where a dedicated server keeps its weapon XP ("" for data/ next to the server), and whether the
+## weapon upgrades pilots have earned are used in its matches (XP is earned either way).
+static var data_dir: String = ""
+static var weapon_upgrades: bool = true
 
 
 ## Reads the command line. Returns true if it asked for a server, a host or a join.
@@ -108,6 +114,10 @@ static func from_args(args: PackedStringArray) -> bool:
 			browser_port = clampi(int(arg.trim_prefix("--browser-port=")), 0, 65535)
 		elif arg.begins_with("--web-root="):
 			web_root = arg.trim_prefix("--web-root=")
+		elif arg.begins_with("--data-dir="):
+			data_dir = arg.trim_prefix("--data-dir=")
+		elif arg.begins_with("--weapon-upgrades="):
+			weapon_upgrades = not ["off", "0", "false", "no"].has(arg.trim_prefix("--weapon-upgrades=").to_lower())
 		elif arg.begins_with("--admin-password="):
 			admin_password = arg.trim_prefix("--admin-password=")
 	if admin_password == "":

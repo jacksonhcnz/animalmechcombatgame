@@ -2,6 +2,17 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.14.0
+
+- **Weapon XP and upgrades.** Every gun now earns XP for kills made with it: **100 XP** for the gun that lands the killing hit, and **40 XP** for an assist (any other gun that did at least a fifth of the damage in the last 10 seconds). Kills and assists on computer pilots give half. At **300, 800, 1,600, 2,800 and 4,500 XP** a gun gains a level, and each level lets you pick one of two upgrades.
+  - Most picks are trade-offs, not just more power: Extended clip **or** Quick reload, Stabilizer **or** Hot loads (more damage, more spread), High-velocity rounds **or** Long barrel, and so on. Every gun has its own: the Shotgun can switch to Slugs, the Lock-on Rockets get Fast seeker or Wide seeker, the Ion Cannon a faster charge or a spare cell. The data tables' new **Upgrades** tab lists them all.
+  - **Manage mechs** shows each gun's level and XP under it, with an **Upgrades** button (and a **Weapon upgrades** button at the top) to pick. You can change your picks at any time; they're used from your next spawn.
+  - In a match, "+100 XP Autocannon" pops up by the crosshair, and a banner and sound mark a new level.
+  - Each server keeps its own XP: your guns level up on the server you play on. Offline practice and games you host use this computer's XP.
+- **Your key**: your weapon XP is kept under a secret key, shown as a recovery code like AMC-7F3K-QX92-M4TD-8BWE-R1PZ. **Options > Account** can show it, **copy** it, **save a key file** (to Documents, or as a download in a browser), **restore** a code (bring your XP to another computer or the browser) and **make a new key** if your code got out (your XP moves to the new code and the old one stops working). Once a gun has a level, Manage mechs asks once to back the key up.
+- **Server**: weapon XP is kept in `data/xp.json` next to the server, with a dated copy in `data/backups` each day (kept 14 days). The status page has a **Download XP backup** button (admin password needed). New `server.cfg` settings: `WEAPON_UPGRADES=on|off` (off: everyone uses plain weapons, XP still counts) and `DATA_DIR`. **Keep the `data` folder when you update the server.**
+- Fixed: the kill went to the previous attacker when a different pilot landed the killing hit.
+
 ## 0.13.0
 
 - **Every gun now fires from a clip and reloads.** When a clip runs out, the gun reloads before it fires again. Total ammo is unchanged.

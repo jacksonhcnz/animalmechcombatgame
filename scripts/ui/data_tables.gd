@@ -11,6 +11,7 @@ const WEAPON_COLUMNS := [
 	["Clip", 60, true], ["Clips", 70, true], ["Reload", 70, true], ["Range", 70, true],
 ]
 const SIMPLE_COLUMNS := [["Name", 220, false], ["Weight", 80, true], ["Description", 0, false]]
+const UPGRADE_COLUMNS := [["Weapon", 190, false], ["Level", 60, true], ["XP", 80, true], ["Upgrade A", 0, false], ["Upgrade B", 0, false]]
 
 
 ## Opens the tables over `over` (the window, or a page); Close or Esc shuts them.
@@ -57,7 +58,10 @@ func _ready() -> void:
 	_add_tab(tabs, "Weapons", WEAPON_COLUMNS, weapon_rows())
 	_add_tab(tabs, "Equipment", SIMPLE_COLUMNS, simple_rows("equipment"))
 	_add_tab(tabs, "Perks", SIMPLE_COLUMNS, simple_rows("perks"))
+	_add_tab(tabs, "Upgrades", UPGRADE_COLUMNS, upgrade_rows())
 	column.add_child(UiKit.label("Shots/s: shots a second while firing. Clip: shots before a reload; Clips: full clips to start with (guns without a clip count each shot as one). Reload, in seconds. Shot speed and range in metres.", 12, UiKit.DIM))
+	var xp := WeaponUpgrades.table()
+	column.add_child(UiKit.label("Upgrades: a gun earns %d XP for a kill and %d for an assist (%d%% of the damage in the last %d s), half against computer pilots. At each level's XP you pick upgrade A or B in Manage mechs." % [int(xp.get("kill", 0)), int(xp.get("assist", 0)), roundi(float(xp.get("assist_share", 0.0)) * 100.0), roundi(float(xp.get("assist_window", 0.0)))], 12, UiKit.DIM))
 
 
 ## Scales the tables to fit the window, with a margin round them.
@@ -187,6 +191,24 @@ static func accuracy_text(w: Dictionary) -> String:
 	if spread <= 2.5:
 		return "Medium"
 	return "Low"
+
+
+## The upgrades table: one row per weapon level, with the XP it needs and its two options.
+static func upgrade_rows() -> Array:
+	var rows: Array = []
+	var needs := WeaponUpgrades.thresholds()
+	for id in WeaponUpgrades.weapon_ids():
+		var levels := WeaponUpgrades.tree(id)
+		for i in levels.size():
+			var options: Array = levels[i]
+			rows.append([
+				str(GameData.get_entry("weapons", id)["name"]) if i == 0 else "",
+				str(i + 1),
+				str(needs[i]) if i < needs.size() else "",
+				"%s: %s" % [options[0]["name"], WeaponUpgrades.describe(id, options[0])],
+				"%s: %s" % [options[1]["name"], WeaponUpgrades.describe(id, options[1])],
+			])
+	return rows
 
 
 ## Equipment or perks: name, weight and description, with "none" last.

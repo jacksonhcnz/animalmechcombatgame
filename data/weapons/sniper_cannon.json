@@ -4,6 +4,13 @@
 	"sound_aim": "sniper_breath",
 	"name": "Sniper Cannon",
 	"description": "The raptor's Sniper Rifle: press F for the scope (2x to 16x zoom), then fire. Very fast and accurate; a hit on a limb, joint, weapon mount or the head puts it out in one shot.",
+	"upgrades": [
+		[{"id": "extended_clip", "name": "Extended clip", "changes": [{"stat": "magazine", "add": 2}]}, {"id": "quick_reload", "name": "Quick reload", "changes": [{"stat": "reload_time", "mult": 0.8}]}],
+		[{"id": "match_barrel", "name": "Match barrel", "changes": [{"stat": "spread_deg", "mult": 0.5}]}, {"id": "fast_bolt", "name": "Fast bolt", "changes": [{"stat": "fire_interval", "mult": 0.85}]}],
+		[{"id": "high_velocity_rounds", "name": "High-velocity rounds", "changes": [{"stat": "projectile.speed", "mult": 1.2}]}, {"id": "long_barrel", "name": "Long barrel", "changes": [{"stat": "range", "mult": 1.2}]}],
+		[{"id": "extra_clip", "name": "Extra clip", "changes": [{"stat": "ammo", "add": 5}]}, {"id": "heavy_rounds", "name": "Heavy rounds", "changes": [{"stat": "damage", "mult": 1.12}]}],
+		[{"id": "fast_bolt_ii", "name": "Fast bolt II", "changes": [{"stat": "fire_interval", "mult": 0.85}]}, {"id": "magnum_rounds", "name": "Magnum rounds", "changes": [{"stat": "damage", "mult": 1.15}, {"stat": "reload_time", "mult": 1.15}]}]
+	],
 	"kind": "ranged",
 	"slot": "equipment",
 	"damage": 38.0,

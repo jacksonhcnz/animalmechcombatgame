@@ -4,12 +4,13 @@ extends Control
 ## "Apply settings" saves and applies them; Cancel throws the draft away. Display changes ask for
 ## confirmation and go back on their own if nobody confirms in time.
 
-const TABS: Array[String] = ["Visuals", "Controls", "Audio", "Gameplay"]
+const TABS: Array[String] = ["Visuals", "Controls", "Audio", "Gameplay", "Account"]
 const TAB_KEYS := {
 	"Visuals": ["display_mode", "resolution", "quality", "fps_limit", "vsync", "motion_blur", "show_fps", "show_minimap", "hud_plain_text"],
 	"Controls": ["mouse_sens", "invert_y", "bindings"],
 	"Audio": ["master_volume", "music_volume", "effects_volume", "voice_volume", "output_device", "mute_unfocused"],
 	"Gameplay": ["hud_scale", "subtitles", "camera_shake", "damage_numbers", "color_vision", "sprint_mode", "ground_handling", "flight_handling"],
+	"Account": [],
 }
 const DISPLAY_KEYS: Array[String] = ["display_mode", "resolution", "vsync", "fps_limit", "quality"]
 const CONFIRM_SECONDS := 10
@@ -307,7 +308,7 @@ func _show_tab(tab: String) -> void:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var head := UiKit.hbox(box, 0)
-	var captions := {"Visuals": ["Display & performance", "Current value"], "Controls": ["Keyboard & mouse", "Binding / value"], "Audio": ["Volume & output", "Level / value"], "Gameplay": ["HUD & play preferences", "Current value"]}
+	var captions := {"Visuals": ["Display & performance", "Current value"], "Controls": ["Keyboard & mouse", "Binding / value"], "Audio": ["Volume & output", "Level / value"], "Gameplay": ["HUD & play preferences", "Current value"], "Account": ["Weapon XP key", "Acts at once"]}
 	var caption := UiKit.mono(captions[tab][0])
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(caption)
@@ -320,6 +321,10 @@ func _show_tab(tab: String) -> void:
 			_build_controls(box)
 		"Audio":
 			_build_audio(box)
+		"Account":
+			var account := AccountPanel.new()
+			account.name = "AccountPanel"
+			box.add_child(account)
 		_:
 			_build_gameplay(box)
 	_build_side()
@@ -491,6 +496,11 @@ func _build_side() -> void:
 			box.add_child(UiKit.heading("System default" if device == "Default" else device, 38))
 			box.add_child(UiKit.label("Use the audio device selected by your system.", 13, UiKit.DIM))
 			_side_tip(box, "Hear the battlefield", "Let the important sounds through.", "Keep effects above music to make incoming fire and nearby combat easier to hear.", "Master volume affects every audio channel.")
+		"Account":
+			box.add_child(UiKit.mono("Your weapon XP"))
+			box.add_child(UiKit.heading("One code, every device.", 38))
+			box.add_child(UiKit.label("Guns earn XP on the server you play on, filed under this code.", 13, UiKit.DIM))
+			_side_tip(box, "Keep it safe", "It works like a password.", "Restore the code on another computer or in a browser to bring your weapon XP with you. Anyone with the code can use your XP, so don't share it.", "Lost your code? Without a backup, weapon XP cannot be recovered.")
 		_:
 			box.add_child(UiKit.mono("Pilot preferences"))
 			box.add_child(UiKit.heading("Your comfort. Your call.", 38))

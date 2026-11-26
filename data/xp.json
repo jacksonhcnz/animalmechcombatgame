@@ -1,0 +1,8 @@
+{
+	"kill": 100,
+	"assist": 40,
+	"assist_window": 10.0,
+	"assist_share": 0.2,
+	"bot_mult": 0.5,
+	"levels": [300, 800, 1600, 2800, 4500]
+}

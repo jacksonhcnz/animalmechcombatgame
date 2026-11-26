@@ -27,6 +27,11 @@ var _bomb_sight: Label
 var _leads: LeadMarkers
 var _lock: LockIndicator
 var _minimap: Minimap
+## Weapon XP: "+100 XP  Autocannon" lines that rise and fade, and the level-up banner.
+var _xp_list: VBoxContainer
+var _level_label: Label
+var _xp_sound: AudioStreamPlayer
+var _level_sound: AudioStreamPlayer
 var _timer_value: float = -1.0
 var _debug_extra: String = ""
 ## Which layout the parts and weapons readouts are in: "" (not yet), "corners" or "console".
@@ -96,6 +101,34 @@ func _ready() -> void:
 	_message_label = _make_label(self, Control.PRESET_CENTER, HORIZONTAL_ALIGNMENT_CENTER)
 	_message_label.add_theme_font_size_override("font_size", 32)
 
+	_xp_list = VBoxContainer.new()
+	_xp_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_xp_list.set_anchors_preset(Control.PRESET_CENTER)
+	_xp_list.position = Vector2(60, 40)
+	_xp_list.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_xp_list.name = "XpPopups"
+	_xp_list.anchor_left = 0.5
+	_xp_list.anchor_right = 0.5
+	_xp_list.anchor_top = 0.5
+	_xp_list.anchor_bottom = 0.5
+	_xp_list.offset_left = 70.0
+	_xp_list.offset_top = 30.0
+	add_child(_xp_list)
+	_level_label = _make_label(self, Control.PRESET_CENTER_TOP, HORIZONTAL_ALIGNMENT_CENTER)
+	_level_label.name = "LevelUp"
+	_level_label.offset_top = 150.0
+	_level_label.add_theme_font_size_override("font_size", 22)
+	_level_label.add_theme_color_override("font_color", Color("#c8f560"))
+	_xp_sound = AudioStreamPlayer.new()
+	_xp_sound.bus = "Effects"
+	_xp_sound.stream = Sfx.stream("xp_gain")
+	_xp_sound.volume_db = -6.0
+	add_child(_xp_sound)
+	_level_sound = AudioStreamPlayer.new()
+	_level_sound.bus = "Effects"
+	_level_sound.stream = Sfx.stream("level_up")
+	add_child(_level_sound)
+
 	_debug_label = _make_label(self, Control.PRESET_TOP_RIGHT, HORIZONTAL_ALIGNMENT_RIGHT)
 	_debug_label.offset_top = 200.0
 	_debug_label.visible = false
@@ -121,6 +154,49 @@ func flash(text: String, seconds: float = 1.5) -> void:
 	await get_tree().create_timer(seconds).timeout
 	if is_instance_valid(_message_label) and _message_label.text == text:
 		_message_label.text = ""
+
+
+## A line of weapon XP beside the crosshair, such as "+100 XP  Autocannon", that fades away.
+func xp_popup(text: String) -> void:
+	var line := Label.new()
+	line.text = text
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_color_override("font_color", Color("#c8f560"))
+	line.add_theme_color_override("font_outline_color", Color("#101010"))
+	line.add_theme_constant_override("outline_size", 5)
+	line.add_theme_font_size_override("font_size", 18)
+	_xp_list.add_child(line)
+	while _xp_list.get_child_count() > 4:
+		_xp_list.get_child(0).free()
+	if _xp_sound.stream != null and is_inside_tree():
+		_xp_sound.play()
+	var fade := line.create_tween()
+	fade.tween_interval(1.6)
+	fade.tween_property(line, "modulate:a", 0.0, 0.9)
+	fade.tween_callback(line.queue_free)
+
+
+## The banner when a weapon reaches a new level.
+func level_up(text: String) -> void:
+	_level_label.text = text
+	_level_label.modulate.a = 1.0
+	if _level_sound.stream != null and is_inside_tree():
+		_level_sound.play()
+	var fade := _level_label.create_tween()
+	fade.tween_interval(4.0)
+	fade.tween_property(_level_label, "modulate:a", 0.0, 1.0)
+
+
+func xp_lines() -> Array[String]:
+	var out: Array[String] = []
+	for child in _xp_list.get_children():
+		if child is Label and not child.is_queued_for_deletion():
+			out.append((child as Label).text)
+	return out
+
+
+func level_text() -> String:
+	return _level_label.text
 
 
 func set_timer(seconds_left: float) -> void:

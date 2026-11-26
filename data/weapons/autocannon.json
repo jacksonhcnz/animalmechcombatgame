@@ -3,6 +3,13 @@
 	"sound": "autocannon_shot",
 	"name": "Autocannon",
 	"description": "Steady, accurate cannon for most ranges.",
+	"upgrades": [
+		[{"id": "extended_clip", "name": "Extended clip", "changes": [{"stat": "magazine", "add": 10}]}, {"id": "quick_reload", "name": "Quick reload", "changes": [{"stat": "reload_time", "mult": 0.8}]}],
+		[{"id": "stabilizer", "name": "Stabilizer", "changes": [{"stat": "spread_deg", "mult": 0.75}]}, {"id": "hot_loads", "name": "Hot loads", "changes": [{"stat": "damage", "mult": 1.08}, {"stat": "spread_deg", "mult": 1.15}]}],
+		[{"id": "high_velocity_rounds", "name": "High-velocity rounds", "changes": [{"stat": "projectile.speed", "mult": 1.2}]}, {"id": "long_barrel", "name": "Long barrel", "changes": [{"stat": "range", "mult": 1.15}]}],
+		[{"id": "extra_clip", "name": "Extra clip", "changes": [{"stat": "ammo", "add": 40}]}, {"id": "rapid_feed", "name": "Rapid feed", "changes": [{"stat": "fire_interval", "mult": 0.9}, {"stat": "spread_deg", "mult": 1.1}]}],
+		[{"id": "heavy_shells", "name": "Heavy shells", "changes": [{"stat": "damage", "mult": 1.12}, {"stat": "fire_interval", "mult": 1.08}]}, {"id": "belt_feed", "name": "Belt feed", "changes": [{"stat": "magazine", "add": 20}, {"stat": "reload_time", "mult": 1.2}]}]
+	],
 	"kind": "ranged",
 	"slot": "primary",
 	"damage": 9.0,

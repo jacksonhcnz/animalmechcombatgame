@@ -4,6 +4,13 @@
 	"sound_burst": "air_bomb_burst",
 	"name": "Air Bomb",
 	"description": "Pterodactyl bomb: drops straight down with a big blast.",
+	"upgrades": [
+		[{"id": "extra_bomb", "name": "Extra bomb", "changes": [{"stat": "magazine", "add": 1}]}, {"id": "quick_reload", "name": "Quick reload", "changes": [{"stat": "reload_time", "mult": 0.8}]}],
+		[{"id": "big_blast", "name": "Big blast", "changes": [{"stat": "projectile.splash_radius", "mult": 1.15}]}, {"id": "heavy_bomb", "name": "Heavy bomb", "changes": [{"stat": "projectile.splash_damage", "mult": 1.15}]}],
+		[{"id": "extra_clip", "name": "Extra clip", "changes": [{"stat": "ammo", "add": 4}]}, {"id": "fast_rack", "name": "Fast rack", "changes": [{"stat": "fire_interval", "mult": 0.75}]}],
+		[{"id": "shaped_charge", "name": "Shaped charge", "changes": [{"stat": "damage", "mult": 1.2}]}, {"id": "wide_rack", "name": "Wide rack", "changes": [{"stat": "projectile.splash_radius", "mult": 1.1}]}],
+		[{"id": "heavy_payload", "name": "Heavy payload", "changes": [{"stat": "projectile.splash_damage", "mult": 1.12}]}, {"id": "quick_reload_ii", "name": "Quick reload II", "changes": [{"stat": "reload_time", "mult": 0.85}]}]
+	],
 	"kind": "ranged",
 	"slot": "bomb",
 	"damage": 60.0,

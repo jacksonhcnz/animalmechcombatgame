@@ -21,6 +21,8 @@ var damage_amount: float = 0.0
 var splash_radius: float = 0.0
 var splash_damage: float = 0.0
 var shooter: Mech
+## The weapon that fired it, so a kill earns that weapon its XP.
+var weapon_id: String = ""
 var authoritative: bool = false
 ## Set for an airburst: the shell bursts when it reaches this point.
 var burst_point: Vector3 = Vector3.ZERO
@@ -85,6 +87,7 @@ static func fire(weapon_def: Dictionary, muzzle: Vector3, aim_point: Vector3, sh
 	p.glance = float(weapon_def.get("glance_mult", 0.15))
 	p.proximity = float(cfg.get("proximity", 0.0))
 	p.shooter = shooter_mech
+	p.weapon_id = str(weapon_def.get("id", ""))
 	p.authoritative = true
 	return p
 
@@ -331,11 +334,11 @@ func _impact(collider: Object) -> void:
 		direct = collider.get_meta("mech")
 		if is_instance_valid(direct) and shooter != null:
 			if kill:
-				direct.take_kill(shooter)
+				direct.take_kill(shooter, weapon_id)
 			elif knockout:
-				direct.take_knockout(collider.get_meta("part_id"), through_armor(direct, damage_amount, penetration, glance), shooter)
+				direct.take_knockout(collider.get_meta("part_id"), through_armor(direct, damage_amount, penetration, glance), shooter, weapon_id)
 			else:
-				direct.take_hit(collider.get_meta("part_id"), through_armor(direct, damage_amount, penetration, glance), shooter)
+				direct.take_hit(collider.get_meta("part_id"), through_armor(direct, damage_amount, penetration, glance), shooter, weapon_id)
 		else:
 			direct = null
 	_blast(direct)
@@ -351,7 +354,7 @@ func _blast(direct: Mech) -> void:
 			var near := other.nearest_part(global_position)
 			var distance := float(near[1])
 			if distance < splash_radius:
-				other.take_hit(str(near[0]), through_armor(other, splash_damage * (1.0 - distance / splash_radius), penetration, glance), shooter)
+				other.take_hit(str(near[0]), through_armor(other, splash_damage * (1.0 - distance / splash_radius), penetration, glance), shooter, weapon_id)
 	_end(splash_radius > 0.0)
 
 

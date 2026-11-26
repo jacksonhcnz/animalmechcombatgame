@@ -64,7 +64,7 @@ func _run() -> void:
 		var tables := root.find_children("*", "DataTables", true, false)
 		_check(tables.size() == 1, "pressing it opens the tables")
 		var tabs := (tables[0] as Node).find_children("*", "TabContainer", true, false) if not tables.is_empty() else []
-		_check(not tabs.is_empty() and (tabs[0] as TabContainer).get_tab_count() == 3, "with Weapons, Equipment and Perks tabs")
+		_check(not tabs.is_empty() and (tabs[0] as TabContainer).get_tab_count() == 4, "with Weapons, Equipment, Perks and Upgrades tabs")
 	var main: Control = load("res://scenes/main_menu.tscn").instantiate() if ResourceLoader.exists("res://scenes/main_menu.tscn") else null
 	if main != null:
 		root.add_child(main)

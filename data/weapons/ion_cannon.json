@@ -4,6 +4,13 @@
 	"sound_charge": "ion_charge",
 	"name": "Ion Cannon",
 	"description": "Charge for 3 s, then a beam that destroys any mech it hits. Uses both weapon slots.",
+	"upgrades": [
+		[{"id": "fast_capacitor", "name": "Fast capacitor", "changes": [{"stat": "charge.max_time", "mult": 0.9}]}, {"id": "spare_cell", "name": "Spare cell", "changes": [{"stat": "ammo", "add": 1}]}],
+		[{"id": "cooling_fins", "name": "Cooling fins", "changes": [{"stat": "fire_interval", "mult": 0.85}]}, {"id": "fast_capacitor_ii", "name": "Fast capacitor II", "changes": [{"stat": "charge.max_time", "mult": 0.9}]}],
+		[{"id": "spare_cell_ii", "name": "Spare cell II", "changes": [{"stat": "ammo", "add": 1}]}, {"id": "cooling_fins_ii", "name": "Cooling fins II", "changes": [{"stat": "fire_interval", "mult": 0.85}]}],
+		[{"id": "fast_capacitor_iii", "name": "Fast capacitor III", "changes": [{"stat": "charge.max_time", "mult": 0.9}]}, {"id": "spare_cell_iii", "name": "Spare cell III", "changes": [{"stat": "ammo", "add": 1}]}],
+		[{"id": "cooling_fins_iii", "name": "Cooling fins III", "changes": [{"stat": "fire_interval", "mult": 0.85}]}, {"id": "fast_capacitor_iv", "name": "Fast capacitor IV", "changes": [{"stat": "charge.max_time", "mult": 0.9}]}]
+	],
 	"kind": "ranged",
 	"slot": "primary",
 	"two_slot": true,

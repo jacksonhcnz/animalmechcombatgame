@@ -69,6 +69,11 @@ static func complete(choice: Variant, mech_id: String = "") -> Dictionary:
 			if is_two_slot(result[slot]):
 				result["primary"] = result[slot]
 				result["secondary"] = result[slot]
+		# The pilot's weapon upgrades travel with the loadout (the server checks them against the
+		# levels each weapon has really reached before the mech is built).
+		var upgrades := WeaponUpgrades.clean(choice.get("upgrades"))
+		if not upgrades.is_empty():
+			result["upgrades"] = upgrades
 	return result
 
 
@@ -105,7 +110,10 @@ static func fits(mech_def: Dictionary, choice: Dictionary) -> bool:
 static func sanitize(mech_def: Dictionary, choice: Variant) -> Dictionary:
 	var result := complete(choice, str(mech_def.get("id", "")))
 	if not fits(mech_def, result):
-		return default_loadout()
+		var fallback := default_loadout()
+		if result.has("upgrades"):
+			fallback["upgrades"] = result["upgrades"]
+		return fallback
 	return result
 
 
@@ -137,6 +145,12 @@ static func apply(mech_def: Dictionary, choice: Variant) -> Dictionary:
 		for i in range(mounts.size() - 1, -1, -1):
 			if mounts[i].get("slot", "") == "secondary":
 				mounts.remove_at(i)
+	# Each gun's data with the pilot's upgrades applied, for everything that reads the mount's weapon.
+	var upgrades: Dictionary = load.get("upgrades", {})
+	for mount in mounts:
+		var weapon_id := str(mount["weapon"])
+		if upgrades.has(weapon_id):
+			mount["weapon_def"] = WeaponUpgrades.apply(GameData.get_entry("weapons", weapon_id), upgrades[weapon_id])
 	var gear := 0.0
 	for slot in ["equipment", "perk"]:
 		gear += float(item(slot, load[slot]).get("weight", 0.0))

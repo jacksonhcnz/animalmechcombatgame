@@ -83,6 +83,7 @@ static func validate_all() -> Array[String]:
 	problems.append_array(Points.validate())
 	problems.append_array(Loadout.validate())
 	problems.append_array(_validate_ai())
+	problems.append_array(WeaponUpgrades.validate())
 	for kind in ["mechs", "weapons", "rulesets"]:
 		if ids(kind).is_empty():
 			problems.append("%s: no data files found" % kind)

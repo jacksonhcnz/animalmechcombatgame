@@ -131,6 +131,16 @@ Equipment with a `countermeasure` block is used with the Use equipment button (F
 
 Every weapon, equipment and perk has a `description` (a sentence or two). The Manage mechs page's **Data tables** button (left of Feedback) shows them in three tabs (Weapons, Equipment, Perks), worked out from the data each time (`scripts/ui/data_tables.gd`): for weapons the slot, damage (with pellets and splash), shots a second, shot speed, accuracy (a word and the spread), clip, clips at start, reload and range.
 
+## Weapon XP and upgrades
+
+`xp.json` sets how guns earn XP: `kill` (the weapon that lands the killing hit), `assist` (every other weapon that did at least `assist_share` of the damage in the last `assist_window` seconds), `bot_mult` (kills and assists on computer pilots) and `levels` (the XP for each level: 300, 800, 1600, 2800, 4500). Only people earn XP, only from enemies, and only while a round is in play. The server awards it (NetSession `_award_xp`) and keeps it in `XpStore`: a dedicated server in `data/xp.json` next to it, a game playing offline or hosting in `user://xp.json`.
+
+Every gun has an `upgrades` list, one entry per level, each a pair of options: `{"id", "name", "changes": [...]}`. A change is `{"stat": "magazine", "add": 10}`, `{"stat": "reload_time", "mult": 0.8}` or `{"stat": "pellets", "set": 1}`; stats inside a block use a dot (`projectile.speed`, `projectile.splash_radius`, `guidance.lock_time`, `charge.max_time`). The stats that can change are listed in `WeaponUpgrades.STATS`. Melee strikes have no upgrades and earn no XP.
+
+A pilot picks one option per level in Manage mechs (Weapon upgrades, or Upgrades under a gun); picks are kept in `user://xp_progress.json` with the XP each server last sent. The picks go with the loadout as `"upgrades": {"autocannon": [0, 1, -1, -1, -1]}` (0 or 1 for the option, -1 for none), and the server keeps only the picks for levels that gun has reached on that server (none at all with `--weapon-upgrades=off`). `Loadout.apply` puts each upgraded gun's data on its mount (`weapon_def`), which the mech, its ammo and every client then use.
+
+Players are known by a secret key (`PlayerKey`, `user://player_key.json`) shown as a recovery code, `AMC-XXXX-XXXX-XXXX-XXXX-XXXX`, with a check character. Options > Account shows, copies, saves, restores and replaces it. Servers store a SHA-256 hash of the key, never the key. "Make new key" keeps the old keys; the next time the game joins a server it sends them, the server moves their XP to the new key and the old code stops working there.
+
 ## Between rounds
 
 In round-based rulesets the break between rounds lasts 15 s (`NetProtocol.ROUND_OVER_TIME`). A panel lets each player pick a mech and one of their four saved loadouts, then press Ready; the break ends early once every human player is ready. The server validates the choice (`NetSession.choose`) and applies it when the next round spawns.

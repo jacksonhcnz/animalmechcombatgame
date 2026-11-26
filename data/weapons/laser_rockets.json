@@ -4,6 +4,13 @@
 	"sound_burst": "rocket_burst",
 	"name": "Laser-guided Rockets",
 	"description": "While in flight, the rocket steers for your laser spot (where you aim).",
+	"upgrades": [
+		[{"id": "extra_rocket", "name": "Extra rocket", "changes": [{"stat": "magazine", "add": 1}]}, {"id": "quick_reload", "name": "Quick reload", "changes": [{"stat": "reload_time", "mult": 0.8}]}],
+		[{"id": "agile_fins", "name": "Agile fins", "changes": [{"stat": "guidance.turn_deg", "mult": 1.25}]}, {"id": "fast_motor", "name": "Fast motor", "changes": [{"stat": "projectile.speed", "mult": 1.15}]}],
+		[{"id": "heavy_warhead", "name": "Heavy warhead", "changes": [{"stat": "damage", "mult": 1.15}, {"stat": "projectile.speed", "mult": 0.9}]}, {"id": "big_blast", "name": "Big blast", "changes": [{"stat": "projectile.splash_radius", "mult": 1.25}]}],
+		[{"id": "extra_clip", "name": "Extra clip", "changes": [{"stat": "ammo", "add": 3}]}, {"id": "rapid_launch", "name": "Rapid launch", "changes": [{"stat": "fire_interval", "mult": 0.8}]}],
+		[{"id": "long_burn", "name": "Long burn", "changes": [{"stat": "range", "mult": 1.2}]}, {"id": "frag_warhead", "name": "Frag warhead", "changes": [{"stat": "projectile.splash_damage", "mult": 1.25}]}]
+	],
 	"kind": "ranged",
 	"slot": "secondary",
 	"damage": 60.0,

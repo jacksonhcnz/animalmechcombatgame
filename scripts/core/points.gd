@@ -47,7 +47,10 @@ static func carry_capacity(mech_def: Dictionary) -> float:
 	return float(rule.get("base", 0.0)) + float(rule.get("per_point", 0.0)) * pts
 
 
+## The mount's weapon data: with its upgrades applied when the loadout put them there.
 static func _weapon(mount: Dictionary) -> Dictionary:
+	if mount.get("weapon_def") is Dictionary:
+		return mount["weapon_def"]
 	return GameData.get_entry("weapons", mount["weapon"])
 
 
