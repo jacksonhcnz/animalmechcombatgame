@@ -2,6 +2,11 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.9.6
+
+- **Fixed: no sound in the browser game.** The game set up its sound channels (music, effects, voice) as it started, and in a browser that unplugged the master channel from the speakers, so everything played into nothing. The channels are now part of the project from the start.
+- The browser game has a sound check for the console (F12): type `amcSoundCheck()` and make some noise; it reports what reached the speakers.
+
 ## 0.9.5
 
 - **Browser game sound**: the game now plays its sound the same way over HTTPS as over plain HTTP (Godot's ScriptProcessor sound path), since the AudioWorklet path it used over HTTPS stayed silent in Chrome on Windows.

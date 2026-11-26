@@ -43,6 +43,14 @@ func _start(mech_id: String) -> Mech:
 
 
 func _run() -> void:
+	# The buses exist from the start (the bus layout), before anything adds them: adding buses
+	# while running left the web game silent.
+	var names: Array[String] = []
+	for bus in AudioServer.bus_count:
+		names.append(AudioServer.get_bus_name(bus))
+	_check(names == ["Master", "Music", "Effects", "Voice"], "the sound buses come from the bus layout at start (%s)" % [names])
+	for bus in range(1, AudioServer.bus_count):
+		_check(AudioServer.get_bus_send(bus) == &"Master", "%s goes to the master bus" % AudioServer.get_bus_name(bus))
 	_range = load("res://scenes/test_range.tscn").instantiate()
 	root.add_child(_range)
 	await _frames(40)

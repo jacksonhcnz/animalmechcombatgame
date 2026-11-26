@@ -260,6 +260,9 @@ static func apply_quality() -> void:
 			root.scaling_3d_scale = 1.0
 
 
+## The buses come from res://default_bus_layout.tres. Adding them while the game runs is only a
+## fallback: in a web browser that rewires the master bus away from the speakers (Godot's web
+## sound), and the game is silent.
 static func ensure_buses() -> void:
 	for bus_name in ["Music", "Effects", "Voice"]:
 		if AudioServer.get_bus_index(bus_name) == -1:
