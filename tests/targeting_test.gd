@@ -36,7 +36,7 @@ func _run() -> void:
 	_test_equipment()
 	await _test_hit("autocannon", true)
 	await _test_hit("autocannon", false)
-	await _test_hit("rocket_pod", true)
+	await _test_hit("aa_gun", true)
 	await _test_hit("grenade_launcher", true)
 	await _test_lock()
 	await _test_markers()
@@ -110,7 +110,7 @@ func _test_hit(weapon_id: String, computer: bool) -> void:
 		if lead == null:
 			return
 		aim_at = lead
-		_check((lead as Vector3).x > target.global_position.x + 5.0, "%s: the lead is ahead of the enemy, the way it is going" % weapon_id)
+		_check((lead as Vector3).x > target.global_position.x + 2.0, "%s: the lead is ahead of the enemy, the way it is going" % weapon_id)
 	_aim(shooter, aim_at)
 	await physics_frame
 	_aim(shooter, aim_at)

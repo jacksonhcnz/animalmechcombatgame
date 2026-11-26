@@ -13,6 +13,10 @@ var charge_time: float = 0.0
 var queued_charge: float = 0.0
 ## Whether the fire button was down on the last frame (to tell a new press from a hold).
 var button_was_down: bool = false
+## A weapon with a "magazine" fires that many shots, then reloads for "reload_time" seconds.
+## `loaded` is what is left in it; `reload_left` the seconds until it is full again (0: not reloading).
+var loaded: int = 0
+var reload_left: float = 0.0
 
 
 ## Which fire button works the weapon. It belongs to the mount, not the weapon, so any ranged
@@ -25,6 +29,7 @@ func _init(mount: String, weapon_def: Dictionary, slot_override: String = "") ->
 	mount_slot = slot_override
 	def = weapon_def
 	ammo = int(weapon_def.get("ammo", 0))
+	loaded = magazine()
 
 
 func slot() -> String:
@@ -76,12 +81,36 @@ func show_charge(held: bool, delta: float) -> void:
 	charge_time = minf(charge_time + delta, charge_max()) if held else 0.0
 
 
+## Shots per magazine (0: no magazine, the weapon fires until its ammo runs out).
+func magazine() -> int:
+	return int(def.get("magazine", 0))
+
+
+func reload_time() -> float:
+	return float(def.get("reload_time", 0.0))
+
+
+func reloading() -> bool:
+	return reload_left > 0.0
+
+
+## 0 to 1: how far a reload has got (1 when not reloading).
+func reload_ratio() -> float:
+	if not reloading() or reload_time() <= 0.0:
+		return 1.0
+	return clampf(1.0 - reload_left / reload_time(), 0.0, 1.0)
+
+
 func tick(delta: float) -> void:
 	cooldown = maxf(0.0, cooldown - delta)
+	if reload_left > 0.0:
+		reload_left = maxf(0.0, reload_left - delta)
+		if reload_left <= 0.0:
+			loaded = magazine()
 
 
 func ready_to_fire() -> bool:
-	return cooldown <= 0.0
+	return cooldown <= 0.0 and not reloading()
 
 
 ## Melee never needs ammo. Ranged weapons do unless the ruleset removes ammo limits.
@@ -94,3 +123,8 @@ func consume(rules: Ruleset) -> void:
 	cooldown = float(def.get("fire_interval", 0.5))
 	if rules.ammo_limits and not is_melee():
 		ammo = maxi(0, ammo - 1)
+	if magazine() > 0:
+		loaded -= 1
+		# The magazine is empty: reload it, if there is ammo left for another.
+		if loaded <= 0 and (ammo > 0 or not rules.ammo_limits):
+			reload_left = reload_time()

@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.11.0
+
+- **New weapon: Lock-on Rockets** (4 rockets). Keep the crosshair on an enemy and yellow brackets close in round it with a slow beep. After about 1.2 s they turn red, LOCKED shows and the beep goes quick and high. Rockets fired while locked chase that enemy, steering for where it's heading. They turn hard, but not instantly, so a sharp dodge can still shake one. The lock is lost when your aim leaves the enemy. Fired without a lock, they fly straight.
+- **New weapon: Laser-guided Rockets** (6 rockets). While one is in the air, a red laser shines from the launcher to wherever you're aiming, and the rocket steers for the laser spot. Keep the aim on your target until it hits, or swing the laser to bend it round onto another.
+- **The Rocket Pod is now a fast-firing rocket pod**: 16 rockets in quick succession (5 a second), then a 4 second reload for another 16 (32 in all). The rockets go only roughly where they're pointed, and each does less damage than before. The weapon rack shows what's left in the pod and in all, with a bar while it reloads.
+- Both guided rockets can go in either weapon slot, on any mech.
+
 ## 0.10.0
 
 - **New equipment: Targeting Computer** (8 weight, any mech). It tracks the speed and direction of every enemy mech in sight within 450 m and marks where to aim to hit it if it keeps going the same way: a small diamond for each of your guns, in that gun's tracer colour, joined to the enemy by a thin line. Put the crosshair on a diamond and fire. When the aim is on it the diamond fills in, and the shot goes to it. It works out the flight time of each gun's shots, including the arc of the grenade launcher. Instant weapons and bombs don't need it. Enemies behind walls and hills get no mark.

@@ -25,6 +25,7 @@ var _message_label: Label
 var _debug_label: Label
 var _bomb_sight: Label
 var _leads: LeadMarkers
+var _lock: LockIndicator
 var _minimap: Minimap
 var _timer_value: float = -1.0
 var _debug_extra: String = ""
@@ -72,6 +73,9 @@ func _ready() -> void:
 	# The Targeting Computer's lead markers, under the crosshair.
 	_leads = LeadMarkers.new()
 	add_child(_leads)
+	# The lock-on rockets' brackets and beeps.
+	_lock = LockIndicator.new()
+	add_child(_lock)
 
 	_crosshair = Control.new()
 	_crosshair.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -149,7 +153,7 @@ func toggle_debug() -> void:
 	_debug_label.visible = debug_visible
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _mech == null or not is_instance_valid(_mech):
 		return
 	_update_layout()
@@ -158,6 +162,7 @@ func _process(_delta: float) -> void:
 	_leads.visible = _rules.crosshair
 	if _leads.visible:
 		_leads.refresh(_mech, get_viewport().get_camera_3d(), _to_hud)
+	_lock.refresh(_mech, get_viewport().get_camera_3d(), _to_hud, delta)
 	var scoped := _mech.sniping and _mech.is_player
 	var rounds := ""
 	for weapon in _mech.weapons:

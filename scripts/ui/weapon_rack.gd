@@ -151,6 +151,11 @@ func _draw_card(rect: Rect2, weapon: WeaponState, font: Font) -> void:
 		var width := font.get_string_size(ammo, HORIZONTAL_ALIGNMENT_LEFT, -1, ammo_size).x
 		var spot := Vector2(area.get_center().x - width * 0.5, area.get_center().y + ammo_size * 0.36)
 		_text(spot, ammo, font, ammo_size, TEXT if online else OFFLINE, 5)
+	if weapon.reloading():
+		# Reloading: a bar filling up along the bottom of the card.
+		var reload_bar := Rect2(rect.position.x + 4.0, rect.end.y - 4.0, (rect.size.x - 8.0) * weapon.reload_ratio(), 4.0)
+		_overlay.draw_rect(reload_bar.grow(1.0), EDGE)
+		_overlay.draw_rect(reload_bar, CHARGE)
 	if weapon.is_charged() and weapon.charge_time > 0.0:
 		var bar := Rect2(rect.position.x + 4.0, rect.end.y - 4.0, (rect.size.x - 8.0) * weapon.charge_ratio(), 4.0)
 		_overlay.draw_rect(bar.grow(1.0), EDGE)
@@ -160,12 +165,20 @@ func _draw_card(rect: Rect2, weapon: WeaponState, font: Font) -> void:
 func _ammo_text(weapon: WeaponState, font: Font) -> String:
 	if weapon.is_melee():
 		return ""
+	if weapon.magazine() > 0:
+		# A weapon with a magazine: what is in it, and in all.
+		var left := "∞" if font.has_char(0x221E) else "INF"
+		if _rules.ammo_limits:
+			left = str(weapon.ammo)
+		return "%d / %s" % [0 if weapon.reloading() else weapon.loaded, left]
 	if not _rules.ammo_limits:
 		return "∞" if font.has_char(0x221E) else "INF"
 	return str(weapon.ammo)
 
 
 func _hint(weapon: WeaponState) -> String:
+	if weapon.reloading():
+		return "  reloading"
 	if weapon.is_scoped():
 		return "  (click fires, F leaves)" if _mech.sniping else "  (F to scope)"
 	if weapon.is_charged() and weapon.queued_charge > 0.0:

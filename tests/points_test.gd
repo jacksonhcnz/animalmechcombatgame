@@ -25,7 +25,7 @@ func _init() -> void:
 	check(pterodactyl["base"].has("climb_speed") and not pterodactyl["base"].has("jump_speed"), "flyers get climb, not jump")
 	check(lion["base"].has("jump_speed") and not lion["base"].has("climb_speed"), "walkers get jump, not climb")
 	var lion_ammo := Points.ammo_for(lion)
-	check(int(lion_ammo["gun_l"]) == 400 and int(lion_ammo["gun_r"]) == 24, "lion carries full ammo")
+	check(int(lion_ammo["gun_l"]) == 400 and int(lion_ammo["gun_r"]) == 32, "lion carries full ammo")
 	var pterodactyl_ammo := Points.ammo_for(pterodactyl)
 	check(int(pterodactyl_ammo["gun_l"]) < 400 and int(pterodactyl_ammo["gun_l"]) > 0, "pterodactyl carries less ammo")
 	var m := Mech.new()

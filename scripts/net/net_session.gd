@@ -852,12 +852,27 @@ func _send_snapshots() -> void:
 			continue
 		entries.append([slot.peer, mech.global_position, mech.rotation.y, mech.velocity, mech.is_on_floor(), mech.aim_yaw, mech.aim_pitch, mech.rotation.x, mech.rotation.z])
 	s_state.rpc(_clock, entries)
+	# Guided rockets change course in flight, so clients are told where they are as they go.
+	var guided: Array = []
+	for shot in get_tree().get_nodes_in_group("guided_shots"):
+		if shot is Projectile and (shot as Projectile).authoritative and shot.is_inside_tree():
+			guided.append((shot as Projectile).guided_state())
+	if not guided.is_empty():
+		s_guided.rpc(guided)
 	for slot: Slot in _slots.values():
 		if slot.is_local or slot.mech == null or not is_instance_valid(slot.mech):
 			continue
 		var ammo := {}
 		for weapon in slot.mech.weapons:
 			ammo[weapon.mount_id] = weapon.ammo
+			if weapon.magazine() > 0:
+				ammo[weapon.mount_id + ":mag"] = [weapon.loaded, weapon.reload_left]
+		# The lock-on rockets' lock: on whom (their peer) and how far it has got.
+		var locked_peer := 0
+		for other: Slot in _slots.values():
+			if other.mech != null and other.mech == slot.mech.lock_target:
+				locked_peer = other.peer
+		ammo["lock"] = [locked_peer, slot.mech.lock_ratio if locked_peer != 0 else 0.0]
 		ammo["boost"] = slot.mech.boost_ratio()
 		ammo["boost_locked"] = slot.mech.boost_locked
 		ammo["air_speed"] = slot.mech.air_speed
@@ -1169,6 +1184,17 @@ func s_projectile(info: Dictionary) -> void:
 	shot.global_position = info["pos"]
 
 
+## Where the guided rockets are now (and their lasers), a few times a second.
+@rpc("authority", "call_remote", "unreliable_ordered")
+func s_guided(states: Array) -> void:
+	for state in states:
+		if not (state is Array) or (state as Array).size() < 6:
+			continue
+		var shot: Projectile = _shots.get(int(state[0]))
+		if shot != null and is_instance_valid(shot) and shot.is_inside_tree():
+			shot.apply_guided_state(state)
+
+
 ## The server says a projectile ended: remove the copy and show the burst.
 @rpc("authority", "call_remote", "reliable")
 func s_projectile_end(id: int, pos: Vector3, exploded: bool) -> void:
@@ -1207,12 +1233,20 @@ func s_self(ammo: Dictionary) -> void:
 	for weapon in local_mech.weapons:
 		if ammo.has(weapon.mount_id):
 			weapon.ammo = int(ammo[weapon.mount_id])
+		if ammo.get(weapon.mount_id + ":mag") is Array and (ammo[weapon.mount_id + ":mag"] as Array).size() == 2:
+			weapon.loaded = int(ammo[weapon.mount_id + ":mag"][0])
+			weapon.reload_left = float(ammo[weapon.mount_id + ":mag"][1])
 	local_mech.set_boost(float(ammo.get("boost", 1.0)), bool(ammo.get("boost_locked", false)))
 	local_mech.air_speed = float(ammo.get("air_speed", -1.0))
 	local_mech.stalled = bool(ammo.get("stalled", false))
 	local_mech.vtol_hover = bool(ammo.get("vtol_hover", false))
 	local_mech.realigning = bool(ammo.get("aim_world", false)) and not bool(ammo.get("sniping", false))
 	local_mech.set_sniping(bool(ammo.get("sniping", false)))
+	var lock: Variant = ammo.get("lock", [])
+	if lock is Array and (lock as Array).size() == 2:
+		var peer := int(lock[0])
+		local_mech.lock_target = _display_mechs.get(peer) if peer != 0 and _display_mechs.has(peer) and is_instance_valid(_display_mechs[peer]) else null
+		local_mech.lock_ratio = float(lock[1]) if local_mech.lock_target != null else 0.0
 
 
 # ---------------------------------------------------------------- shared

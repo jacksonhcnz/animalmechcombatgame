@@ -117,6 +117,12 @@ A ranged weapon with a `projectile` block fires a real shot that flies, instead 
 
 `knockout` (weapon, true or false) makes a hit put out the part it lands on in one shot, like the sniper cannon: any limb, joint or mount is taken out, a head hit knocks the mech out, and torso or hindquarters (too big for one shot) just take the weapon's normal `damage`. `charge` (weapon, with `max_time` and `max_height`) makes a weapon fire when the button is let go: the longer it is held, up to `max_time` seconds, the higher above the aim point the shell bursts, up to `max_height` metres. Quick tap bursts at the aim point. A charged weapon needs a projectile with a `splash_radius`.
 
+## Magazines and guided rockets
+
+`magazine` (weapon, a whole number) and `reload_time` (seconds): the weapon fires that many shots, then reloads before it fires again (the rocket pod: 16, then 4 s to reload for 16 more out of its 32). The weapon rack shows what is in the magazine and the ammo left in all, and a bar fills while it reloads.
+
+`guidance` (weapon) steers its rockets in flight, at most `turn_deg` degrees a second (so a sharp dodge can still shake one off); the projectile must not fall (`gravity` 0). `"type": "lock"` is lock-on: keep the aim within `lock_cone_deg` of an enemy in sight and closer than `lock_range` for `lock_time` seconds and the lock is made (yellow brackets close in round the enemy with a slow beep, then turn red with LOCKED and a quick high beep, clips `lock_seek` and `lock_tone`); rockets fired while locked chase that enemy, aiming where it is heading, and fired without a lock they fly straight. The lock holds a little wider than it takes to get, and is lost when the aim leaves the enemy. `"type": "laser"` is laser-guided: while a rocket is in flight the launcher shines a red laser along the aim, and the rocket steers for the laser spot, so it goes wherever the pilot points until it hits. Guided rockets fly for longer than their `range` would give (room to chase). Network clients are told where guided rockets are (and their lasers) a few times a second.
+
 ## Between rounds
 
 In round-based rulesets the break between rounds lasts 15 s (`NetProtocol.ROUND_OVER_TIME`). A panel lets each player pick a mech and one of their four saved loadouts, then press Ready; the break ends early once every human player is ready. The server validates the choice (`NetSession.choose`) and applies it when the next round spawns.

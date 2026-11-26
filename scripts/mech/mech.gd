@@ -128,6 +128,9 @@ var _jump_cooldown: float = 0.0
 ## body turns under it (zero until the first frame).
 var _held_dir: Vector3 = Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
+## Lock-on rockets: the enemy the aim is locking on to, and how far the lock has got (1: locked).
+var lock_target: Mech = null
+var lock_ratio: float = 0.0
 
 
 static func create(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "") -> Mech:
@@ -349,6 +352,7 @@ func _physics_process(delta: float) -> void:
 		_animate(delta)
 		return
 	_update_aim()
+	Guidance.update_lock(self, delta)
 	if sniping and (not controls.is_idle_movement() or _dead or not _sniper_online()):
 		set_sniping(false)
 	# A flyer under power is diving, not falling: only a landed one can fall.
@@ -1207,6 +1211,18 @@ func _launch_one(weapon: WeaponState, burst_height: float) -> void:
 
 ## Puts a fired shot into the world, with its burst sound, and reports it for network clients.
 func _send_shot(weapon: WeaponState, shot: Projectile, muzzle: Vector3) -> void:
+	match Guidance.kind(weapon.def):
+		"lock":
+			if Guidance.locked(self):
+				shot.guide_target = lock_target
+		"laser":
+			shot.guide_laser = true
+			shot.laser_mount = weapon.mount_id
+	if shot.is_guided():
+		var guidance: Dictionary = weapon.def["guidance"]
+		shot.turn_rate = deg_to_rad(float(guidance.get("turn_deg", 90.0)))
+		shot.life *= 1.6  # room to chase
+		shot.add_to_group("guided_shots")
 	var parent := get_parent()
 	if parent == null:
 		shot.free()

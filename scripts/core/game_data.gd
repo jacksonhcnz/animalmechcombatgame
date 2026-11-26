@@ -140,6 +140,16 @@ static func _validate_weapon(id: String) -> Array[String]:
 				p.append("%s: charge needs max_time above 0, and max_height above 0 unless full_only" % tag)
 			elif not full_only and not (shot is Dictionary and float(shot.get("splash_radius", 0.0)) > 0.0):
 				p.append("%s: a charged weapon bursts, so its projectile needs a splash_radius" % tag)
+	if w.has("magazine") and (int(w["magazine"]) < 1 or float(w.get("reload_time", 0.0)) <= 0.0):
+		p.append("%s: magazine must be at least 1, with a reload_time above 0" % tag)
+	if w.has("guidance"):
+		var guidance: Variant = w["guidance"]
+		if not (guidance is Dictionary and ["lock", "laser"].has(str(guidance.get("type", ""))) and float(guidance.get("turn_deg", 0.0)) > 0.0):
+			p.append("%s: guidance needs a type of lock or laser and a turn_deg above 0" % tag)
+		elif not w.has("projectile") or float(w["projectile"].get("gravity", 0.0)) > 0.0:
+			p.append("%s: guidance steers projectiles that do not fall (no gravity)" % tag)
+		elif str(guidance["type"]) == "lock" and (float(guidance.get("lock_time", 0.0)) <= 0.0 or float(guidance.get("lock_range", 0.0)) <= 0.0 or float(guidance.get("lock_cone_deg", 0.0)) <= 0.0):
+			p.append("%s: lock guidance needs lock_time, lock_range and lock_cone_deg above 0" % tag)
 	if w.has("pellets") and (int(w["pellets"]) < 1 or not w.has("projectile")):
 		p.append("%s: pellets must be at least 1, on a weapon that fires projectiles" % tag)
 	if float(w.get("penetration", 0.0)) < 0.0 or float(w.get("glance_mult", 0.15)) < 0.0 or float(w.get("glance_mult", 0.15)) > 1.0:

@@ -34,6 +34,18 @@ var glance: float = 1.0
 ## A proximity fuse: bursts when it passes this close to an enemy mech (0: no fuse).
 var proximity: float = 0.0
 var _flown: float = 0.0
+## Guided rockets (see Guidance): the enemy a lock-on rocket chases, or a laser-guided rocket
+## following its shooter's laser, and how fast either may turn (radians a second).
+var guide_target: Mech = null
+var guide_laser: bool = false
+var laser_mount: String = ""
+var turn_rate: float = 0.0
+## The laser a laser-guided rocket follows: from the launcher to the spot (drawn while it flies).
+var laser_from: Vector3 = Vector3.ZERO
+var laser_to: Vector3 = Vector3.ZERO
+var laser_on: bool = false
+var _age: float = 0.0
+var _beam: MeshInstance3D
 
 var _done: bool = false
 
@@ -110,7 +122,30 @@ static func launch_velocity(from: Vector3, to: Vector3, speed: float, g: float, 
 
 
 func to_info() -> Dictionary:
-	return {"id": id, "model": model, "pos": global_position if is_inside_tree() else position, "vel": velocity, "g": gravity, "life": life, "color": color.to_html(false), "r": splash_radius}
+	return {"id": id, "model": model, "pos": global_position if is_inside_tree() else position, "vel": velocity, "g": gravity, "life": life, "color": color.to_html(false), "r": splash_radius, "guided": is_guided()}
+
+
+## Whether the shot steers in flight (its course then comes from the server, see `guided_state`).
+func is_guided() -> bool:
+	return guide_target != null or guide_laser
+
+
+## What a client needs to follow a guided shot: [id, position, velocity, laser on, from, to].
+func guided_state() -> Array:
+	return [id, global_position, velocity, laser_on, laser_from, laser_to]
+
+
+## A client puts its copy of a guided shot where the server says it is.
+func apply_guided_state(state: Array) -> void:
+	if state.size() < 6:
+		return
+	global_position = state[1]
+	velocity = state[2]
+	laser_on = bool(state[3])
+	laser_from = state[4]
+	laser_to = state[5]
+	_face_velocity()
+	_update_beam()
 
 
 ## A display-only copy built from `to_info` (what a network client does).
@@ -123,6 +158,9 @@ static func from_info(info: Dictionary) -> Projectile:
 	p.life = float(info["life"])
 	p.color = Color.html(str(info["color"]))
 	p.splash_radius = float(info.get("r", 0.0))
+	if bool(info.get("guided", false)):
+		p.add_to_group("guided_copies")
+		p.life += 20.0  # the server ends it; its course comes from the server too
 	return p
 
 
@@ -134,6 +172,9 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _done:
 		return
+	_age += delta
+	if authoritative and is_guided():
+		_guide(delta)
 	var from := global_position
 	velocity.y -= gravity * delta
 	var to := from + velocity * delta
@@ -179,6 +220,73 @@ func _face_velocity() -> void:
 		var dir := velocity.normalized()
 		var up := Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT
 		global_basis = Basis.looking_at(dir, up)
+
+
+## Steers a guided rocket: toward where its locked enemy will be, or the shooter's laser spot.
+func _guide(delta: float) -> void:
+	laser_on = false
+	if guide_laser:
+		if shooter != null and is_instance_valid(shooter) and not shooter.is_dead():
+			laser_on = true
+			laser_from = shooter.mount_position(laser_mount)
+			laser_to = shooter.aim_point()
+			if _age > Guidance.ARM_TIME:
+				velocity = Guidance.steer(velocity, laser_to - global_position, turn_rate * delta)
+		_update_beam()
+	elif guide_target != null:
+		if not is_instance_valid(guide_target) or guide_target.is_dead():
+			guide_target = null
+			return
+		if _age > Guidance.ARM_TIME:
+			var point := Targeting.target_point(guide_target)
+			var ahead := point.distance_to(global_position) / maxf(1.0, velocity.length())
+			velocity = Guidance.steer(velocity, point + guide_target.velocity * ahead - global_position, turn_rate * delta)
+
+
+## The laser beam, drawn from the launcher to the spot while a laser-guided rocket flies.
+func _update_beam() -> void:
+	if not laser_on or laser_from.distance_to(laser_to) < 0.5:
+		if _beam != null:
+			_beam.visible = false
+		return
+	if _beam == null:
+		_beam = MeshInstance3D.new()
+		_beam.top_level = true
+		var cylinder := CylinderMesh.new()
+		cylinder.top_radius = 0.035
+		cylinder.bottom_radius = 0.035
+		cylinder.height = 1.0
+		cylinder.radial_segments = 6
+		cylinder.rings = 1
+		_beam.mesh = cylinder
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(1.0, 0.15, 0.1, 0.75)
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_beam.material_override = material
+		_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_beam)
+		var spot := MeshInstance3D.new()
+		var dot := SphereMesh.new()
+		dot.radius = 0.35
+		dot.height = 0.7
+		dot.radial_segments = 8
+		dot.rings = 4
+		spot.mesh = dot
+		spot.material_override = material
+		spot.name = "Spot"
+		_beam.add_child(spot)
+	# Starting a little ahead of the launcher keeps it out of the third-person camera's face.
+	var start := laser_from + (laser_to - laser_from).normalized() * minf(6.0, laser_from.distance_to(laser_to) * 0.5)
+	var span := laser_to - start
+	var length := span.length()
+	var up := span / length
+	var side := up.cross(Vector3.RIGHT) if absf(up.x) < 0.9 else up.cross(Vector3.FORWARD)
+	side = side.normalized()
+	_beam.visible = true
+	_beam.global_transform = Transform3D(Basis(side, up * length, side.cross(up)), start + span * 0.5)
+	var spot_node := _beam.get_node("Spot") as Node3D
+	spot_node.global_transform = Transform3D(Basis(), laser_to)
 
 
 ## True if any part of a living enemy mech is within the proximity fuse's reach of `point`.

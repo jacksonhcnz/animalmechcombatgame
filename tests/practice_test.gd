@@ -89,7 +89,8 @@ func _run() -> void:
 		for mech in mechs:
 			if is_instance_valid(mech) and mech.damage.total_ratio() < 0.99:
 				damaged = true
-		if damaged and tally[0] > 20:
+		# Long enough to see them move too (the rocket pod fires fast, so shots alone come quickly).
+		if damaged and tally[0] > 20 and i > 60 * 10:
 			break
 	var moved := 0
 	for slot: NetSession.Slot in session._slots.values():
