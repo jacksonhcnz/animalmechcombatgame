@@ -2,6 +2,11 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.10.0
+
+- **New equipment: Targeting Computer** (8 weight, any mech). It tracks the speed and direction of every enemy mech in sight within 450 m and marks where to aim to hit it if it keeps going the same way: a small diamond for each of your guns, in that gun's tracer colour, joined to the enemy by a thin line. Put the crosshair on a diamond and fire. When the aim is on it the diamond fills in, and the shot goes to it. It works out the flight time of each gun's shots, including the arc of the grenade launcher. Instant weapons and bombs don't need it. Enemies behind walls and hills get no mark.
+- In multiplayer, other players' mechs now show the weapons and gear they really carry. Before, every mech appeared on your screen with the default weapons.
+
 ## 0.9.6
 
 - **Fixed: no sound in the browser game.** The game set up its sound channels (music, effects, voice) as it started, and in a browser that unplugged the master channel from the speakers, so everything played into nothing. The channels are now part of the project from the start.

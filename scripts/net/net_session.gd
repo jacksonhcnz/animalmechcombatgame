@@ -797,6 +797,8 @@ func _spawn_info(slot: Slot) -> Dictionary:
 		"state": mech.damage.export_state(),
 		"noise": float(mech.def.get("noise_mult", 1.0)),
 		"paint": _paint_for(slot),
+		# So the client builds the mech with the weapons and gear it really carries.
+		"loadout": slot.loadout,
 	}
 
 
@@ -1059,7 +1061,7 @@ func _place_display_mech(peer: int, mech: Mech) -> void:
 func _client_spawn(info: Dictionary) -> void:
 	var peer := int(info["peer"])
 	_client_despawn(peer)
-	var mech := Mech.create_remote(str(info["mech_id"]), rules, str(info.get("paint", "")))
+	var mech := Mech.create_remote(str(info["mech_id"]), rules, str(info.get("paint", "")), info.get("loadout", {}))
 	mech.team = int(info["team"])
 	mech.def["noise_mult"] = clampf(float(info.get("noise", 1.0)), 0.1, 1.0)
 	mechs_root.add_child(mech)

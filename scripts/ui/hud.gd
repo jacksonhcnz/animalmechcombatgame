@@ -24,6 +24,7 @@ var _score_label: Label
 var _message_label: Label
 var _debug_label: Label
 var _bomb_sight: Label
+var _leads: LeadMarkers
 var _minimap: Minimap
 var _timer_value: float = -1.0
 var _debug_extra: String = ""
@@ -67,6 +68,10 @@ func _ready() -> void:
 	_minimap.offset_top = 16.0
 	_minimap.offset_bottom = 16.0 + map_size
 	_panels.add_child(_minimap)
+
+	# The Targeting Computer's lead markers, under the crosshair.
+	_leads = LeadMarkers.new()
+	add_child(_leads)
 
 	_crosshair = Control.new()
 	_crosshair.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -150,6 +155,9 @@ func _process(_delta: float) -> void:
 	_update_layout()
 	_update_crosshair()
 	_update_bomb_sight()
+	_leads.visible = _rules.crosshair
+	if _leads.visible:
+		_leads.refresh(_mech, get_viewport().get_camera_3d(), _to_hud)
 	var scoped := _mech.sniping and _mech.is_player
 	var rounds := ""
 	for weapon in _mech.weapons:

@@ -1,0 +1,9 @@
+{
+	"id": "targeting_computer",
+	"name": "Targeting Computer",
+	"weight": 8.0,
+	"targeting": {
+		"range": 450.0,
+		"lock_m": 3.0
+	}
+}

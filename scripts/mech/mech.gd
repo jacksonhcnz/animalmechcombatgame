@@ -137,10 +137,10 @@ static func create(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, 
 
 
 ## A display copy for a network client: it does no physics or shooting of its own.
-static func create_remote(mech_id: String, ruleset: Ruleset, paint: String = "") -> Mech:
+static func create_remote(mech_id: String, ruleset: Ruleset, paint: String = "", loadout: Variant = {}) -> Mech:
 	var mech := Mech.new()
 	mech.remote_mode = true
-	mech.setup(mech_id, ruleset, {}, paint)
+	mech.setup(mech_id, ruleset, loadout if loadout is Dictionary else {}, paint)
 	return mech
 
 
@@ -1178,6 +1178,17 @@ func _launch_one(weapon: WeaponState, burst_height: float) -> void:
 	var origin := aim_origin()
 	var dir := aim_direction()
 	var spread := deg_to_rad(float(weapon.def.get("spread_deg", 0.0)))
+	# With a targeting computer, a shot fired with the aim on an enemy's lead marker goes to it.
+	var led: Variant = Targeting.locked_lead(self, weapon, origin, dir)
+	if led != null:
+		var to_lead: Vector3 = led - origin
+		dir = to_lead.normalized()
+		if spread > 0.0:
+			dir = _apply_spread(dir, spread)
+		var muzzle_at := mount_position(weapon.mount_id)
+		var led_shot := Projectile.fire(weapon.def, muzzle_at, origin + dir * to_lead.length(), self, float(def.get("damage_mult", 1.0)), burst_height)
+		_send_shot(weapon, led_shot, muzzle_at)
+		return
 	if spread > 0.0:
 		dir = _apply_spread(dir, spread)
 	var reach := float(weapon.def["range"])
@@ -1191,6 +1202,11 @@ func _launch_one(weapon: WeaponState, burst_height: float) -> void:
 		aim_point = hit["position"]
 	var muzzle := mount_position(weapon.mount_id)
 	var shot := Projectile.fire(weapon.def, muzzle, aim_point, self, float(def.get("damage_mult", 1.0)), burst_height)
+	_send_shot(weapon, shot, muzzle)
+
+
+## Puts a fired shot into the world, with its burst sound, and reports it for network clients.
+func _send_shot(weapon: WeaponState, shot: Projectile, muzzle: Vector3) -> void:
 	var parent := get_parent()
 	if parent == null:
 		shot.free()

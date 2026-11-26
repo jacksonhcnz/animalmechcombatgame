@@ -155,6 +155,8 @@ static func apply(mech_def: Dictionary, choice: Variant) -> Dictionary:
 			base[key] = float(base[key]) * mods["speed_mult"]
 	result["damage_mult"] = mods["damage_mult"]
 	result["noise_mult"] = mods["noise_mult"]
+	# A targeting computer (equipment with a "targeting" block) draws lead markers and aims shots at them.
+	result["targeting"] = item("equipment", load["equipment"]).get("targeting", {})
 	result["loadout"] = load
 	return result
 
