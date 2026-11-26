@@ -111,10 +111,12 @@ body {
 		<script>
 const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+// Sound goes the ScriptProcessor way, where the browser plays each sound itself. Godot's
+// AudioWorklet way (its default over HTTPS) was silent in Chrome on Windows.
+GODOT_CONFIG['args'] = (GODOT_CONFIG['args'] || []).concat(['--audio-driver', 'ScriptProcessor']);
 if (!window.isSecureContext && window.BaseAudioContext && !('audioWorklet' in BaseAudioContext.prototype)) {
-	// Without HTTPS the browser has no AudioWorklet. Mix the sound the older way (ScriptProcessor),
-	// and stand in for the small worklet Godot only uses to report how far a sound has played.
-	GODOT_CONFIG['args'] = (GODOT_CONFIG['args'] || []).concat(['--audio-driver', 'ScriptProcessor']);
+	// Without HTTPS the browser has no AudioWorklet: stand in for the small worklet Godot only
+	// uses to report how far a sound has played.
 	Object.defineProperty(BaseAudioContext.prototype, 'audioWorklet', {
 		configurable: true,
 		get() { return { addModule: () => Promise.resolve() }; },

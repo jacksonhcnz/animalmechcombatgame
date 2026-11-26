@@ -2,6 +2,10 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.9.5
+
+- **Browser game sound**: the game now plays its sound the same way over HTTPS as over plain HTTP (Godot's ScriptProcessor sound path), since the AudioWorklet path it used over HTTPS stayed silent in Chrome on Windows.
+
 ## 0.9.4
 
 - **Browser game: "Mute when the window is in the background" no longer applies.** In a browser the game counted a click on the address bar, the developer tools or a browser message as going into the background, and muted itself. Browsers already handle sound in background tabs.
