@@ -2,6 +2,11 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.15.1
+
+- **A slimmer lion.** Its chest and hindquarters are about a quarter narrower, its head and tail a little narrower, and its legs are thinner and set closer under the body, like a real lion's. The gun bar on its back is narrower to match. Its hitboxes shrink with it, so it is a slightly smaller target from the front and behind; its armour, speed and carrying capacity are unchanged.
+- Any part of a mech can now be drawn slimmer or fuller with `visual_scale` in its data.
+
 ## 0.15.0
 
 - **The lion moves like a big cat.** It has three gaits now, and changes between them with its speed:

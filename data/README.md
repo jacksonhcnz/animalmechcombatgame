@@ -10,6 +10,7 @@ Mechs are animated in code from their data file, with no animation assets.
 - `strike` (per part `animation`): plays when a melee weapon fires. `{"mount": id, "axis": "x", "windup_deg", "deg", "lunge": [x,y,z], "time"}` winds the part back, swings it through `deg` and lunges its pivot by `lunge`, then returns. `mount` must be one of the mech's mounts. The lion strikes with its front paw (`claw_strike`), the raptor with its head (`jaw_bite`), the pterodactyl with both talons.
 - `anim` (per part): `pivot` is the point the part rotates around. `walk` (ground) or `flap` (flying) gives `axis`, `deg`, and optionally `phase`, `offset_deg` and `droop_deg`.
 - Parts with a `parent` move with it, so joints follow their limbs, and hitboxes move with the visible parts.
+- `visual_scale` (per part, `[x, y, z]`) draws the part's pieces stretched or squeezed, such as `[0.72, 1, 1]` for a narrower body; change the part's `size` to match so the hitbox fits.
 
 ### Gaits and planted feet (the lion)
 

@@ -1433,6 +1433,9 @@ func _build_body() -> void:
 		mesh_node.material_override = material
 		mesh_node.position = local
 		mesh_node.rotation_degrees = rot
+		# A part can be drawn slimmer or fuller than its pieces were made ("visual_scale" [x, y, z]).
+		if part.has("visual_scale"):
+			mesh_node.scale = _vec3(part["visual_scale"])
 		if part.has("visual"):
 			# The part is drawn as a set of shaped pieces instead of its plain box. Its hitbox
 			# still uses `size`, so the look can change without changing gameplay.

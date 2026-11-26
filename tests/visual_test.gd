@@ -34,7 +34,7 @@ func _run() -> void:
 	_check((meshes["torso"] as MeshInstance3D).mesh == null, "a visual part has no plain box")
 	var hitbox: Area3D = lion.get("_hitboxes")["torso"]
 	_check((hitbox.get_child(0) as CollisionShape3D).shape is BoxShape3D, "its hitbox is still a box")
-	_check(((hitbox.get_child(0) as CollisionShape3D).shape as BoxShape3D).size == Vector3(3.6, 2.6, 3.2), "hitbox keeps the data size")
+	_check(((hitbox.get_child(0) as CollisionShape3D).shape as BoxShape3D).size.is_equal_approx(Vector3(2.592, 2.6, 3.2)), "hitbox keeps the data size")
 	_check((raptor.get("_part_meshes")["torso"] as MeshInstance3D).mesh == null, "the velociraptor is drawn from pieces too")
 	var pterodactyl := Mech.create("pterodactyl", rules)
 	root.add_child(pterodactyl)
