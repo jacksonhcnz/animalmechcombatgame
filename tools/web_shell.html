@@ -143,6 +143,59 @@ if (!window.isSecureContext && window.BaseAudioContext && !('audioWorklet' in Ba
 	};
 	Wrapped.prototype = Original.prototype;
 	window.AudioContext = Wrapped;
+
+	// amcSoundCheck() in the console: listens for 6 seconds to what the game sends to the
+	// speakers, and says how loud it was and what played, to track down a silent game.
+	const toSpeakers = [];
+	const sources = { started: 0, loudest: 0 };
+	const connect = AudioNode.prototype.connect;
+	AudioNode.prototype.connect = function (target, ...rest) {
+		if (target && target === this.context.destination && !toSpeakers.includes(this)) {
+			toSpeakers.push(this);
+		}
+		return connect.call(this, target, ...rest);
+	};
+	const start = AudioBufferSourceNode.prototype.start;
+	AudioBufferSourceNode.prototype.start = function (...args) {
+		sources.started++;
+		if (this.buffer) {
+			const data = this.buffer.getChannelData(0);
+			for (let i = 0; i < data.length; i += 32) {
+				sources.loudest = Math.max(sources.loudest, Math.abs(data[i]));
+			}
+		}
+		return start.apply(this, args);
+	};
+	window.amcSoundCheck = function () {
+		const before = sources.started;
+		const meters = toSpeakers.map((node) => {
+			const meter = node.context.createAnalyser();
+			meter.fftSize = 2048;
+			connect.call(node, meter);
+			return { node, meter, peak: 0 };
+		});
+		const samples = new Float32Array(2048);
+		const timer = setInterval(() => {
+			for (const m of meters) {
+				m.meter.getFloatTimeDomainData(samples);
+				for (const v of samples) {
+					m.peak = Math.max(m.peak, Math.abs(v));
+				}
+			}
+		}, 20);
+		console.log('[sound check] listening for 6 seconds: fire, drive, make noise...');
+		setTimeout(() => {
+			clearInterval(timer);
+			const context = toSpeakers.length ? toSpeakers[0].context : null;
+			console.log('[sound check] ' + JSON.stringify({
+				context: context ? context.state + ' ' + context.sampleRate + ' Hz, ' + context.destination.channelCount + ' ch, out latency ' + (context.outputLatency || 0).toFixed(3) : 'none',
+				to_speakers: meters.map((m) => m.node.constructor.name + (m.node.gain ? ' gain ' + m.node.gain.value.toFixed(2) : '') + ' peak ' + m.peak.toFixed(3)),
+				sounds_started: sources.started - before,
+				loudest_clip: +sources.loudest.toFixed(3),
+			}));
+		}, 6000);
+		return 'listening...';
+	};
 }());
 const engine = new Engine(GODOT_CONFIG);
 
