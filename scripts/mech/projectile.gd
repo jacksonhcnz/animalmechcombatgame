@@ -46,6 +46,11 @@ var laser_to: Vector3 = Vector3.ZERO
 var laser_on: bool = false
 var _age: float = 0.0
 var _beam: MeshInstance3D
+## Flares: a lock-on rocket fooled by them chases the flares (where they were thrown from, how).
+var _decoyed := false
+var _decoy_origin := Vector3.ZERO
+var _decoy_velocity := Vector3.ZERO
+var _decoy_age := 0.0
 
 var _done: bool = false
 
@@ -127,7 +132,15 @@ func to_info() -> Dictionary:
 
 ## Whether the shot steers in flight (its course then comes from the server, see `guided_state`).
 func is_guided() -> bool:
-	return guide_target != null or guide_laser
+	return guide_target != null or guide_laser or _decoyed
+
+
+## Flares were fired: chase them (thrown from `origin` at `velocity`) instead of the mech.
+func decoy(origin: Vector3, velocity_now: Vector3) -> void:
+	_decoyed = true
+	_decoy_origin = origin
+	_decoy_velocity = velocity_now
+	_decoy_age = 0.0
 
 
 ## What a client needs to follow a guided shot: [id, position, velocity, laser on, from, to].
@@ -233,8 +246,16 @@ func _guide(delta: float) -> void:
 			if _age > Guidance.ARM_TIME:
 				velocity = Guidance.steer(velocity, laser_to - global_position, turn_rate * delta)
 		_update_beam()
+	elif _decoyed:
+		_decoy_age += delta
+		var flare := Countermeasures.flare_position(_decoy_origin, _decoy_velocity, _decoy_age)
+		velocity = Guidance.steer(velocity, flare - global_position, turn_rate * delta)
 	elif guide_target != null:
 		if not is_instance_valid(guide_target) or guide_target.is_dead():
+			guide_target = null
+			return
+		# Lost in smoke: the rocket flies straight on.
+		if Countermeasures.smoke_blocks(global_position, Targeting.target_point(guide_target)):
 			guide_target = null
 			return
 		if _age > Guidance.ARM_TIME:

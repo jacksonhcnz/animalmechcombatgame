@@ -157,6 +157,8 @@ static func apply(mech_def: Dictionary, choice: Variant) -> Dictionary:
 	result["noise_mult"] = mods["noise_mult"]
 	# A targeting computer (equipment with a "targeting" block) draws lead markers and aims shots at them.
 	result["targeting"] = item("equipment", load["equipment"]).get("targeting", {})
+	# Flares or smoke (equipment with a "countermeasure" block), used with the Use equipment button.
+	result["countermeasure"] = item("equipment", load["equipment"]).get("countermeasure", {})
 	result["loadout"] = load
 	return result
 

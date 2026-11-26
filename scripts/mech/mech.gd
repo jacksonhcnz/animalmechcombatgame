@@ -21,6 +21,8 @@ signal projectile_ended(id: int, pos: Vector3, exploded: bool)
 signal sound_cue(clip: String, pos: Vector3, team: int)
 ## A melee weapon swung: its mount id (the animation plays; network clients are told too).
 signal melee_struck(mount_id: String)
+## Flares or a smoke screen went off (see Countermeasures): what, where, and the effect's extra.
+signal countermeasure_used(what: String, at: Vector3, extra: Vector3)
 
 const LAYER_WORLD := 1
 ## Mechs start this far above the ground and drop onto it (well within a safe landing), so none
@@ -131,6 +133,11 @@ var _rng := RandomNumberGenerator.new()
 ## Lock-on rockets: the enemy the aim is locking on to, and how far the lock has got (1: locked).
 var lock_target: Mech = null
 var lock_ratio: float = 0.0
+## Countermeasure equipment (flares, smoke): uses left this life, and seconds until the next.
+var countermeasure_charges: int = 0
+var countermeasure_cooldown: float = 0.0
+## Until when (msec) flares stop anything locking on to this mech.
+var jammed_until: int = 0
 
 
 static func create(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "") -> Mech:
@@ -149,6 +156,7 @@ static func create_remote(mech_id: String, ruleset: Ruleset, paint: String = "",
 
 func setup(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "") -> void:
 	def = Loadout.apply(GameData.get_entry("mechs", mech_id), loadout)
+	countermeasure_charges = int(def.get("countermeasure", {}).get("charges", 0))
 	if Color.html_is_valid(paint):
 		# Repaint: the body colour becomes the paint, its shaded tone a darker shade of it.
 		var colour := Color.html(paint)
@@ -994,6 +1002,11 @@ func _handle_fire(delta: float) -> void:
 	_equip_was_down = controls.use_equipment
 	if equip_pressed and _sniper_online():
 		set_sniping(not sniping)
+	elif equip_pressed and not Countermeasures.kind(self).is_empty() and countermeasure_charges > 0 and countermeasure_cooldown <= 0.0 and not _dead:
+		countermeasure_charges -= 1
+		countermeasure_cooldown = float(Countermeasures.settings(self).get("cooldown", 3.0))
+		Countermeasures.use(self)
+	countermeasure_cooldown = maxf(0.0, countermeasure_cooldown - delta)
 	for weapon in weapons:
 		if sniping and not weapon.is_scoped():
 			continue  # the guns are put away while the mech is lined up for the sniper

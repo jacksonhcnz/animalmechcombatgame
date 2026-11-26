@@ -1,0 +1,11 @@
+{
+	"id": "flares",
+	"name": "Flares",
+	"weight": 6.0,
+	"countermeasure": {
+		"type": "flares",
+		"charges": 4,
+		"cooldown": 3.0,
+		"jam_time": 3.0
+	}
+}

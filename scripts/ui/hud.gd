@@ -188,6 +188,9 @@ func _process(delta: float) -> void:
 			_weapons_label.text = _weapons_text()
 		else:
 			_rack.footer = _flight_text()
+			var gear := _countermeasure_text()
+			if gear != "":
+				_rack.footer = (_rack.footer + "\n" + gear).strip_edges()
 	if debug_visible:
 		_debug_label.text = "DEBUG (developer overlay)\nFPS %d\nBalance version %d\nTeam %d\n%s" % [
 			Engine.get_frames_per_second(),
@@ -377,6 +380,24 @@ static func _charge_state(weapon: WeaponState) -> String:
 
 
 ## Airspeed, altitude and boost, for a flying mech (empty otherwise).
+## Flares or smoke: how many are left, and whether the next is ready (F to use).
+func _countermeasure_text() -> String:
+	var what := Countermeasures.kind(_mech)
+	if what == "":
+		return ""
+	var name := "Flares" if what == "flares" else "Smoke"
+	if _mech.countermeasure_charges <= 0:
+		return "%s: none left" % name
+	var key := "F"
+	if InputMap.has_action("use_equipment"):
+		for event in InputMap.action_get_events("use_equipment"):
+			if event is InputEventKey:
+				key = OS.get_keycode_string((event as InputEventKey).physical_keycode if (event as InputEventKey).keycode == KEY_NONE else (event as InputEventKey).keycode)
+				break
+	var state := "ready [%s]" % key if _mech.countermeasure_cooldown <= 0.0 else "%.0fs" % ceilf(_mech.countermeasure_cooldown)
+	return "%s x%d  %s" % [name, _mech.countermeasure_charges, state]
+
+
 func _flight_text() -> String:
 	var lines: Array[String] = []
 	if _mech.is_flying():

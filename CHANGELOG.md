@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.12.0
+
+- **New equipment: Flares** (6 weight, 4 uses, 3 s apart). Press **F** (controller X) and a fan of burning flares shoots up and back from your mech. Every lock-on on you breaks, nobody can lock on to you again for 3 seconds, and lock-on rockets already chasing you go after the flares instead.
+- **New equipment: Smoke Screen** (8 weight, 2 uses, 8 s apart). Press **F** for a thick grey cloud, 14 m round your mech, that lasts 15 seconds. Nothing sees through it: no lock-ons, no Targeting Computer marks on anything in or behind it, and computer pilots lose sight of you. A lock-on rocket whose target disappears into the smoke flies straight on. Shots still go through, so anyone firing blind can still hit you.
+- The weapon panel shows how many flares or smoke screens you have left, and when the next is ready.
+
 ## 0.11.0
 
 - **New weapon: Lock-on Rockets** (4 rockets). Keep the crosshair on an enemy and yellow brackets close in round it with a slow beep. After about 1.2 s they turn red, LOCKED shows and the beep goes quick and high. Rockets fired while locked chase that enemy, steering for where it's heading. They turn hard, but not instantly, so a sharp dodge can still shake one. The lock is lost when your aim leaves the enemy. Fired without a lock, they fly straight.

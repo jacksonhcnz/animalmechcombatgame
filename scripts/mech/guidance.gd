@@ -42,7 +42,7 @@ static func update_lock(mech: Mech, delta: float) -> void:
 	var space := mech.get_world_3d().direct_space_state
 	for node in mech.get_tree().get_nodes_in_group("mechs"):
 		var other := node as Mech
-		if other == null or other == mech or other.is_dead() or other.team == mech.team:
+		if other == null or other == mech or other.is_dead() or other.team == mech.team or Countermeasures.jammed(other):
 			continue
 		var point := Targeting.target_point(other)
 		var offset := point - origin
@@ -54,7 +54,7 @@ static func update_lock(mech: Mech, delta: float) -> void:
 		if angle > allowed or angle >= best_angle:
 			continue
 		var query := PhysicsRayQueryParameters3D.create(origin, point, Mech.LAYER_WORLD)
-		if not space.intersect_ray(query).is_empty():
+		if not space.intersect_ray(query).is_empty() or Countermeasures.smoke_blocks(origin, point):
 			continue
 		best = other
 		best_angle = angle

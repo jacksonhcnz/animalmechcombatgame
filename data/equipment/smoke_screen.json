@@ -1,0 +1,12 @@
+{
+	"id": "smoke_screen",
+	"name": "Smoke Screen",
+	"weight": 8.0,
+	"countermeasure": {
+		"type": "smoke",
+		"charges": 2,
+		"cooldown": 8.0,
+		"radius": 14.0,
+		"duration": 15.0
+	}
+}

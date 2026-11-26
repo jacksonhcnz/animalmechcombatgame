@@ -382,6 +382,8 @@ func _longest_range(mech: Mech) -> float:
 
 
 func _line_clear(mech: Mech, to: Vector3) -> bool:
+	if Countermeasures.smoke_blocks(mech.aim_origin(), to):
+		return false  # no seeing through a smoke screen
 	var space := mech.get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(mech.aim_origin(), to)
 	query.exclude = [mech.get_rid()]

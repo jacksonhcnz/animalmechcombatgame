@@ -757,6 +757,9 @@ func _spawn_mech(slot: Slot, spawn_index: int) -> void:
 	mech.sound_cue.connect(func(clip: String, pos: Vector3, team: int) -> void:
 		if not multiplayer.get_peers().is_empty():
 			s_sound.rpc(clip, pos, team))
+	mech.countermeasure_used.connect(func(what: String, at: Vector3, extra: Vector3) -> void:
+		if not multiplayer.get_peers().is_empty():
+			s_countermeasure.rpc(what, at, extra))
 	mech.melee_struck.connect(func(mount_id: String) -> void:
 		if not multiplayer.get_peers().is_empty():
 			s_melee.rpc(slot.peer, mount_id))
@@ -873,6 +876,7 @@ func _send_snapshots() -> void:
 			if other.mech != null and other.mech == slot.mech.lock_target:
 				locked_peer = other.peer
 		ammo["lock"] = [locked_peer, slot.mech.lock_ratio if locked_peer != 0 else 0.0]
+		ammo["cm"] = [slot.mech.countermeasure_charges, slot.mech.countermeasure_cooldown]
 		ammo["boost"] = slot.mech.boost_ratio()
 		ammo["boost_locked"] = slot.mech.boost_locked
 		ammo["air_speed"] = slot.mech.air_speed
@@ -1160,6 +1164,12 @@ func s_sound(clip: String, pos: Vector3, team: int) -> void:
 	Sfx.play_at(mechs_root, clip, pos, 0.0, 1.0, team)
 
 
+## Someone fired flares or a smoke screen: show it (the server has already dealt with what it does).
+@rpc("authority", "call_remote", "reliable")
+func s_countermeasure(what: String, at: Vector3, extra: Vector3) -> void:
+	Countermeasures.show_effect(mechs_root, what, at, extra)
+
+
 ## A mech swung a claw, jaw or talon: play the strike on its display copy.
 @rpc("authority", "call_remote", "unreliable")
 func s_melee(peer: int, mount_id: String) -> void:
@@ -1242,6 +1252,10 @@ func s_self(ammo: Dictionary) -> void:
 	local_mech.vtol_hover = bool(ammo.get("vtol_hover", false))
 	local_mech.realigning = bool(ammo.get("aim_world", false)) and not bool(ammo.get("sniping", false))
 	local_mech.set_sniping(bool(ammo.get("sniping", false)))
+	var cm: Variant = ammo.get("cm", [])
+	if cm is Array and (cm as Array).size() == 2:
+		local_mech.countermeasure_charges = int(cm[0])
+		local_mech.countermeasure_cooldown = float(cm[1])
 	var lock: Variant = ammo.get("lock", [])
 	if lock is Array and (lock as Array).size() == 2:
 		var peer := int(lock[0])

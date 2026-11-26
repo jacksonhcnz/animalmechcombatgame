@@ -50,7 +50,7 @@ static func targets(shooter: Mech) -> Array[Mech]:
 			continue
 		# Only what is in sight: walls and hills hide a mech from the computer too.
 		var query := PhysicsRayQueryParameters3D.create(origin, point, Mech.LAYER_WORLD)
-		if not space.intersect_ray(query).is_empty():
+		if not space.intersect_ray(query).is_empty() or Countermeasures.smoke_blocks(origin, point):
 			continue
 		found.append(other)
 	return found
