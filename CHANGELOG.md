@@ -2,6 +2,28 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.13.0
+
+- **Every gun now fires from a clip and reloads.** When a clip runs out, the gun reloads before it fires again. Total ammo is unchanged.
+
+  | Weapon | Clip | Clips | Reload |
+  |---|---|---|---|
+  | Autocannon | 40 | 10 | 2.5 s |
+  | Machine Gun | 100 | 9 | 3 s |
+  | AA Gun | 200 | 7 | 3.5 s |
+  | Shotgun | 7 | 10 | 3 s |
+  | Rocket Pod | 16 | 2 | 4 s |
+  | Lock-on Rockets | 2 | 2 | 4 s |
+  | Laser-guided Rockets | 3 | 2 | 4 s |
+  | Grenade Launcher | 8 | 5 | 3 s |
+  | Flak Burst | 10 | 9 | 3 s |
+  | Flak Cannon | 6 | 6 | 3.5 s |
+  | Air Bomb | 4 | 2 | 5 s |
+  | Sniper Rifle | 5 | 8 | 3 s |
+
+  The Ion Cannon stays single shot, and melee never runs out. The weapon panel shows "left in the clip / total", with a bar while reloading.
+- **Data tables**: a new button on the Manage mechs page, left of Feedback, shows every weapon (slot, damage, shots per second, shot speed, accuracy, clip, clips, reload and range), every piece of equipment and every perk, each with a short description.
+
 ## 0.12.0
 
 - **New equipment: Flares** (6 weight, 4 uses, 3 s apart). Press **F** (controller X) and a fan of burning flares shoots up and back from your mech. Every lock-on on you breaks, nobody can lock on to you again for 3 seconds, and lock-on rockets already chasing you go after the flares instead.

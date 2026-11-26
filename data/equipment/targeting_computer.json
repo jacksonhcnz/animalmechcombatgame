@@ -1,6 +1,7 @@
 {
 	"id": "targeting_computer",
 	"name": "Targeting Computer",
+	"description": "Marks where to aim at each enemy in sight within 450 m to hit it if it keeps its speed and direction, one diamond per gun. Fire with the aim on a diamond and the shot goes to it.",
 	"weight": 8.0,
 	"targeting": {
 		"range": 450.0,

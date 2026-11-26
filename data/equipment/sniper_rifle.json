@@ -1,6 +1,7 @@
 {
 	"id": "sniper_rifle",
 	"name": "Sniper Rifle",
+	"description": "Velociraptor only. Adds the tail-mounted sniper cannon: press F for the scope (2x to 16x zoom). One hit puts a limb, joint, weapon mount or the head out of action.",
 	"weight": 0.0,
 	"mechs": [
 		"velociraptor"

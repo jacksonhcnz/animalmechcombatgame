@@ -2,6 +2,7 @@
 	"id": "talon_strike",
 	"sound": "talon_strike",
 	"name": "Talon Strike",
+	"description": "Pterodactyl melee: talon slash.",
 	"kind": "melee",
 	"slot": "melee",
 	"damage": 35.0,

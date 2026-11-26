@@ -1,6 +1,7 @@
 {
 	"id": "silent_stride",
 	"name": "Silent Stride",
+	"description": "Footsteps are much quieter (30% of normal) and carry less far, so you are hard to hear on the sound minimap, but 5% slower.",
 	"weight": 0.0,
 	"mods": {
 		"noise_mult": 0.3,

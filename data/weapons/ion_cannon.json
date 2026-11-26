@@ -3,6 +3,7 @@
 	"sound": "ion_blast",
 	"sound_charge": "ion_charge",
 	"name": "Ion Cannon",
+	"description": "Charge for 3 s, then a beam that destroys any mech it hits. Uses both weapon slots.",
 	"kind": "ranged",
 	"slot": "primary",
 	"two_slot": true,

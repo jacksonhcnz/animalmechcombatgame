@@ -1,6 +1,7 @@
 {
 	"id": "sprinter",
 	"name": "Sprinter",
+	"description": "10% faster (top speed, jump and climb), but armour 10% weaker.",
 	"weight": 0.0,
 	"mods": {
 		"speed_mult": 1.1,

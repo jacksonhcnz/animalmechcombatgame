@@ -1,6 +1,7 @@
 {
 	"id": "armor_plating",
 	"name": "Armor Plating",
+	"description": "Extra armour: parts take 25% more damage before they fail.",
 	"weight": 20.0,
 	"mods": {
 		"armor_mult": 1.25

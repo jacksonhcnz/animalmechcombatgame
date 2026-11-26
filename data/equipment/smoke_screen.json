@@ -1,6 +1,7 @@
 {
 	"id": "smoke_screen",
 	"name": "Smoke Screen",
+	"description": "Press F for a 14 m smoke cloud that lasts 15 s. Nothing sees through it: no lock-ons, no Targeting Computer marks, computer pilots lose sight. Shots still pass through. 2 uses, 8 s apart.",
 	"weight": 8.0,
 	"countermeasure": {
 		"type": "smoke",

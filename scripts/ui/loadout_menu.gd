@@ -27,7 +27,7 @@ var embedded: bool = false
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var column := UiKit.page(self)
-	UiKit.header(column)
+	UiKit.header(column, true)
 	column.add_child(UiKit.link_button(_back_text(), UiKit.DIM, _go_back, true))
 	column.add_child(UiKit.mono("01 / Prepare"))
 	var title_row := UiKit.hbox(column, 0)

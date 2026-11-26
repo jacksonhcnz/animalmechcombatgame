@@ -119,13 +119,17 @@ A ranged weapon with a `projectile` block fires a real shot that flies, instead 
 
 ## Magazines and guided rockets
 
-`magazine` (weapon, a whole number) and `reload_time` (seconds): the weapon fires that many shots, then reloads before it fires again (the rocket pod: 16, then 4 s to reload for 16 more out of its 32). The weapon rack shows what is in the magazine and the ammo left in all, and a bar fills while it reloads.
+`magazine` (weapon, a whole number) and `reload_time` (seconds): the weapon fires that many shots (a clip), then reloads before it fires again. Every gun has one but the ion cannon (single shot) and melee: the autocannon 40 (2.5 s), machine gun 100 (3 s), AA gun 200 (3.5 s), shotgun 7 (3 s), rocket pod 16 (4 s), lock-on rockets 2 (4 s), laser-guided rockets 3 (4 s), grenade launcher 8 (3 s), flak burst 10 (3 s), flak cannon 6 (3.5 s), air bomb 4 (5 s), sniper cannon 5 (3 s). `ammo` is the total, so it starts as `ammo / magazine` clips. The weapon rack shows what is in the magazine and the ammo left in all, and a bar fills while it reloads.
 
 `guidance` (weapon) steers its rockets in flight, at most `turn_deg` degrees a second (so a sharp dodge can still shake one off); the projectile must not fall (`gravity` 0). `"type": "lock"` is lock-on: keep the aim within `lock_cone_deg` of an enemy in sight and closer than `lock_range` for `lock_time` seconds and the lock is made (yellow brackets close in round the enemy with a slow beep, then turn red with LOCKED and a quick high beep, clips `lock_seek` and `lock_tone`); rockets fired while locked chase that enemy, aiming where it is heading, and fired without a lock they fly straight. The lock holds a little wider than it takes to get, and is lost when the aim leaves the enemy. `"type": "laser"` is laser-guided: while a rocket is in flight the launcher shines a red laser along the aim, and the rocket steers for the laser spot, so it goes wherever the pilot points until it hits. Guided rockets fly for longer than their `range` would give (room to chase). Network clients are told where guided rockets are (and their lasers) a few times a second.
 
 ## Flares and smoke screen (equipment)
 
 Equipment with a `countermeasure` block is used with the Use equipment button (F, controller X): `type`, `charges` (uses per life) and `cooldown` (seconds between uses); the weapon rack's footer shows what is left and when the next is ready. `"type": "flares"` (`flares.json`: 4, 3 s apart) fires a fan of burning flares up and back from the mech (sound `flare_pop`): every lock on the mech breaks, nothing can lock on to it for `jam_time` seconds, and lock-on rockets already chasing it go after the flares instead. `"type": "smoke"` (`smoke_screen.json`: 2, 8 s apart) puts up a smoke cloud `radius` metres round the mech for `duration` seconds (sound `smoke_puff`; it takes 1.5 s to billow out and thins away over the last 3): nothing sees through it, so no lock-ons and no targeting-computer marks on anything in or behind it, computer pilots lose sight of it, and a lock-on rocket whose target disappears into it flies straight on. Shots still go through smoke.
+
+## Descriptions and the data tables
+
+Every weapon, equipment and perk has a `description` (a sentence or two). The Manage mechs page's **Data tables** button (left of Feedback) shows them in three tabs (Weapons, Equipment, Perks), worked out from the data each time (`scripts/ui/data_tables.gd`): for weapons the slot, damage (with pellets and splash), shots a second, shot speed, accuracy (a word and the spread), clip, clips at start, reload and range.
 
 ## Between rounds
 

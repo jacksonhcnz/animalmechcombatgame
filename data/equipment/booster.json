@@ -1,6 +1,7 @@
 {
 	"id": "booster",
 	"name": "Booster",
+	"description": "10% more top speed, jump and climb.",
 	"weight": 12.0,
 	"mods": {
 		"speed_mult": 1.1

@@ -3,6 +3,7 @@
 	"sound": "rocket_launch",
 	"sound_burst": "rocket_burst",
 	"name": "Rocket Pod",
+	"description": "16 fast rockets that go roughly where pointed, then a 4 s reload.",
 	"kind": "ranged",
 	"slot": "secondary",
 	"damage": 20.0,

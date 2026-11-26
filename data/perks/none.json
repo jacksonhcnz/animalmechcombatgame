@@ -1,5 +1,6 @@
 {
 	"id": "none",
 	"name": "No perk",
+	"description": "No bonus and no drawback.",
 	"weight": 0.0
 }

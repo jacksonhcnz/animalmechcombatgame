@@ -2,6 +2,7 @@
 	"id": "jaw_bite",
 	"sound": "jaw_bite",
 	"name": "Jaw Bite",
+	"description": "Raptor melee: quick bite.",
 	"kind": "melee",
 	"slot": "melee",
 	"damage": 40.0,

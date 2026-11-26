@@ -1,6 +1,7 @@
 {
 	"id": "flares",
 	"name": "Flares",
+	"description": "Press F to fire a fan of flares: every lock-on on you breaks, nothing can lock on for 3 s, and lock-on rockets already chasing you go after the flares. 4 uses, 3 s apart.",
 	"weight": 6.0,
 	"countermeasure": {
 		"type": "flares",

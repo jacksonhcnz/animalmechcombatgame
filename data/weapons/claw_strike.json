@@ -2,6 +2,7 @@
 	"id": "claw_strike",
 	"sound": "claw_strike",
 	"name": "Claw Strike",
+	"description": "Lion melee: heavy claw swipe.",
 	"kind": "melee",
 	"slot": "melee",
 	"damage": 55.0,

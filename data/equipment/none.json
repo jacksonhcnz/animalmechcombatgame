@@ -1,5 +1,6 @@
 {
 	"id": "none",
 	"name": "No equipment",
+	"description": "Nothing in the equipment slot, leaving more weight for ammo.",
 	"weight": 0.0
 }

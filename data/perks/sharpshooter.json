@@ -1,6 +1,7 @@
 {
 	"id": "sharpshooter",
 	"name": "Sharpshooter",
+	"description": "10% more damage from every weapon, but turns 10% slower.",
 	"weight": 0.0,
 	"mods": {
 		"damage_mult": 1.1,

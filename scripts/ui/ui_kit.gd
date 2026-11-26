@@ -240,12 +240,22 @@ const FEEDBACK_URL := "https://forms.gle/j2zw3XkkHdHyG4zv8"
 
 
 ## The top bar: game name at the left, the pilot's name at the right. Returns the name field.
-static func header(column: VBoxContainer) -> LineEdit:
+## With `data_tables`, a Data tables button left of Feedback opens the weapon, equipment and perk tables.
+static func header(column: VBoxContainer, data_tables: bool = false) -> LineEdit:
 	var top := hbox(column, 0)
 	var title := vbox(top, 4)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_child(mono("A M C   /   Combat Systems"))
 	title.add_child(heading("Animal Mech Combat", 22))
+	if data_tables:
+		var tables := outline_button("Data tables", func() -> void: DataTables.open(column.get_tree().root))
+		tables.name = "DataTablesButton"
+		tables.custom_minimum_size = Vector2(150, 0)
+		tables.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(tables)
+		var space := Control.new()
+		space.custom_minimum_size = Vector2(12, 0)
+		top.add_child(space)
 	var feedback := outline_button("Feedback", func() -> void: OS.shell_open(FEEDBACK_URL))
 	feedback.custom_minimum_size = Vector2(150, 0)
 	feedback.size_flags_vertical = Control.SIZE_SHRINK_CENTER
