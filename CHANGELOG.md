@@ -2,6 +2,20 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.20.1
+
+- **Side Blades are katanas now.**
+  - A long, slightly curved katana with a wrapped grip and gold guard sits on each side.
+  - They fold back along the flanks when not in use; press fire to swing them out and again to fold them away.
+  - While they are out, any enemy a blade touches is cut, and that part is knocked out in one hit. There is no slash effect any more.
+  - The same enemy can't be cut again for a second.
+- **The Energy Shield is a weapon now, and teardrop-shaped.**
+  - It goes in either weapon slot, and that slot's fire button raises and drops it, so F is free for equipment again.
+  - The shield is a teardrop: round at the top and narrowing to a point at the bottom. It covers only what is behind that outline.
+- **The Thruster charge lasts twice as long:** about 60 m in one second.
+- **The Flak Burst is gone too.** A saved loadout that had it gets the Rocket Pod instead.
+- Removed guns (Flak Cannon, Flak Burst) and the old Energy Shield equipment are now ignored even if their old files are still in the game folder.
+
 ## 0.20.0
 
 - **Side Blades (new weapon).**
@@ -13,7 +27,7 @@ Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the ga
   - Shots, rockets, blasts and melee strikes from in front of it do nothing. From the sides and behind, everything gets through.
   - Ram an enemy with the shield up and it takes a melee hit and is shoved back.
   - The shield lasts up to 5 seconds (press F again to drop it early), then needs 8 seconds to recharge.
-- **The Booster is now the Thruster.** Press F for a hard charge of about 30 m in half a second in the direction you are moving (straight ahead if you are standing still). It works for flyers too. You get 5 charges a life, 2.5 s apart. It no longer adds 10% top speed.
+- **The Booster is now the Thruster.** Press F for a hard charge in the direction you are moving in the direction you are moving (straight ahead if you are standing still). It works for flyers too. You get 5 charges a life, 2.5 s apart. It no longer adds 10% top speed.
 - **The Flak Cannon is gone.** A saved loadout that had it gets the Rocket Pod instead. The Flak Burst stays.
 
 ## 0.19.0

@@ -875,7 +875,7 @@ func _send_snapshots() -> void:
 		var mech := slot.mech
 		if mech == null or not is_instance_valid(mech):
 			continue
-		entries.append([slot.peer, mech.global_position, mech.rotation.y, mech.velocity, mech.is_on_floor(), mech.aim_yaw, mech.aim_pitch, mech.rotation.x, mech.rotation.z, mech.shield_left])
+		entries.append([slot.peer, mech.global_position, mech.rotation.y, mech.velocity, mech.is_on_floor(), mech.aim_yaw, mech.aim_pitch, mech.rotation.x, mech.rotation.z, mech.shield_left, mech.blades_out])
 	s_state.rpc(_clock, entries)
 	# Guided rockets change course in flight, so clients are told where they are as they go.
 	var guided: Array = []
@@ -899,6 +899,7 @@ func _send_snapshots() -> void:
 				locked_peer = other.peer
 		ammo["lock"] = [locked_peer, slot.mech.lock_ratio if locked_peer != 0 else 0.0]
 		ammo["cm"] = [slot.mech.countermeasure_charges, slot.mech.countermeasure_cooldown]
+		ammo["shield_recharge"] = slot.mech.shield_recharge
 		ammo["boost"] = slot.mech.boost_ratio()
 		ammo["boost_locked"] = slot.mech.boost_locked
 		ammo["air_speed"] = slot.mech.air_speed
@@ -1304,6 +1305,7 @@ func _place_display_mech(peer: int, mech: Mech) -> void:
 	mech.rotation = Vector3(tilt.x, yaw, tilt.y)
 	mech.velocity = vel
 	mech.shield_left = float(last.get("sh", 0.0))
+	mech.blades_out = bool(last.get("bl", false))
 	mech.remote_grounded = grounded
 	if mech.is_flying():
 		mech.landed = grounded
@@ -1402,7 +1404,7 @@ func s_sound(clip: String, pos: Vector3, team: int) -> void:
 	Sfx.play_at(mechs_root, clip, pos, 0.0, 1.0, team)
 
 
-## Someone fired flares, a smoke screen or the Thruster, or a shield stopped a shot: show it (the server has already dealt with what it does).
+## Someone fired flares, a smoke screen or the Thruster, or a shield stopped a shot or rammed someone: show it (the server has already dealt with what it does).
 @rpc("authority", "call_remote", "reliable")
 func s_countermeasure(what: String, at: Vector3, extra: Vector3) -> void:
 	Countermeasures.show_effect(mechs_root, what, at, extra)
@@ -1468,7 +1470,7 @@ func s_state(server_time: float, entries: Array) -> void:
 		if not _buffers.has(peer):
 			continue
 		var buffer: Array = _buffers[peer]
-		buffer.append({"t": server_time, "pos": entry[1], "yaw": entry[2], "vel": entry[3], "gr": entry[4], "ay": entry[5], "ap": entry[6], "rx": entry[7], "rz": entry[8], "sh": float(entry[9]) if entry.size() > 9 else 0.0})
+		buffer.append({"t": server_time, "pos": entry[1], "yaw": entry[2], "vel": entry[3], "gr": entry[4], "ay": entry[5], "ap": entry[6], "rx": entry[7], "rz": entry[8], "sh": float(entry[9]) if entry.size() > 9 else 0.0, "bl": bool(entry[10]) if entry.size() > 10 else false})
 		while buffer.size() > 12:
 			buffer.pop_front()
 
@@ -1485,6 +1487,7 @@ func s_self(ammo: Dictionary) -> void:
 			weapon.loaded = int(ammo[weapon.mount_id + ":mag"][0])
 			weapon.reload_left = float(ammo[weapon.mount_id + ":mag"][1])
 	local_mech.set_boost(float(ammo.get("boost", 1.0)), bool(ammo.get("boost_locked", false)))
+	local_mech.shield_recharge = float(ammo.get("shield_recharge", 0.0))
 	local_mech.air_speed = float(ammo.get("air_speed", -1.0))
 	local_mech.stalled = bool(ammo.get("stalled", false))
 	local_mech.vtol_hover = bool(ammo.get("vtol_hover", false))

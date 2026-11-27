@@ -51,6 +51,10 @@ var _noise_left: float = 0.0
 var _hold: Dictionary = {"primary": 0.0, "secondary": 0.0}
 
 
+## Switched weapons (blades, shield) whose button was pressed last frame, by mount.
+var _switch_held: Dictionary = {}
+
+
 func _init(level_id: String = "") -> void:
 	_rng.randomize()
 	var table: Dictionary = GameData.ai_table()
@@ -565,13 +569,8 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 			continue
 		var reach := float(weapon_state.def.get("range", 0.0)) * float(level["fire_range"])
 		if weapon_state.is_melee():
-			if weapon_state.def.has("sweep"):
-				# Side blades: swing as the enemy comes alongside, on the button of the slot they are in.
-				if _beside(mech) and weapon_state.ready_to_fire():
-					if weapon_state.slot() == "secondary":
-						c.fire_secondary = true
-					else:
-						c.fire_primary = true
+			if weapon_state.def.has("blades") or weapon_state.def.has("shield"):
+				_switch(mech, c, weapon_state, distance)
 			elif distance < MELEE_REACH:
 				c.fire_melee = true
 			continue
@@ -579,15 +578,22 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 			_pull(c, weapon_state, delta)
 
 
-## Whether the target is alongside, within a blade's reach (for the side blades).
-func _beside(mech: Mech) -> bool:
-	if _target == null or not is_instance_valid(_target):
-		return false
-	var reach := 6.5
-	for weapon_state: WeaponState in mech.weapons:
-		if weapon_state.def.has("sweep"):
-			reach = float(weapon_state.def["sweep"].get("reach", 6.5))
-	return float(_target.nearest_part(mech.global_position)[1]) < reach + 3.0
+## The switched weapons: the side blades come out when an enemy is near (and fold away when
+## none is), and the shield goes up when an enemy in sight is in range and it has recharged. A
+## switch is a press, so the button is pressed one frame and let go the next.
+func _switch(mech: Mech, c: MechControls, weapon_state: WeaponState, distance: float) -> void:
+	var press := false
+	if weapon_state.def.has("blades"):
+		press = mech.blades_out != (distance < 70.0)
+	elif weapon_state.def.has("shield"):
+		press = not mech.shield_up() and mech.shield_recharge <= 0.0 and distance < 160.0 and _seen_for > float(level["reaction"])
+	var held := bool(_switch_held.get(weapon_state.mount_id, false))
+	if press and not held:
+		if weapon_state.slot() == "secondary":
+			c.fire_secondary = true
+		else:
+			c.fire_primary = true
+	_switch_held[weapon_state.mount_id] = press and not held
 
 
 func _has_melee(mech: Mech) -> bool:
@@ -694,13 +700,8 @@ func _fly(mech: Mech, c: MechControls, delta: float) -> void:
 				c.use_equipment = true
 			continue
 		if weapon_state.is_melee():
-			if weapon_state.def.has("sweep"):
-				# Side blades: swing as the enemy comes alongside, on the button of the slot they are in.
-				if _beside(mech) and weapon_state.ready_to_fire():
-					if weapon_state.slot() == "secondary":
-						c.fire_secondary = true
-					else:
-						c.fire_primary = true
+			if weapon_state.def.has("blades") or weapon_state.def.has("shield"):
+				_switch(mech, c, weapon_state, distance)
 			elif distance < MELEE_REACH:
 				c.fire_melee = true
 			continue

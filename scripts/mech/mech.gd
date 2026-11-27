@@ -153,10 +153,19 @@ var dash_left: float = 0.0
 var dash_time: float = 0.5
 var dash_dir: Vector3 = Vector3.ZERO
 var dash_speed: float = 0.0
-## The Energy Shield: seconds it stays up (0: down), and who it has already rammed this time.
+## The Energy Shield (a weapon): seconds it stays up (0: down), seconds until it can go up again,
+## and who it has already rammed this time.
 var shield_left: float = 0.0
+var shield_recharge: float = 0.0
 var _shield_rammed: Array = []
 var _shield_mesh: MeshInstance3D
+## The Side Blades: whether they are out, how far they have swung out (0 folded, 1 out), the two
+## katanas (left, right) and when each enemy was last cut (msec), so a blade resting on it does not
+## cut it every frame.
+var blades_out: bool = false
+var blades_unfold: float = 0.0
+var _katanas: Array[Node3D] = []
+var _blade_cuts: Dictionary = {}
 
 
 static func create(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "") -> Mech:
@@ -395,6 +404,7 @@ func _physics_process(delta: float) -> void:
 			_apply_aim_pivots()
 		_animate(delta)
 		_show_shield()
+		_update_blades(delta)
 		return
 	for weapon in weapons:
 		weapon.tick(delta)
@@ -415,6 +425,8 @@ func _physics_process(delta: float) -> void:
 	if not was_down and is_on_floor():
 		_land_hard(falling)
 	_update_shield(delta)
+	_update_blades(delta)
+	_cut_with_blades()
 	_animate(delta)
 	_handle_fire(delta)
 
@@ -1048,13 +1060,6 @@ func _handle_fire(delta: float) -> void:
 	_equip_was_down = controls.use_equipment
 	if equip_pressed and _sniper_online():
 		set_sniping(not sniping)
-	elif equip_pressed and Countermeasures.kind(self) == "shield" and not _dead:
-		# The shield goes up when it has recharged, and comes down again on a second press (or
-		# by itself after its time); it recharges from when it comes down.
-		if shield_left > 0.0:
-			drop_shield()
-		elif countermeasure_cooldown <= 0.0:
-			raise_shield()
 	elif equip_pressed and not Countermeasures.kind(self).is_empty() and countermeasure_charges > 0 and countermeasure_cooldown <= 0.0 and not _dead:
 		countermeasure_charges -= 1
 		countermeasure_cooldown = float(Countermeasures.settings(self).get("cooldown", 3.0))
@@ -1078,6 +1083,14 @@ func _handle_fire(delta: float) -> void:
 					# Equipment that is a weapon (the pterodactyl's Air Bomb) drops on F.
 					wanted = controls.use_equipment and weapon.is_bomb()
 		var usable := weapon.ready_to_fire() and weapon.has_ammo(rules) and damage.mount_online(weapon.mount_id)
+		if weapon.def.has("blades") or weapon.def.has("shield"):
+			# Switched, not fired: each press swings the blades out or folds them away, or raises
+			# or drops the shield.
+			var pressed := wanted and not weapon.button_was_down
+			weapon.button_was_down = wanted
+			if pressed and not _dead and damage.mount_online(weapon.mount_id):
+				_toggle(weapon)
+			continue
 		if weapon.is_scoped():
 			# With the scope up, clicking either fire button fires at once (if the tail is on the
 			# aim). One shot per click: holding the button does not fire again, and a button
@@ -1139,9 +1152,6 @@ func _fire(weapon: WeaponState) -> void:
 	if weapon.is_melee():
 		play_strike(weapon.mount_id)
 		melee_struck.emit(weapon.mount_id)
-	if weapon.def.has("sweep"):
-		_sweep(weapon)
-		return
 	if weapon.def.has("projectile"):
 		_launch(weapon)
 		return
@@ -1198,14 +1208,10 @@ func _fire(weapon: WeaponState) -> void:
 		spawn_tracer(get_parent(), muzzle, end, tracer_color)
 
 
-## Plays the strike animation of a melee mount (and the side blades' slash, both ways at once).
+## Plays the strike animation of a melee mount.
 func play_strike(mount_id: String) -> void:
 	if animator != null:
 		animator.start_strike(mount_id)
-	for weapon in weapons:
-		if weapon.mount_id == mount_id and weapon.def.has("sweep") and is_inside_tree():
-			for side in [-1.0, 1.0]:
-				Countermeasures.show_effect(get_parent(), "slash", _blade_root(), Vector3(side, global_rotation.y, float(weapon.def["sweep"].get("reach", 6.5))))
 
 
 ## Plays the weapon's "sound" clip at its muzzle and reports it for network clients.
@@ -1579,6 +1585,8 @@ func _build_guns(palette: Dictionary) -> void:
 		_part_meshes[mount["part"]].add_child(gun)
 		_build_visual(mount["part"], gun, weapon_def["visual"], palette)
 		_guns[mount["id"]] = gun
+		if weapon_def.has("blades"):
+			_build_katanas(gun, weapon_def["blades"], palette)
 
 
 ## Builds the shaped pieces of a part (see data/README.md, "visual").
@@ -1836,6 +1844,7 @@ func _on_part_disabled(part_id: String) -> void:
 func _on_destroyed() -> void:
 	_dead = true
 	shield_left = 0.0
+	blades_out = false
 	dash_left = 0.0
 	controls.clear()
 	_refresh_colors()
@@ -1899,22 +1908,46 @@ func start_dash(speed: float, time: float) -> Vector3:
 	return dir
 
 
-# ---- the Energy Shield
+# ---- the Energy Shield (a weapon)
 
 func shield_settings() -> Dictionary:
-	return def.get("countermeasure", {}) if Countermeasures.kind(self) == "shield" else {}
+	for weapon in weapons:
+		if weapon.def.has("shield"):
+			return weapon.def["shield"]
+	return {}
+
+
+func _shield_weapon() -> WeaponState:
+	for weapon in weapons:
+		if weapon.def.has("shield"):
+			return weapon
+	return null
 
 
 func shield_up() -> bool:
 	return shield_left > 0.0 and not _dead
 
 
+## A shield or blades weapon's button was pressed.
+func _toggle(weapon: WeaponState) -> void:
+	if weapon.def.has("blades"):
+		blades_out = not blades_out
+		_blade_cuts.clear()
+		_weapon_sound(weapon)
+	elif weapon.def.has("shield"):
+		if shield_up():
+			drop_shield()
+		elif shield_recharge <= 0.0:
+			raise_shield()
+
+
 ## Raises the shield for its full time (on the server, or offline).
 func raise_shield() -> void:
 	shield_left = float(shield_settings().get("duration", 5.0))
 	_shield_rammed.clear()
-	Sfx.play_at(get_parent(), "ion_charge", global_position + Vector3.UP * 3.0, -8.0, 1.6, team)
-	sound_cue.emit("ion_charge", global_position + Vector3.UP * 3.0, team)
+	var weapon := _shield_weapon()
+	if weapon != null:
+		_weapon_sound(weapon)
 
 
 ## Lowers the shield; it recharges from now.
@@ -1922,10 +1955,10 @@ func drop_shield() -> void:
 	if shield_left <= 0.0:
 		return
 	shield_left = 0.0
-	countermeasure_cooldown = float(shield_settings().get("cooldown", 8.0))
+	shield_recharge = float(shield_settings().get("cooldown", 8.0))
 
 
-## The middle of the shield's curve: the middle of the mech's body.
+## The middle of the shield: the middle of the mech's body.
 func shield_center() -> Vector3:
 	var collider: Dictionary = def.get("collider", {})
 	var centre: Array = collider.get("center", [0.0, 2.0, 0.0])
@@ -1938,10 +1971,30 @@ func shield_radius() -> float:
 	return maxf(float(size[0]), float(size[2])) * 0.5 + float(shield_settings().get("clearance", 2.4))
 
 
-## How tall the shield is, above and below the middle of the body.
-func shield_half_height() -> float:
+## How far the shield reaches above the middle of the body (its rounded top) and below (its point).
+func shield_top() -> float:
 	var size: Array = def.get("collider", {}).get("size", [3.0, 4.0, 5.0])
-	return float(size[1]) * 0.5 + 1.6
+	return float(size[1]) * 0.5 + 1.4
+
+
+func shield_bottom() -> float:
+	return shield_top() * 1.25
+
+
+## Half the shield's width (metres across its face) at height `y` above the middle of the body: a
+## teardrop, round at the top and narrowing to a point at the bottom. 0 above or below it.
+func shield_half_width(y: float) -> float:
+	var top := shield_top()
+	var bottom := shield_bottom()
+	if y > top or y < -bottom:
+		return 0.0
+	var widest := shield_radius() * deg_to_rad(float(shield_settings().get("width_deg", 140.0))) * 0.5
+	var t := (top - y) / (top + bottom)  # 0 at the top, 1 at the point
+	const ROUND := 0.38
+	if t < ROUND:
+		var u := (ROUND - t) / ROUND
+		return widest * sqrt(maxf(0.0, 1.0 - u * u))
+	return widest * pow(1.0 - (t - ROUND) / (1.0 - ROUND), 0.85)
 
 
 ## Which way the shield faces: where the pilot is aiming, level.
@@ -1951,16 +2004,23 @@ func shield_facing() -> Vector3:
 	return flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
 
 
-## Whether a point is in front of the shield: inside its arc, seen from the middle of the body.
+## Whether the shield is between the middle of the body and a point: the line out to it passes
+## through the teardrop.
 func shield_covers(point: Vector3) -> bool:
 	if not shield_up():
 		return false
-	var away := point - shield_center()
-	var flat := Vector3(away.x, 0.0, away.z)
-	if flat.length() < 0.5:
+	var c := shield_center()
+	var away := point - c
+	if away.length() < 0.5:
 		return false
-	var half_arc := deg_to_rad(float(shield_settings().get("arc_deg", 140.0))) * 0.5
-	return flat.normalized().angle_to(shield_facing()) <= half_arc
+	var on := c + away.normalized() * shield_radius()
+	var flat := Vector3(away.x, 0.0, away.z)
+	if flat.length() < 0.01:
+		return false
+	var angle := flat.normalized().angle_to(shield_facing())
+	if angle > PI * 0.5:
+		return false
+	return angle * shield_radius() <= shield_half_width(on.y - c.y)
 
 
 ## Where the line from `a` to `b` meets the shield coming in from the front, or null.
@@ -1985,7 +2045,7 @@ func shield_point(a: Vector3, b: Vector3) -> Variant:
 	if t < 0.0 or t > 1.0:
 		return null
 	var p := a + d * t
-	if absf(p.y - c.y) > shield_half_height() or not shield_covers(p):
+	if not shield_covers(p):
 		return null
 	return p
 
@@ -2009,9 +2069,11 @@ static func shield_along(tree: SceneTree, a: Vector3, b: Vector3, shooter: Mech)
 
 ## Keeps the shield's time and rams anyone it touches: a melee hit, and a shove away.
 func _update_shield(delta: float) -> void:
+	shield_recharge = maxf(0.0, shield_recharge - delta)
 	if shield_left > 0.0:
+		var weapon := _shield_weapon()
 		shield_left -= delta
-		if shield_left <= 0.0 or _dead:
+		if shield_left <= 0.0 or _dead or weapon == null or not damage.mount_online(weapon.mount_id):
 			shield_left = 0.01
 			drop_shield()
 		else:
@@ -2052,7 +2114,7 @@ func part_position(part_id: String) -> Vector3:
 	return global_position
 
 
-## Draws the shield while it is up: a curved, see-through wall round the front.
+## Draws the shield while it is up.
 func _show_shield() -> void:
 	if not is_inside_tree():
 		return
@@ -2069,30 +2131,38 @@ func _show_shield() -> void:
 	var material := _shield_mesh.material_override as StandardMaterial3D
 	# Flickers as it runs out.
 	var fade := 1.0 if shield_left > 1.0 else (0.45 + 0.55 * absf(sin(shield_left * 18.0)))
-	material.albedo_color.a = 0.32 * fade
+	material.albedo_color.a = fade
 
 
+## The teardrop: a curved sheet on the shield's sphere, faint in the middle and bright at the rim.
 func _build_shield_mesh() -> MeshInstance3D:
 	var r := shield_radius()
-	var h := shield_half_height()
-	var half_arc := deg_to_rad(float(shield_settings().get("arc_deg", 140.0))) * 0.5
-	var steps := 18
+	var top := shield_top()
+	var bottom := shield_bottom()
+	var rows := 22
+	var columns := 14
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in steps:
-		var a0 := lerpf(-half_arc, half_arc, float(k) / steps)
-		var a1 := lerpf(-half_arc, half_arc, float(k + 1) / steps)
-		# Bulging out a little at the middle of its height, like a riot shield.
-		for band in 3:
-			var y0 := lerpf(-h, h, band / 3.0)
-			var y1 := lerpf(-h, h, (band + 1) / 3.0)
-			var r0 := r * (1.0 - 0.06 * absf(y0) / h)
-			var r1 := r * (1.0 - 0.06 * absf(y1) / h)
-			var p00 := Vector3(sin(a0) * r0, y0, -cos(a0) * r0)
-			var p10 := Vector3(sin(a1) * r0, y0, -cos(a1) * r0)
-			var p01 := Vector3(sin(a0) * r1, y1, -cos(a0) * r1)
-			var p11 := Vector3(sin(a1) * r1, y1, -cos(a1) * r1)
-			for p in [p00, p10, p11, p00, p11, p01]:
+	var grid := []
+	for j in rows + 1:
+		var y := lerpf(top, -bottom, float(j) / rows)
+		var half := shield_half_width(y)
+		var row := []
+		for i in columns + 1:
+			var u := lerpf(-1.0, 1.0, float(i) / columns)
+			var angle := u * half / r
+			# Bulging a little at the middle, curving back toward the rim.
+			var reach := r * (1.0 - 0.05 * absf(y) / top)
+			var rim := maxf(absf(u), 1.0 - minf(float(j), float(rows - j)) / 3.0)
+			row.append([Vector3(sin(angle) * reach, y, -cos(angle) * reach), clampf(rim, 0.0, 1.0)])
+		grid.append(row)
+	for j in rows:
+		for i in columns:
+			var quad: Array = [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j][i], grid[j + 1][i + 1], grid[j + 1][i]]
+			for corner: Array in quad:
+				var p: Vector3 = corner[0]
+				var edge: float = corner[1]
+				surface.set_color(Color(0.45 + 0.4 * edge, 0.85 + 0.15 * edge, 1.0, 0.18 + 0.55 * pow(edge, 3.0)))
 				surface.set_normal(Vector3(p.x, 0.0, p.z).normalized())
 				surface.add_vertex(p)
 	var instance := MeshInstance3D.new()
@@ -2101,10 +2171,11 @@ func _build_shield_mesh() -> MeshInstance3D:
 	instance.top_level = true
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.45, 0.85, 1.0, 0.32)
+	material.vertex_color_use_as_albedo = true
+	material.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 	material.emission_enabled = true
 	material.emission = Color(0.3, 0.75, 1.0)
-	material.emission_energy_multiplier = 1.4
+	material.emission_energy_multiplier = 1.2
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -2114,51 +2185,163 @@ func _build_shield_mesh() -> MeshInstance3D:
 
 # ---- the Side Blades
 
-## Where the blades come out of the body.
-func _blade_root() -> Vector3:
+## A katana on each side: a pivot in the blade housing with the sword on it, pointing out (+x on the
+## right, -x on the left) when unfolded.
+func _build_katanas(gun: Node3D, settings: Dictionary, palette: Dictionary) -> void:
+	var length := float(settings.get("length", 5.4))
+	var pivot_x := float(settings.get("pivot_x", 1.9))
+	for side in [-1.0, 1.0]:
+		var pivot := Node3D.new()
+		pivot.name = "KatanaL" if side < 0.0 else "KatanaR"
+		pivot.position = Vector3(side * pivot_x, 0.33, 0.0)
+		gun.add_child(pivot)
+		var sword := MeshInstance3D.new()
+		sword.mesh = _katana_mesh(length, palette)
+		sword.scale = Vector3(side, 1.0, 1.0)  # the left one is the right one mirrored
+		pivot.add_child(sword)
+		_katanas.append(pivot)
+	_pose_katanas()
+
+
+## A katana along +x from its guard: a wrapped grip behind (-x), the guard, then a long slim
+## blade with a gentle upward curve, a bright edge along its underside and an angled point.
+static func _katana_mesh(length: float, palette: Dictionary) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steel := Color("#cfd6dc")
+	var edge := Color("#f4f7f9")
+	var wrap := Color(palette.get("dark", "#2b2b30"))
+	var guard := Color("#b08d3a")
+	# Grip and pommel.
+	_katana_box(surface, Vector3(-1.2, -0.11, -0.09), Vector3(-0.08, 0.11, 0.09), wrap)
+	_katana_box(surface, Vector3(-1.3, -0.13, -0.11), Vector3(-1.2, 0.13, 0.11), guard)
+	# Guard (tsuba) and collar.
+	_katana_box(surface, Vector3(-0.08, -0.3, -0.3), Vector3(0.04, 0.3, 0.3), guard)
+	_katana_box(surface, Vector3(0.04, -0.12, -0.06), Vector3(0.22, 0.14, 0.06), guard.lightened(0.2))
+	# The blade, in segments rising along a gentle curve.
+	var segments := 8
+	var curve := length * 0.045
+	for k in segments:
+		var t0 := float(k) / segments
+		var t1 := float(k + 1) / segments
+		var x0 := 0.22 + t0 * length
+		var x1 := 0.22 + t1 * length
+		var y0 := curve * t0 * t0
+		var y1 := curve * t1 * t1
+		var h0 := lerpf(0.34, 0.26, t0)
+		var h1 := lerpf(0.34, 0.26, t1)
+		if k == segments - 1:
+			h1 = 0.04  # the point (kissaki), cut at an angle
+		_katana_slab(surface, x0, x1, y0 - h0 * 0.35, y0 + h0 * 0.65, y1 - h1 * 0.35, y1 + h1 * 0.65, 0.05, steel)
+		# The hardened edge (hamon) along the underside.
+		_katana_slab(surface, x0, x1, y0 - h0 * 0.35, y0 - h0 * 0.12, y1 - h1 * 0.35, y1 - h1 * 0.12, 0.055, edge)
+	return surface.commit()
+
+
+static func _katana_box(surface: SurfaceTool, lo: Vector3, hi: Vector3, color: Color) -> void:
+	_katana_slab(surface, lo.x, hi.x, lo.y, hi.y, lo.y, hi.y, (hi.z - lo.z) * 0.5, color)
+
+
+## A flat-sided slab from x0 to x1, its bottom and top edges going from (b0, t0) to (b1, t1), `half`
+## thick each side of z = 0.
+static func _katana_slab(surface: SurfaceTool, x0: float, x1: float, b0: float, t0: float, b1: float, t1: float, half: float, color: Color) -> void:
+	var c := [Vector3(x0, b0, -half), Vector3(x1, b1, -half), Vector3(x1, t1, -half), Vector3(x0, t0, -half),
+		Vector3(x0, b0, half), Vector3(x1, b1, half), Vector3(x1, t1, half), Vector3(x0, t0, half)]
+	var faces := [[0, 1, 2, 3, Vector3.FORWARD], [5, 4, 7, 6, Vector3.BACK], [3, 2, 6, 7, Vector3.UP], [4, 5, 1, 0, Vector3.DOWN], [1, 5, 6, 2, Vector3.RIGHT], [4, 0, 3, 7, Vector3.LEFT]]
+	for face: Array in faces:
+		var shade := color.darkened(0.15) if face[4] == Vector3.DOWN else color
+		for index in [0, 1, 2, 0, 2, 3]:
+			surface.set_color(shade)
+			surface.set_normal(face[4])
+			surface.add_vertex(c[face[index]])
+
+
+## Swings the blades toward out or folded, and sets their pose.
+func _update_blades(delta: float) -> void:
+	if _katanas.is_empty():
+		return
+	var settings := _blade_settings()
+	var rate := delta / maxf(0.05, float(settings.get("unfold_time", 0.35)))
+	blades_unfold = move_toward(blades_unfold, 1.0 if blades_out else 0.0, rate)
+	_pose_katanas()
+
+
+func _blade_settings() -> Dictionary:
 	for weapon in weapons:
-		if weapon.def.has("sweep") and _guns.has(weapon.mount_id):
-			return (_guns[weapon.mount_id] as Node3D).global_position
-	return shield_center()
+		if weapon.def.has("blades"):
+			return weapon.def["blades"]
+	return {}
 
 
-## A slash both ways at once: every enemy within reach alongside is hit where a blade meets it,
-## and (a knockout weapon) that part is put out of action. A shield facing the blade stops it.
-func _sweep(weapon: WeaponState) -> void:
-	_weapon_sound(weapon)
-	var sweep: Dictionary = weapon.def["sweep"]
-	var reach := float(sweep.get("reach", 6.5))
-	var root := _blade_root()
-	var forward := -global_transform.basis.z
-	forward = Vector3(forward.x, 0.0, forward.z).normalized()
-	var from_deg := float(sweep.get("front_deg", 25.0))
-	var to_deg := float(sweep.get("back_deg", 160.0))
+## Folded, each katana lies back along the flank; out, it points sideways, a little forward.
+func _pose_katanas() -> void:
+	var out := deg_to_rad(float(_blade_settings().get("out_deg", 8.0)))
+	var eased := blades_unfold * blades_unfold * (3.0 - 2.0 * blades_unfold)
+	for pivot in _katanas:
+		var side := -1.0 if pivot.name == "KatanaL" else 1.0
+		var folded := -side * PI * 0.5
+		pivot.rotation = Vector3(0.0, lerpf(folded, side * out, eased), 0.0)
+		if pivot.is_inside_tree():
+			# The part it hangs from may be drawn stretched; the sword keeps its true shape and length.
+			pivot.global_basis = pivot.global_basis.orthonormalized()
+
+
+## The blades' two cutting lines while they are out: [[root, tip], [root, tip]].
+func blade_lines() -> Array:
+	var lines: Array = []
+	if blades_unfold < 0.9 or _katanas.is_empty():
+		return lines
+	var length := float(_blade_settings().get("length", 5.4))
+	for pivot in _katanas:
+		if not pivot.is_inside_tree():
+			continue
+		var side := -1.0 if pivot.name == "KatanaL" else 1.0
+		var along := pivot.global_basis.x.normalized() * side
+		lines.append([pivot.global_position + along * 0.3, pivot.global_position + along * (length + 0.22)])
+	return lines
+
+
+## While the blades are out, any enemy a blade touches is cut on the part it touches; that part
+## is put out of action (a knockout weapon). The same enemy is not cut again for `rehit` seconds.
+func _cut_with_blades() -> void:
+	if not blades_out or _dead:
+		return
+	var weapon: WeaponState = null
+	for w in weapons:
+		if w.def.has("blades"):
+			weapon = w
+	if weapon == null or not damage.mount_online(weapon.mount_id):
+		return
+	var settings := weapon.def["blades"] as Dictionary
+	var lines := blade_lines()
+	if lines.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	var touch := float(settings.get("touch", 2.0))
 	for node in get_tree().get_nodes_in_group("mechs"):
 		var other := node as Mech
 		if other == null or other == self or other.is_dead() or other.remote_mode:
 			continue
 		if other.team == team and not rules.friendly_fire:
 			continue
-		if other.global_position.distance_to(global_position) > reach + 14.0:
+		if other.global_position.distance_to(global_position) > 30.0:
+			continue
+		if _blade_cuts.has(other) and now - int(_blade_cuts[other]) < int(float(settings.get("rehit", 1.0)) * 1000.0):
 			continue
 		var best: Array = ["", INF]
-		# The blades sweep from near the front, out to each side and round toward the back.
-		for side in [-1.0, 1.0]:
-			var angle := from_deg
-			while angle <= to_deg + 0.01:
-				var dir := forward.rotated(Vector3.UP, -side * deg_to_rad(angle))
-				var tip := root + dir * reach
-				var near := other.nearest_part_to_segment(root, tip)
-				if float(near[1]) < float(best[1]):
-					best = near
-				angle += 9.0
-		if str(best[0]) == "" or float(best[1]) > 2.4:
+		var root := global_position
+		for line: Array in lines:
+			var near := other.nearest_part_to_segment(line[0], line[1])
+			if float(near[1]) < float(best[1]):
+				best = near
+				root = line[0]
+		if str(best[0]) == "" or float(best[1]) > touch:
 			continue
-		var at := other.part_position(str(best[0]))
+		_blade_cuts[other] = now
 		if other.shield_covers(root):
-			var spark := at.lerp(root, 0.5)
-			Countermeasures.show_effect(get_parent(), "shield_hit", spark, Vector3.ZERO)
-			countermeasure_used.emit("shield_hit", spark, Vector3.ZERO)
-			continue
+			continue  # the blade is on the far side of its shield
 		var amount := float(weapon.def["damage"]) * float(def.get("damage_mult", 1.0))
 		other.take_knockout(str(best[0]), amount, self, str(weapon.def.get("id", "")))
+		var at := other.part_position(str(best[0]))
+		Sfx.play_at(get_parent(), "claw_strike", at, 0.0, 1.1, team)
+		sound_cue.emit("claw_strike", at, team)

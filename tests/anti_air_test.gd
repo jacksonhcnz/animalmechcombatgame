@@ -53,7 +53,7 @@ func _run() -> void:
 		_check(not Loadout.options("secondary", mech_id).has("flak_cannon"), "the flak cannon is gone from %s's choices" % mech_id)
 		_check(Loadout.options("primary", mech_id).has("aa_gun"), "%s can carry the AA gun" % mech_id)
 	# The flak cannon is gone, but a gun like it still tests the pellets and the proximity fuse.
-	var flak := {"id": "test_flak", "kind": "ranged", "slot": "secondary", "damage": 5.0, "pellets": 9, "range": 320.0, "fire_interval": 1.5,
+	var flak := {"id": "test_flak", "name": "Test Flak", "kind": "ranged", "slot": "secondary", "damage": 5.0, "pellets": 9, "range": 320.0, "fire_interval": 1.5,
 		"ammo": 36, "magazine": 6, "reload_time": 3.5, "spread_deg": 6.0, "muzzle": 2.0, "tracer_color": "#ffb347",
 		"projectile": {"model": "pellet", "speed": 230.0, "splash_radius": 5.0, "splash_damage": 5.0, "proximity": 4.0}}
 	var aa := GameData.get_entry("weapons", "aa_gun")

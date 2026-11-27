@@ -1,0 +1,24 @@
+{
+	"id": "energy_shield",
+	"sound": "ion_charge",
+	"sound_db": -8.0,
+	"name": "Energy Shield",
+	"description": "A teardrop-shaped energy shield across the front, facing where you aim. Press fire to raise it (and again to drop it): shots, blasts and melee from in front of it do nothing. Ram an enemy with it and they take a melee hit and are knocked back. Up to 5 s at a time, then 8 s to recharge. Fits either weapon slot, once.",
+	"kind": "melee",
+	"slot": "secondary",
+	"one_only": true,
+	"shield": {"duration": 5.0, "cooldown": 8.0, "width_deg": 140.0, "clearance": 2.4, "bash_damage": 45.0, "bash_push": 14.0},
+	"damage": 45.0,
+	"range": 3.0,
+	"fire_interval": 0.3,
+	"weight": 14.0,
+	"ammo_weight": 0.0,
+	"muzzle": 0.3,
+	"mount": {"part": "torso", "gun_offset": [0.0, 0.9, -0.6], "gun_rot_deg": [0, 0, 0], "gun_scale": 1.0},
+	"tracer_color": "#7fd8ff",
+	"visual": [
+		{"shape": "box", "size": [0.9, 0.35, 0.6], "pos": [0, 0, 0], "tone": "dark"},
+		{"shape": "hex", "size": [0.8, 0.12, 0.8], "pos": [0, 0, -0.35], "tone": "accent", "rot_deg": [90, 0, 0]},
+		{"shape": "sphere", "size": [0.36, 0.36, 0.36], "pos": [0, 0, -0.45], "tone": "primary"}
+	]
+}

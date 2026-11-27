@@ -43,6 +43,12 @@ static func _validate_ai() -> Array[String]:
 	return p
 
 
+## Data taken out of the game (the energy shield moved from equipment to weapons). Their ids are
+## skipped even if an old copy of the file is still lying in the data folder (a copy of the project
+## that was updated by copying files over it).
+const RETIRED := {"weapons": ["flak_cannon", "flak_burst"], "equipment": ["energy_shield"]}
+
+
 ## IDs of every data file of a kind ("mechs", "weapons", "rulesets"), sorted.
 static func ids(kind: String) -> Array[String]:
 	var result: Array[String] = []
@@ -50,7 +56,7 @@ static func ids(kind: String) -> Array[String]:
 	if dir == null:
 		return result
 	for file in dir.get_files():
-		if file.ends_with(".json"):
+		if file.ends_with(".json") and not RETIRED.get(kind, []).has(file.get_basename()):
 			result.append(file.get_basename())
 	result.sort()
 	return result
@@ -61,6 +67,8 @@ static func get_entry(kind: String, id: String) -> Dictionary:
 	# Maps made in the map editor live in the player's own folder, not res://data.
 	if kind == "maps" and MapStore.is_custom(id):
 		return MapStore.load_map(id)
+	if RETIRED.get(kind, []).has(id):
+		return {}
 	var key := "%s/%s" % [kind, id]
 	if not _cache.has(key):
 		var entry := read_json("%s/%s/%s.json" % [DATA_DIR, kind, id])

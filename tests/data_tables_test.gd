@@ -25,7 +25,7 @@ func _run() -> void:
 			_check(str(GameData.get_entry(folder, id).get("description", "")).length() > 10, "%s %s has a description" % [folder, id])
 	var expected := {"autocannon": [40, 10, 2.5], "machine_gun": [100, 9, 3.0], "aa_gun": [200, 7, 3.5], "shotgun": [7, 10, 3.0],
 		"rocket_pod": [16, 2, 4.0], "lockon_rockets": [2, 2, 4.0], "laser_rockets": [3, 2, 4.0], "grenade_launcher": [8, 5, 3.0],
-		"flak_burst": [10, 9, 3.0], "air_bomb": [4, 2, 5.0], "sniper_cannon": [5, 8, 3.0]}
+		"air_bomb": [4, 2, 5.0], "sniper_cannon": [5, 8, 3.0]}
 	for id in expected:
 		var w := GameData.get_entry("weapons", id)
 		var want: Array = expected[id]

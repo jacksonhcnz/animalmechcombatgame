@@ -440,6 +440,10 @@ func _weapons_text() -> String:
 				cocked = "  [%s%s] %dm" % ["=".repeat(notches), " ".repeat(8 - notches), roundi(weapon.burst_height(weapon.charge_time))]
 		if weapon.is_scoped():
 			cocked = "  [wheel zooms, click to fire, F or move to leave]" if _mech.sniping else "  [F to scope]"
+		if weapon.def.has("shield"):
+			cocked = "  UP %.1f s" % _mech.shield_left if _mech.shield_up() else ("  recharging %.0f s" % ceilf(_mech.shield_recharge) if _mech.shield_recharge > 0.0 else "  ready")
+		elif weapon.def.has("blades"):
+			cocked = "  OUT" if _mech.blades_out else "  folded"
 		lines.append("%s  %s%s%s" % [weapon.def["name"], ammo_text, cocked, "" if online else "  OFFLINE"])
 	var flight := _flight_text()
 	if flight != "":
@@ -458,24 +462,40 @@ static func _charge_state(weapon: WeaponState) -> String:
 
 ## Airspeed, altitude and boost, for a flying mech (empty otherwise).
 ## Flares, smoke or the Thruster: how many are left, and whether the next is ready (F to use).
-## The Energy Shield: up (and for how long), recharging, or ready.
+## Also the switched weapons: the Energy Shield (up and for how long, recharging, or ready) and
+## the Side Blades (out or folded).
 func _countermeasure_text() -> String:
+	var switched := _switched_text()
 	var what := Countermeasures.kind(_mech)
 	if what == "":
-		return ""
-	var name: String = {"flares": "Flares", "smoke": "Smoke", "thrust": "Thruster", "shield": "Shield"}.get(what, what.capitalize())
+		return switched
+	return (switched + "\n" + _equipment_text(what)).strip_edges()
+
+
+func _switched_text() -> String:
+	var lines: Array[String] = []
+	for weapon in _mech.weapons:
+		var button := "LMB" if weapon.slot() == "primary" else "RMB"
+		if weapon.def.has("shield"):
+			if _mech.shield_up():
+				lines.append("Shield UP %.1fs  [%s] to drop" % [_mech.shield_left, button])
+			elif _mech.shield_recharge > 0.0:
+				lines.append("Shield recharging %.0fs" % ceilf(_mech.shield_recharge))
+			else:
+				lines.append("Shield ready [%s]" % button)
+		elif weapon.def.has("blades"):
+			lines.append("Blades %s  [%s]" % ["OUT" if _mech.blades_out else "folded", button])
+	return "\n".join(lines)
+
+
+func _equipment_text(what: String) -> String:
+	var name: String = {"flares": "Flares", "smoke": "Smoke", "thrust": "Thruster"}.get(what, what.capitalize())
 	var key := "F"
 	if InputMap.has_action("use_equipment"):
 		for event in InputMap.action_get_events("use_equipment"):
 			if event is InputEventKey:
 				key = OS.get_keycode_string((event as InputEventKey).physical_keycode if (event as InputEventKey).keycode == KEY_NONE else (event as InputEventKey).keycode)
 				break
-	if what == "shield":
-		if _mech.shield_up():
-			return "Shield UP %.1fs  [%s] to drop" % [_mech.shield_left, key]
-		if _mech.countermeasure_cooldown > 0.0:
-			return "Shield recharging %.0fs" % ceilf(_mech.countermeasure_cooldown)
-		return "Shield ready [%s]" % key
 	if _mech.countermeasure_charges <= 0:
 		return "%s: none left" % name
 	var state := "ready [%s]" % key if _mech.countermeasure_cooldown <= 0.0 else "%.0fs" % ceilf(_mech.countermeasure_cooldown)

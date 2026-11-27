@@ -153,12 +153,19 @@ func _test_sniper_knockout() -> void:
 	_check(target.damage.is_destroyed(), "a head shot knocks the mech out")
 
 
+## A charged airburst gun, like the removed flak burst: hold to set how high above the aim it bursts.
+const AIRBURST := {"id": "test_airburst", "name": "Test Airburst", "kind": "ranged", "slot": "secondary", "damage": 14.0, "range": 200.0, "fire_interval": 0.6,
+	"ammo": 90, "magazine": 10, "reload_time": 3.0, "spread_deg": 0.0, "muzzle": 1.6, "tracer_color": "#ff6ad5",
+	"projectile": {"model": "pellet", "speed": 180.0, "gravity": 4.0, "splash_radius": 6.0, "splash_damage": 12.0},
+	"charge": {"max_time": 1.2, "max_height": 14.0}}
+
+
 func _test_flak_airburst() -> void:
 	_range.start("lion", "standard")
 	await _frames(10)
 	var target: Mech = _range.targets[0]
 	var player := await _stand_back(target)
-	var flak := GameData.get_entry("weapons", "flak_burst")
+	var flak := AIRBURST.duplicate(true)
 	var weapon := WeaponState.new("test", flak)
 	_check(weapon.is_charged() and is_zero_approx(weapon.burst_height(0.0)), "uncocked flak bursts at the aim point")
 	_check(is_equal_approx(weapon.burst_height(99.0), float(flak["charge"]["max_height"])), "fully cocked flak bursts at its top height")
@@ -188,7 +195,7 @@ func _test_flak_hold_and_release() -> void:
 	for w in player.weapons:
 		if w.slot() == "secondary":
 			weapon = w
-	weapon.def = GameData.get_entry("weapons", "flak_burst")
+	weapon.def = AIRBURST.duplicate(true)
 	weapon.ammo = 50
 	var seen: Array[Dictionary] = []
 	player.projectile_launched.connect(func(info: Dictionary) -> void: seen.append(info))

@@ -10,9 +10,6 @@ extends RefCounted
 ##              and a lock-on rocket whose target vanishes in it flies straight on.
 ##   "thrust":  the Thruster: a hard charge in the direction the mech is going, `speed` m/s for
 ##              `time` seconds (easing off at the end).
-##   "shield":  the Energy Shield: F raises a curved shield round the front for up to `duration`
-##              seconds (see Mech.raise_shield); it has no charges, just the `cooldown` after it
-##              comes down.
 
 ## Seconds a smoke screen takes to billow out to its full size.
 const SMOKE_GROW := 1.5
@@ -106,9 +103,9 @@ static func use(mech: Mech) -> void:
 
 
 ## Shows a countermeasure going off (on every machine): flares or a smoke screen at `at`, the
-## Thruster firing, a side-blade slash or a shot stopped by a shield. `extra` is the flares' launch
-## velocity, (radius, duration, 0) for smoke, the charge's direction for the Thruster, and
-## (side, body yaw, reach) for a slash.
+## Thruster firing, or the flash of a shot stopped by (or an enemy rammed by) an Energy Shield.
+## `extra` is the flares' launch velocity, (radius, duration, 0) for smoke, or the charge's
+## direction for the Thruster.
 static func show_effect(parent: Node, what: String, at: Vector3, extra: Vector3) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return

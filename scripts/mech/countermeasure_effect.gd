@@ -2,7 +2,7 @@ class_name CountermeasureEffect
 extends Node3D
 ## What a countermeasure looks like: a fan of burning flares arcing up and falling away, glowing
 ## and lighting the ground, or a smoke screen billowing out into a grey cloud that thins away.
-## Also the Thruster's blast, a side-blade slash and the flash of a shot stopped by a shield.
+## Also the Thruster's blast and the flash of a shot stopped by a shield.
 
 const FLARE_COUNT := 6
 const FLARE_LIFE := 3.2
@@ -23,9 +23,6 @@ func setup(what: String, _at: Vector3, extra: Vector3) -> void:
 	rng.randomize()
 	if what == "thrust":
 		_setup_thrust(extra, rng)
-		return
-	if what == "slash":
-		_setup_slash(extra)
 		return
 	if what == "shield_hit":
 		_setup_flash()
@@ -117,33 +114,7 @@ func _setup_thrust(dir: Vector3, rng: RandomNumberGenerator) -> void:
 	add_child(_light)
 
 
-## A side-blade slash: a pale fan swept out from the body on one side. `extra` is (side, body yaw, reach).
-func _setup_slash(extra: Vector3) -> void:
-	_life = 0.25
-	var side := extra.x
-	var reach := extra.z + 0.8
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var steps := 10
-	for k in steps:
-		var a0 := deg_to_rad(lerpf(20.0, 165.0, float(k) / steps))
-		var a1 := deg_to_rad(lerpf(20.0, 165.0, float(k + 1) / steps))
-		var inner := 1.6
-		var p0 := Vector3(side * sin(a0), 0.0, -cos(a0))
-		var p1 := Vector3(side * sin(a1), 0.0, -cos(a1))
-		for p in [p0 * inner, p0 * reach, p1 * reach, p0 * inner, p1 * reach, p1 * inner]:
-			surface.set_normal(Vector3.UP)
-			surface.add_vertex(p)
-	var fan := MeshInstance3D.new()
-	fan.mesh = surface.commit()
-	fan.material_override = _glow(Color(0.85, 0.95, 1.0), 2.0, 0.55)
-	fan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fan.rotation.y = extra.y
-	add_child(fan)
-	_parts.append([fan, Vector3.ZERO])
-
-
-## A shot or blade stopped by a shield: a quick blue flash.
+## A shot stopped by a shield, or an enemy rammed by one: a quick blue flash.
 func _setup_flash() -> void:
 	_life = 0.3
 	var ball := SphereMesh.new()
@@ -172,10 +143,6 @@ func _process(delta: float) -> void:
 			puff.scale = Vector3.ONE * (0.6 + 2.2 * (_age / _life))
 			(puff.material_override as StandardMaterial3D).albedo_color.a = 0.9 * fade
 		_light.light_energy = 8.0 * fade
-		return
-	if _what == "slash":
-		var fan: MeshInstance3D = _parts[0][0]
-		(fan.material_override as StandardMaterial3D).albedo_color.a = 0.55 * fade
 		return
 	if _what == "shield_hit":
 		var flash: MeshInstance3D = _parts[0][0]

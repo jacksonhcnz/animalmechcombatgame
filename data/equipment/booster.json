@@ -1,13 +1,13 @@
 {
 	"id": "booster",
 	"name": "Thruster",
-	"description": "Press F to fire the thrusters: a hard charge in the direction you are moving (straight ahead if you are standing still), about 30 m in half a second. Flyers get the same kick along their flight. 5 charges, 2.5 s apart.",
+	"description": "Press F to fire the thrusters: a hard charge in the direction you are moving (straight ahead if you are standing still), about 60 m in a second. Flyers get the same kick along their flight. 5 charges, 2.5 s apart.",
 	"weight": 12.0,
 	"countermeasure": {
 		"type": "thrust",
 		"charges": 5,
 		"cooldown": 2.5,
 		"speed": 64.0,
-		"time": 0.5
+		"time": 1.0
 	}
 }
