@@ -2198,6 +2198,9 @@ func _build_katanas(gun: Node3D, settings: Dictionary, palette: Dictionary) -> v
 		var sword := MeshInstance3D.new()
 		sword.mesh = _katana_mesh(length, palette)
 		sword.scale = Vector3(side, 1.0, 1.0)  # the left one is the right one mirrored
+		# Turned about its length so the cutting edge faces forward (and the curve sweeps back);
+		# folded along the flank, the edge faces out.
+		sword.rotation = Vector3(PI * 0.5, 0.0, 0.0)
 		pivot.add_child(sword)
 		_katanas.append(pivot)
 	_pose_katanas()

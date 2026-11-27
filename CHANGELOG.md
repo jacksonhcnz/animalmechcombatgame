@@ -2,6 +2,10 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.20.2
+
+- **The katanas' edges face forward.** Swung out, each Side Blade now lies flat with its cutting edge facing forward and its curve sweeping back, instead of standing on edge. Folded back along the flank, the edge faces outward.
+
 ## 0.20.1
 
 - **Side Blades are katanas now.**
