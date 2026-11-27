@@ -1,7 +1,8 @@
 class_name PlayerController
 extends Node
 ## Turns keyboard, mouse and gamepad input into MechControls for one mech.
-## The mouse (and the gamepad's right stick) aims the head and weapons.
+## The mouse (and the gamepad's right stick) aims the head and weapons; in VR the headset or a
+## controller aims instead (see Vr), and the VR controllers press the same input actions.
 ## Walkers, Halo handling (the default): drive like the Ghost; the mech turns by itself toward where
 ## the pilot looks, and A, D and the left stick's sideways axis strafe. Tank handling: A, D and the
 ## left stick turn the legs. The flyer: Halo flies like the Banshee, VTOL like a Battlefield jet.
@@ -47,6 +48,9 @@ func _physics_process(delta: float) -> void:
 	if mech == null or not is_instance_valid(mech):
 		return
 	var c := mech.controls
+	if Vr.active():
+		Vr.rig.mech = mech
+	var in_vr := Vr.in_cockpit(mech)
 	if not enabled or mech.is_dead():
 		c.clear()
 		mech.free_look = false
@@ -91,20 +95,29 @@ func _physics_process(delta: float) -> void:
 	elif mech.is_flying():
 		# Landed on its feet: walk like a ground mech, and Space takes off.
 		c.jump = Input.is_action_pressed("jump")
-	mech.free_look = Input.is_action_pressed("free_look") and not mech.sniping and not mech.is_dead()
+	# In VR the pilot looks round with their head, so there is no free look.
+	mech.free_look = Input.is_action_pressed("free_look") and not mech.sniping and not mech.is_dead() and not in_vr
 	var stick_yaw := -Input.get_axis("aim_left", "aim_right") * stick_aim_rate * delta
 	var stick_pitch := Input.get_axis("aim_down", "aim_up") * stick_aim_rate * delta
 	if mech.free_look:
 		mech.add_look(stick_yaw, stick_pitch)
 		stick_yaw = 0.0
 		stick_pitch = 0.0
-	c.aim_yaw_delta += _mouse_yaw + stick_yaw
-	c.aim_pitch_delta += _mouse_pitch + stick_pitch
+	if in_vr:
+		# In VR the guns aim where the pilot looks, or where their hand points (Options > VR).
+		var turn_by := Vr.rig.aim_delta(mech)
+		c.aim_yaw_delta = turn_by.x
+		c.aim_pitch_delta = turn_by.y
+	else:
+		c.aim_yaw_delta += _mouse_yaw + stick_yaw
+		c.aim_pitch_delta += _mouse_pitch + stick_pitch
 	_mouse_yaw = 0.0
 	_mouse_pitch = 0.0
 	if Input.is_action_just_pressed("center_aim"):
 		c.center_aim = true
-	c.steer_to_aim = Settings.get_value("ground_handling") == "halo"
+	# Ghost handling turns the mech toward the aim; in VR, where the aim follows the head, that would
+	# swing the cockpit round under the pilot's gaze, so VR always turns the legs with the controls.
+	c.steer_to_aim = Settings.get_value("ground_handling") == "halo" and not in_vr
 	if c.steer_to_aim and not (mech.is_flying() and not mech.landed):
 		_steer_to_aim(c)
 	c.fire_primary = Input.is_action_pressed("fire_primary")

@@ -4,12 +4,13 @@ extends Control
 ## "Apply settings" saves and applies them; Cancel throws the draft away. Display changes ask for
 ## confirmation and go back on their own if nobody confirms in time.
 
-const TABS: Array[String] = ["Visuals", "Controls", "Audio", "Gameplay", "Account"]
+const TABS: Array[String] = ["Visuals", "Controls", "Audio", "Gameplay", "VR", "Account"]
 const TAB_KEYS := {
 	"Visuals": ["display_mode", "resolution", "quality", "fps_limit", "vsync", "motion_blur", "show_fps", "show_minimap", "hud_plain_text"],
 	"Controls": ["mouse_sens", "invert_y", "bindings"],
 	"Audio": ["master_volume", "music_volume", "effects_volume", "voice_volume", "output_device", "mute_unfocused"],
 	"Gameplay": ["hud_scale", "subtitles", "camera_shake", "damage_numbers", "color_vision", "sprint_mode", "ground_handling", "flight_handling"],
+	"VR": ["vr_controls", "vr_aim", "vr_vignette"],
 	"Account": [],
 }
 const DISPLAY_KEYS: Array[String] = ["display_mode", "resolution", "vsync", "fps_limit", "quality"]
@@ -307,7 +308,7 @@ func _show_tab(tab: String) -> void:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var head := UiKit.hbox(box, 0)
-	var captions := {"Visuals": ["Display & performance", "Current value"], "Controls": ["Keyboard & mouse", "Binding / value"], "Audio": ["Volume & output", "Level / value"], "Gameplay": ["HUD & play preferences", "Current value"], "Account": ["Weapon XP key", "Acts at once"]}
+	var captions := {"Visuals": ["Display & performance", "Current value"], "Controls": ["Keyboard & mouse", "Binding / value"], "Audio": ["Volume & output", "Level / value"], "Gameplay": ["HUD & play preferences", "Current value"], "VR": ["Virtual reality", "Current value"], "Account": ["Weapon XP key", "Acts at once"]}
 	var caption := UiKit.mono(captions[tab][0])
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(caption)
@@ -320,6 +321,8 @@ func _show_tab(tab: String) -> void:
 			_build_controls(box)
 		"Audio":
 			_build_audio(box)
+		"VR":
+			_build_vr(box)
 		"Account":
 			var account := AccountPanel.new()
 			account.name = "AccountPanel"
@@ -464,6 +467,20 @@ func _build_gameplay(box: Control) -> void:
 	_row(box, "Flying mech handling", "Halo: fly like the Banshee; the nose follows your aim and it hovers. VTOL: hover on jets, then speed up to fly like a jet (Battlefield style).", _dropdown("flight_handling", ["Halo", "VTOL"], Settings.FLIGHT_HANDLINGS))
 
 
+func _build_vr(box: Control) -> void:
+	var in_vr := Vr.active()
+	var start := UiKit.primary_button("Leave VR" if in_vr else "Restart in VR", func() -> void:
+		if _dirty():
+			Settings.replace_all(_draft)
+			Settings.save()
+		Vr.restart(not in_vr))
+	start.custom_minimum_size = Vector2(210, 40)
+	_row(box, "Play in VR" if not in_vr else "Playing in VR", "PC VR headsets through SteamVR or the Oculus app (a Quest over Link, Air Link or Virtual Desktop). Start the headset's software first; the game restarts in VR. The \"(VR)\" shortcut starts it in VR too." if not in_vr else "The game restarts on the monitor.", start)
+	_row(box, "VR controls", "Motion controllers: the sticks drive and turn, the triggers fire. Usual controls: keyboard and mouse, gamepad or HOTAS, with the headset only for looking. Cockpit levers: reach out and grab a throttle and a joystick.", _dropdown("vr_controls", ["Motion controllers", "Usual controls", "Cockpit levers"], Settings.VR_CONTROLS))
+	_row(box, "VR aiming", "Where you look: the guns follow your head. Where your hand points: they follow the right controller.", _dropdown("vr_aim", ["Where you look", "Where your hand points"], Settings.VR_AIMS))
+	_row(box, "Comfort vignette", "Darken the edges of the view while the mech turns fast or speeds up, to help with motion sickness.", _switch("vr_vignette"))
+
+
 # ------------------------------------------------------------ side panel
 
 func _build_side_only() -> void:
@@ -495,6 +512,11 @@ func _build_side() -> void:
 			box.add_child(UiKit.heading("System default" if device == "Default" else device, 38))
 			box.add_child(UiKit.label("Use the audio device selected by your system.", 13, UiKit.DIM))
 			_side_tip(box, "Hear the battlefield", "Let the important sounds through.", "Keep effects above music to make incoming fire and nearby combat easier to hear.", "Master volume affects every audio channel.")
+		"VR":
+			box.add_child(UiKit.mono("Headset"))
+			box.add_child(UiKit.heading("In VR" if Vr.active() else "On the monitor", 38))
+			box.add_child(UiKit.label("You sit in the mech's cockpit, life size.", 13, UiKit.DIM))
+			_side_tip(box, "Motion controllers", "Left stick drives, right stick turns.", "Right trigger: primary. Left trigger: secondary. Right grip: melee. Left grip: sprint. A: jump. B: equipment. X: bomb. Y: re-centre the view. Menu: pause. In menus, point and pull the trigger to click; the stick scrolls.", "Cockpit levers: squeeze the grip on a handle to hold it. The throttle stays where you leave it; the joystick springs back.")
 		"Account":
 			box.add_child(UiKit.mono("Your weapon XP"))
 			box.add_child(UiKit.heading("One code, every device.", 38))

@@ -240,6 +240,13 @@ func _process(delta: float) -> void:
 	if _leads.visible:
 		_leads.refresh(_mech, get_viewport().get_camera_3d(), _to_hud)
 	_lock.refresh(_mech, get_viewport().get_camera_3d(), _to_hud, delta)
+	if Vr.in_cockpit(_mech):
+		# The HUD floats in front of the pilot in VR, so marks placed over the flat view would be in
+		# the wrong places; the headset draws its own aiming ring in the world instead.
+		_crosshair.visible = false
+		_leads.visible = false
+		_lock.visible = false
+		_bomb_sight.visible = false
 	var scoped := _mech.sniping and _mech.is_player
 	var rounds := ""
 	for weapon in _mech.weapons:

@@ -2,6 +2,16 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.21.0
+
+- **VR.** The game can be played in a PC VR headset (SteamVR, Meta Link, Windows Mixed Reality or any OpenXR headset). Start it from the new **(VR)** shortcut, or **Options > VR > Restart in VR**, with the headset's software running. Playing on a monitor is unchanged.
+  - In the menus you stand in front of a big screen and work it with a laser pointer from either controller.
+  - In a match you sit in the cockpit at life size, with the HUD floating in front of you and a ring showing where your shots land.
+  - Three ways to drive, picked on the new VR tab in Options: **motion controllers** (thumbsticks and buttons), **usual controls** (keyboard and mouse or a gamepad) or **cockpit levers** (grab a throttle and a joystick in the cockpit).
+  - The guns aim where you look, or where your right hand points (also on the VR tab).
+  - A comfort vignette darkens the edges of the view during fast turns; it can be switched off.
+  - The left controller's menu button pauses and **Y** re-centres the view.
+
 ## 0.20.5
 
 - **The Energy Shield wraps the front like a hood.** It is the front half of an egg-shaped shell centred on the front shoulders. From the side it curves from above the guns out past the nose and back down to the ground under the chest; from above it curves from one shoulder round the front to the other. Everything in front of the shoulders is covered.

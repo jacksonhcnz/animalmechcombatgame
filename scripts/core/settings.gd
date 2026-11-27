@@ -19,6 +19,11 @@ const SPRINT_MODES: Array[String] = ["hold", "toggle"]
 const GROUND_HANDLINGS: Array[String] = ["halo", "tank"]
 ## The flyer. "halo": fly like the Banshee. "vtol": fly like a Battlefield VTOL jet.
 const FLIGHT_HANDLINGS: Array[String] = ["halo", "vtol"]
+## VR controls. "motion": the controllers work as a gamepad. "usual": keyboard, mouse, gamepad or
+## HOTAS as on a monitor. "levers": grab a throttle and joystick in the cockpit.
+const VR_CONTROLS: Array[String] = ["motion", "usual", "levers"]
+## VR aiming: where the pilot looks, or where their hand points.
+const VR_AIMS: Array[String] = ["head", "hand"]
 const AUDIO_BUSES := {"master_volume": "Master", "music_volume": "Music", "effects_volume": "Effects", "voice_volume": "Voice"}
 
 const DEFAULTS := {
@@ -29,6 +34,7 @@ const DEFAULTS := {
 	"output_device": "Default", "mute_unfocused": true,
 	"hud_scale": 100, "subtitles": true, "camera_shake": "reduced", "damage_numbers": true,
 	"color_vision": "off", "sprint_mode": "hold", "ground_handling": "halo", "flight_handling": "halo",
+	"vr_controls": "motion", "vr_aim": "head", "vr_vignette": true,
 }
 
 static var values: Dictionary = {}
@@ -61,8 +67,8 @@ static func reload() -> void:
 		if typeof(wanted) == typeof(fallback) or (fallback is float and wanted is int) or (fallback is int and wanted is float):
 			values[key] = int(wanted) if fallback is int else wanted
 	values["bindings"] = _clean_bindings(values["bindings"])
-	for key in ["display_mode", "quality", "camera_shake", "color_vision", "sprint_mode", "ground_handling", "flight_handling"]:
-		var list: Array = {"display_mode": DISPLAY_MODES, "quality": QUALITIES, "camera_shake": SHAKE_LEVELS, "color_vision": COLOR_MODES, "sprint_mode": SPRINT_MODES, "ground_handling": GROUND_HANDLINGS, "flight_handling": FLIGHT_HANDLINGS}[key]
+	for key in ["display_mode", "quality", "camera_shake", "color_vision", "sprint_mode", "ground_handling", "flight_handling", "vr_controls", "vr_aim"]:
+		var list: Array = {"display_mode": DISPLAY_MODES, "quality": QUALITIES, "camera_shake": SHAKE_LEVELS, "color_vision": COLOR_MODES, "sprint_mode": SPRINT_MODES, "ground_handling": GROUND_HANDLINGS, "flight_handling": FLIGHT_HANDLINGS, "vr_controls": VR_CONTROLS, "vr_aim": VR_AIMS}[key]
 		if not list.has(values[key]):
 			values[key] = DEFAULTS[key]
 	if not RESOLUTIONS.has(values["resolution"]):
@@ -174,6 +180,8 @@ static func _headless() -> bool:
 
 static func apply_all() -> void:
 	_ensure()
+	# A headset, if the game was started in VR (every scene calls this as it starts).
+	Vr.ensure(Engine.get_main_loop() as SceneTree)
 	apply_display()
 	apply_quality()
 	apply_audio()
