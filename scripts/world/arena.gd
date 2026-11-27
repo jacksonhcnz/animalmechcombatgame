@@ -77,6 +77,8 @@ static func build_canyon(parent: Node3D, map_id: String) -> Canyon.Grid:
 	var rock := Color("#a98a5c")
 	var half_x := grid.half_x()
 	var half_z := grid.half_z()
+	if BlockMap.is_block_map(map_def):
+		return grid  # a block map builds its own edge
 	if str(map_def.get("beyond", "")) == "flat":
 		# The land carries on flat beyond the sides, so the walls there are invisible, and a haze
 		# softens the far horizon.
@@ -107,7 +109,8 @@ static func map_spawn(map_id: String, end: String, index: int) -> Transform3D:
 	var spawns: Dictionary = Canyon.load_map(map_id)["spawns"][end]
 	var points: Array = spawns["points"]
 	var point: Array = points[index % points.size()]
-	var position := Vector3(float(point[0]), 0.0, float(point[1]))
+	# A third number is the height of the spot (a spawn pad up on a block map).
+	var position := Vector3(float(point[0]), float(point[2]) if point.size() > 2 else 0.0, float(point[1]))
 	# On a terrain map the ground rolls, so start from its height there.
 	var map_def := Canyon.load_map(map_id)
 	if map_def.get("terrain", false):

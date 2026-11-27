@@ -58,6 +58,9 @@ static func ids(kind: String) -> Array[String]:
 
 ## One data entry. Returns an empty dictionary if it does not exist.
 static func get_entry(kind: String, id: String) -> Dictionary:
+	# Maps made in the map editor live in the player's own folder, not res://data.
+	if kind == "maps" and MapStore.is_custom(id):
+		return MapStore.load_map(id)
 	var key := "%s/%s" % [kind, id]
 	if not _cache.has(key):
 		var entry := read_json("%s/%s/%s.json" % [DATA_DIR, kind, id])
@@ -93,6 +96,7 @@ static func validate_all() -> Array[String]:
 		problems.append_array(_validate_ruleset(id))
 	for id in ids("maps"):
 		problems.append_array(Canyon.validate(id))
+	problems.append_array(BlockMap.validate_catalog())
 	for id in ids("mechs"):
 		problems.append_array(_validate_mech(id))
 	return problems

@@ -54,7 +54,7 @@ All gameplay numbers (mech parts and stats, weapons, rulesets) are JSON files in
 
 ## Multiplayer
 
-The game opens on a menu: **Test range** (offline), **Host a match**, **Join by address** and **Scan local network**. The default ruleset when hosting is **Standard Match**: two teams (up to 4 a side) on the **Crater Town** map, best of 7 rounds (first to 4). Each team starts in one of the map's start zones. Everyone has one life per round: when your mech is destroyed you are out until the next round, and a round ends when one team has no mech left standing. When the 5 minute round clock runs out, the team with more mechs standing wins the round, then the team with more health left; a dead level round scores nothing. Pilots who join mid-round wait for the next round. The other rulesets (Standard, Practice, Hardcore, Arcade) are timed free-for-all matches (most kills when the time runs out wins). There are three maps, **Mesa Basin**, **Crater Town** and **Cliff Falls**; the map picked on the menu is used for practice and for matches you host. Esc opens a pause menu with a Main menu button (`F10` also leaves a match). **Loadouts** on the menu opens four named loadout boxes per mech: Use picks the one taken into matches, Edit renames it and sets primary, secondary, equipment and perk. They are saved in the game's user folder.
+The game opens on a menu: **Test range** (offline), **Host a match**, **Join by address** and **Scan local network**. The default ruleset when hosting is **Standard Match**: two teams (up to 4 a side) on the **Crater Town** map, best of 7 rounds (first to 4). Each team starts in one of the map's start zones. Everyone has one life per round: when your mech is destroyed you are out until the next round, and a round ends when one team has no mech left standing. When the 5 minute round clock runs out, the team with more mechs standing wins the round, then the team with more health left; a dead level round scores nothing. Pilots who join mid-round wait for the next round. The other rulesets (Standard, Practice, Hardcore, Arcade) are timed free-for-all matches (most kills when the time runs out wins). There are three maps, **Mesa Basin**, **Crater Town** and **Cliff Falls**, plus any you make in the **Map editor**; the map picked on the menu is used for practice and for matches you host. Esc opens a pause menu with a Main menu button (`F10` also leaves a match). **Loadouts** on the menu opens four named loadout boxes per mech: Use picks the one taken into matches, Edit renames it and sets primary, secondary, equipment and perk. They are saved in the game's user folder.
 
 For a Linux server, build the dedicated server package with `tools/build_linux_server.sh` (it needs the Linux export templates): `build/AnimalMechCombat-server-<version>-linux-x86_64.tar.gz`, with a run script, settings, a systemd service and a web page for watching and running the server. See `server/README.md`.
 
@@ -98,6 +98,17 @@ This project is an original work. It is not affiliated with or based on any exis
 ## Menus
 
 The main menu and loadout screen share one look (`scripts/ui/ui_kit.gd`): a dark console with lime accents, condensed upper-case headings and small monospaced captions. Fonts are looked up on the player's system (Barlow Condensed if installed, otherwise Bahnschrift, Arial Narrow or the default), so no font files ship with the game and headings shrink to fit when the fallback font is wider.
+
+### Map editor
+
+**Map editor** at the foot of the main menu builds maps from blocks on a grid, like a racing game's track editor (`scripts/ui/map_editor.gd`, `scripts/world/block_map.gd`). Pick a block from the palette at the bottom (Cover, Structure, Industrial, Decor, Spawns) and it follows the mouse as a ghost, green where it fits and red where it does not.
+
+- Left click places it; hold and drag to paint a row. **R** turns it a quarter turn (Shift+R the other way), **Q** / **E** (or Page Down / Page Up) move down or up a layer of 4 m, **X** is the eraser and **F** picks up the kind, turn and layer of the block under the mouse.
+- **Mirror** (**M**, on by default) places every block again at the other end of the map, turned to match, so both teams get the same ground. Spawn pads swap ends: put down a north pad and the south one appears opposite.
+- Right drag orbits the camera, middle drag or **WASD** pans (Shift for faster), the wheel zooms. **Ctrl+Z** / **Ctrl+Y** undo and redo, **Ctrl+S** saves.
+- **New** makes a square walled map or a round one under a glass dome, 32 to 80 cells of 8 m across. **Open** lists your maps (and deletes them). **Test** saves the map and plays it at once against a computer pilot; leaving the match comes back to the editor.
+
+A map needs a north and a south spawn pad with nothing standing on them before it can be played. Maps are saved as JSON in the `maps` folder of the game's user folder (on Windows `%APPDATA%\Godot\app_userdata\Animal Mech Combat Game\maps`; the editor shows the full path when it saves), with ids starting `custom_`, and show up in the main menu's map list for practice and hosting. A server playing one of your maps sends it to everyone who joins, so they do not need it themselves. Computer pilots walk the floor and go round anything in the way; they do not climb ramps onto decks yet.
 
 ### Options
 

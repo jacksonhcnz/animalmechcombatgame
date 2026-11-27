@@ -252,6 +252,7 @@ func stop() -> void:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
 	connected = false
+	MapStore.forget_received()
 
 
 func _discovery_info() -> Dictionary:
@@ -1147,6 +1148,8 @@ func c_hello(info: Dictionary) -> void:
 		"server_name": server_name,
 		"ruleset_id": rules.id,
 		"ruleset": rules.to_dict(),
+		# A map made in the map editor is only on the server, so it goes with the welcome.
+		"map_def": GameData.get_entry("maps", rules.map) if MapStore.is_custom(rules.map) else {},
 		"mechs": existing,
 		"match": _match_state(),
 	})
@@ -1344,6 +1347,8 @@ func _client_despawn(peer: int) -> void:
 @rpc("authority", "call_remote", "reliable")
 func s_welcome(info: Dictionary) -> void:
 	rules = Ruleset.from_dict(info["ruleset"], str(info["ruleset_id"]))
+	if MapStore.is_custom(rules.map) and info.get("map_def", {}) is Dictionary and not info.get("map_def", {}).is_empty():
+		MapStore.receive(rules.map, info["map_def"])
 	server_name = str(info["server_name"])
 	world_ready.emit(rules)
 	_apply_match(info["match"])

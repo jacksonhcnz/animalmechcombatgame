@@ -2,6 +2,21 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.19.0
+
+- **Map editor.** Build your own maps from blocks on a grid, in the style of a racing game's track editor: **Map editor** at the foot of the main menu.
+  - Pick a block and place it with the mouse. Drag to paint, R turns it, Q and E change layer (4 m a layer), X erases, F picks up a placed block, and Ctrl+Z / Ctrl+Y undo and redo.
+  - 21 blocks in five groups:
+    - Cover: half wall, wall, barrier, crate, pillbox, gate.
+    - Structure: block, tall block, ramp, deck, support, railing, pillar.
+    - Industrial: container, watchtower, tank.
+    - Decor: light pylon, floor stripe, team floor.
+    - Spawns: north and south spawn pads.
+  - **Mirror** (on by default) builds the other end of the map for you as you go, so both teams get the same ground.
+  - Maps are square and walled, or round under a glass dome, from 256 m to 640 m across.
+  - **Test** plays your map at once against a computer pilot and brings you back to the editor afterwards.
+  - Saved maps appear in the map list for practice and hosting. A server playing your map sends it to everyone who joins.
+
 ## 0.18.1
 
 - **Cliff Falls carries on flat to the horizon.** The ring of mountains round the edge is gone: the land keeps going, level, out into the haze on every side, and the cliff and both rivers run on out with it. The battle area's boundary and the 10-second out-of-bounds rule are unchanged.

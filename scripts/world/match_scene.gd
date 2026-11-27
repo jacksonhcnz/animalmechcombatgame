@@ -146,4 +146,8 @@ func _leave(message: String) -> void:
 		print(message if message != "" else "Server stopped")
 		get_tree().quit(0 if message == "" else 1)
 		return
+	if LaunchConfig.mode == LaunchConfig.PRACTICE and MapEditor.reopen != "":
+		# Testing a map from the map editor: back to the editor with the map open.
+		get_tree().change_scene_to_file("res://scenes/map_editor.tscn")
+		return
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")

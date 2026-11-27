@@ -19,6 +19,7 @@ var _scanner: LanDiscovery.Scanner
 
 func _ready() -> void:
 	Settings.apply_all()
+	MapEditor.reopen = ""
 	var args := OS.get_cmdline_user_args()
 	if OS.has_feature("dedicated_server"):
 		# The server build takes its options with or without a "--" before them.
@@ -68,6 +69,10 @@ func _build() -> void:
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(fill)
+	footer.add_child(UiKit.link_button("Map editor", UiKit.LIME, func() -> void: get_tree().change_scene_to_file("res://scenes/map_editor.tscn")))
+	var editor_gap := Control.new()
+	editor_gap.custom_minimum_size = Vector2(24, 0)
+	footer.add_child(editor_gap)
 	footer.add_child(UiKit.link_button("Options", UiKit.LIME, func() -> void: get_tree().change_scene_to_file("res://scenes/options_menu.tscn")))
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(24, 0)
@@ -127,8 +132,11 @@ func _build_range_card(parent: Control) -> void:
 	var pickers := UiKit.hbox(box, 8)
 	_map_pick = OptionButton.new()
 	_map_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for id in GameData.ids("maps"):
-		_map_pick.add_item(str(GameData.get_entry("maps", id).get("name", id.capitalize())))
+	var map_ids: Array[String] = GameData.ids("maps")
+	map_ids.append_array(MapStore.ids())
+	for id in map_ids:
+		var map_name := str(GameData.get_entry("maps", id).get("name", id.capitalize()))
+		_map_pick.add_item(map_name + ("  (your map)" if MapStore.is_custom(id) else ""))
 		_map_pick.set_item_metadata(_map_pick.item_count - 1, id)
 		if id == LaunchConfig.map:
 			_map_pick.select(_map_pick.item_count - 1)

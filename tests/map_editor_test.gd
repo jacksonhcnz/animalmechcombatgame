@@ -1,0 +1,251 @@
+extends SceneTree
+## The map editor and the maps it makes: placing, turning, layering, mirroring, erasing and undoing
+## blocks; saving and opening a map; the world built from it (collision, the computer pilots' map,
+## spawn pads); a practice match on it; and a client being sent the map by a server that has it.
+## Run with:
+##   godot --headless --path . --script tests/map_editor_test.gd
+
+const PORT := 17791
+const NAME := "Editor Test Arena"
+
+var _checks := 0
+var _failures := 0
+var _pids: Array[int] = []
+
+
+func _check(condition: bool, message: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures += 1
+		printerr("FAIL: " + message)
+
+
+func _initialize() -> void:
+	create_timer(200.0).timeout.connect(func() -> void:
+		printerr("FAIL: map editor test timed out")
+		_finish())
+	_run()
+
+
+func _finish() -> void:
+	for pid in _pids:
+		OS.kill(pid)
+	MapStore.delete(MapStore.id_for(NAME))
+	print("map_editor_test: %d checks, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func _run() -> void:
+	InputSetup.ensure_actions()
+	_check(BlockMap.validate_catalog().is_empty(), "the block catalog is valid: %s" % [BlockMap.validate_catalog()])
+	await process_frame
+	var id: String = await _editing()
+	await process_frame
+	_world(id)
+	await _match(id)
+	await _sent_to_client(id)
+	_finish()
+
+
+## Builds a small map in the editor and saves it. Returns its id.
+func _editing() -> String:
+	var editor: MapEditor = load("res://scenes/map_editor.tscn").instantiate()
+	root.add_child(editor)
+	await process_frame
+	editor.new_map(NAME, 32, "square")
+	var map := editor.map_def
+	_check(BlockMap.grid_size(map) == Vector2i(32, 32), "a new map is 32 × 32 cells")
+
+	# Mirror on: a block placed at one end is placed again at the other, turned to match.
+	editor.mirror = true
+	_check(editor.place(["spawn_north", 14, 0, 1, 0]), "a north spawn pad goes down")
+	_check(_has(map, ["spawn_south", 14, 0, 28, 2]), "mirror puts the south spawn pad at the other end: %s" % [map["blocks"]])
+	_check(editor.place(["ramp", 4, 0, 6, 0]) and _has(map, ["ramp", 4, 0, 24, 2]), "a ramp is mirrored, facing the other way")
+	_check(editor.place(["container", 8, 0, 10, 1]) and _has(map, ["container", 8, 0, 20, 1]), "a turned container is mirrored")
+	_check(BlockMap.footprint("container", 1) == Vector3i(1, 1, 2), "turning a container swaps its footprint")
+	# Blocks cannot overlap, go off the map or have a mirror that lands on themselves.
+	_check(not editor.place(["cube", 8, 0, 11, 0]), "a block cannot go where another stands")
+	_check(not editor.place(["container", 31, 0, 5, 0]), "a block hanging off the map is refused")
+	_check(not editor.place(["gate", 26, 0, 14, 1]), "a block whose mirror would overlap it is refused")
+	editor.mirror = false
+	_check(editor.place(["gate", 26, 0, 14, 1]), "with mirror off, the same block goes down once")
+	editor.mirror = true
+	_check(editor.place(["pillbox", 2, 0, 15, 0]) and _count(map, "pillbox") == 1, "a block that is its own mirror, across the middle, goes down once")
+	editor.mirror = true
+	# Layers: a support and a deck on top of it, stacked.
+	_check(editor.place(["support", 20, 0, 12, 0]) and editor.place(["deck", 20, 1, 12, 0]), "a deck can stand on a support, a layer up")
+	editor.place(["deck", 24, 1, 12, 0])
+	_check(not editor.place(["spawn_north", 2, 1, 2, 0]), "a spawn pad must stand on the floor")
+	editor.place(["half_wall", 16, 0, 8, 0])
+	var count: int = map["blocks"].size()
+	# Erasing takes the mirror too; undo puts both back; redo takes them again.
+	editor.erase(["half_wall", 16, 0, 8, 0])
+	_check(map["blocks"].size() == count - 2, "erasing with mirror on takes both halves")
+	editor.undo()
+	_check(map["blocks"].size() == count and _has(map, ["half_wall", 16, 0, 8, 0]), "undo brings them back")
+	editor.redo()
+	_check(map["blocks"].size() == count - 2, "redo erases them again")
+	editor.undo()
+	# Picking the cell under the mouse centres a 2 × 2 block on it.
+	editor.select("pillbox")
+	editor.turn = 0
+	var at := editor.block_at(BlockMap.cell_centre(map, 6, 14))
+	_check(at[1] == 6 and at[3] == 14, "the ghost sits on the cell under the mouse (%s)" % [at])
+
+	_check(BlockMap.play_problems(map.duplicate(true)).is_empty(), "the map is ready to play: %s" % [BlockMap.play_problems(map.duplicate(true))])
+	editor._name_edit.text = NAME
+	_check(editor.save(), "the map saves")
+	var id := MapStore.id_for(NAME)
+	_check(id == "custom_editor_test_arena", "its id comes from its name (%s)" % id)
+	_check(MapStore.ids().has(id), "it is listed with the saved maps")
+	var saved := GameData.read_json(MapStore.path_for(id))
+	_check(saved.get("blocks", []).size() == map["blocks"].size(), "every block is in the file")
+	_check(saved["spawns"]["north"]["points"].size() == 4 and saved["spawns"]["south"]["points"].size() == 4, "the spawn pads give four spawn points each")
+	editor.new_map("Scratch", 48, "round")
+	editor.open_map(id)
+	_check(editor.map_def["blocks"].size() == map["blocks"].size() and editor.map_def["name"] == NAME, "opening the map brings it all back")
+	editor.queue_free()
+	return id
+
+
+func _has(map: Dictionary, block: Array) -> bool:
+	return map["blocks"].has(block)
+
+
+func _count(map: Dictionary, kind: String) -> int:
+	var n := 0
+	for block: Array in map["blocks"]:
+		n += int(block[0] == kind)
+	return n
+
+
+## The world built from the saved map, as the game builds it.
+func _world(id: String) -> void:
+	_check(Canyon.validate(id).is_empty(), "the game accepts the map: %s" % [Canyon.validate(id)])
+	var def := GameData.get_entry("maps", id)
+	var grid := Canyon.grid_for(def)
+	var box := BlockMap.block_transform(def, ["container", 8, 0, 10, 1]).origin
+	_check(grid.blocked_at(box.x, box.z), "computer pilots go round a container")
+	var deck := BlockMap.block_transform(def, ["deck", 24, 1, 12, 0]).origin
+	_check(not grid.blocked_at(deck.x, deck.z), "and walk under a deck a layer up")
+	var pad := BlockMap.block_transform(def, ["spawn_north", 14, 0, 1, 0]).origin
+	_check(not grid.blocked_at(pad.x, pad.z), "a spawn pad is open floor")
+	var holder := Node3D.new()
+	root.add_child(holder)
+	Arena.build_canyon(holder, id)
+	_check(holder.find_child("Blocks", true, false) is StaticBody3D, "the blocks are built, solid")
+	_check(def.get("altitude_limit", 0) == Arena.MATCH_ALTITUDE_LIMIT, "a square map keeps the usual flight ceiling")
+	var round := BlockMap.new_map("custom_round_check", "Round", 48, "round")
+	_check(BlockMap.dome_height(round) > 90.0 and float(round["altitude_limit"]) < BlockMap.dome_height(round), "a round map's flyers stay under its dome")
+	_check(not BlockMap.fits(round, ["cube", 0, 0, 0, 0]) and BlockMap.fits(round, ["cube", 24, 0, 24, 0]), "a round map has no floor in its corners")
+	holder.queue_free()
+
+
+## A practice match on the map: the teams start on their pads, a mech can stand on a deck, and
+## the computer pilot comes to fight.
+func _match(id: String) -> void:
+	LaunchConfig.mode = LaunchConfig.PRACTICE
+	LaunchConfig.ruleset_id = "practice_match"
+	LaunchConfig.team_size = 1
+	LaunchConfig.bot_level = "hard"
+	LaunchConfig.map = id
+	LaunchConfig.mech_id = "lion"
+	LaunchConfig.loadout = {}
+	var scene := MatchScene.new()
+	root.add_child(scene)
+	for i in 30:
+		await process_frame
+	var session: NetSession = scene.session
+	_check(session.rules.map == id, "a practice match runs on the map")
+	_check(scene.find_child("Blocks", true, false) != null, "the match builds the blocks")
+	session.press_ready()
+	for i in 60 * 8:
+		await physics_frame
+		if session.phase == NetSession.Phase.ACTIVE:
+			break
+	_check(session.phase == NetSession.Phase.ACTIVE, "the round begins")
+	var me: NetSession.Slot = session._slots[1]
+	var bot: NetSession.Slot
+	for slot: NetSession.Slot in session._slots.values():
+		if slot.pilot != null:
+			bot = slot
+	if bot == null or me.mech == null or bot.mech == null:
+		_check(false, "both pilots are in")
+		scene.queue_free()
+		return
+	var def := GameData.get_entry("maps", id)
+	var north := BlockMap.block_transform(def, ["spawn_north", 14, 0, 1, 0]).origin
+	var south := BlockMap.block_transform(def, ["spawn_south", 14, 0, 28, 2]).origin
+	var mine := me.mech.global_position
+	var theirs := bot.mech.global_position
+	var on_pads := (Vector2(mine.x, mine.z).distance_to(Vector2(north.x, north.z)) < 14.0 and Vector2(theirs.x, theirs.z).distance_to(Vector2(south.x, south.z)) < 14.0) \
+			or (Vector2(mine.x, mine.z).distance_to(Vector2(south.x, south.z)) < 14.0 and Vector2(theirs.x, theirs.z).distance_to(Vector2(north.x, north.z)) < 14.0)
+	_check(on_pads, "the teams start on their spawn pads (%s, %s)" % [mine, theirs])
+	# Put the player on top of the deck: it holds them up.
+	var deck := BlockMap.block_transform(def, ["deck", 20, 1, 12, 0]).origin
+	me.mech.global_position = Vector3(deck.x, 9.0, deck.z)
+	me.mech.velocity = Vector3.ZERO
+	for i in 90:
+		await physics_frame
+	_check(absf(me.mech.global_position.y - 8.0) < 1.0, "a mech stands on a deck (at %.1f m)" % me.mech.global_position.y)
+	# The computer pilot leaves its pad and comes across the map to fight.
+	var bot_start := theirs
+	var furthest := 0.0
+	for i in 60 * 20:
+		await physics_frame
+		if bot.mech != null and is_instance_valid(bot.mech):
+			furthest = maxf(furthest, Vector2(bot.mech.global_position.x - bot_start.x, bot.mech.global_position.z - bot_start.z).length())
+		if furthest > 40.0:
+			break
+	_check(furthest > 40.0, "the computer pilot comes off its pad to fight (%.0f m)" % furthest)
+	session.stop()
+	scene.queue_free()
+	await process_frame
+
+
+## A server with the map sends it to a client that does not have it.
+func _sent_to_client(id: String) -> void:
+	_pids.append(OS.create_process(OS.get_executable_path(), PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"), "--", "--server", "--port=%d" % PORT, "--ruleset=standard", "--map=%s" % id, "--server-name=Editor test"])))
+	await create_timer(3.5).timeout
+	# The client's own copy is gone: it must come from the server.
+	var saved := FileAccess.get_file_as_string(MapStore.path_for(id))
+	MapStore.delete(id)
+	_check(GameData.get_entry("maps", id).is_empty(), "this side no longer has the map")
+	var scene := Node3D.new()
+	scene.name = "MatchScene"
+	root.add_child(scene)
+	var mechs := Node3D.new()
+	scene.add_child(mechs)
+	var hud := Hud.new()
+	scene.add_child(hud)
+	var session := NetSession.new()
+	session.name = "NetSession"
+	session.mechs_root = mechs
+	session.hud = hud
+	session.controller = PlayerController.new()
+	scene.add_child(session)
+	var built := [false]
+	session.world_ready.connect(func(rules: Ruleset) -> void:
+		Arena.build_canyon(scene, rules.map)
+		built[0] = scene.find_child("Blocks", true, false) != null)
+	var joined := [false]
+	session.joined.connect(func() -> void: joined[0] = true)
+	session.start_client("127.0.0.1", PORT, "Tester", "lion")
+	var waited := 0.0
+	while not joined[0] and waited < 8.0:
+		await create_timer(0.1).timeout
+		waited += 0.1
+	_check(joined[0], "a client joins the server running the custom map")
+	_check(session.rules != null and session.rules.map == id, "the client is told the map")
+	_check(built[0], "the client builds the map the server sent")
+	_check(GameData.get_entry("maps", id).get("blocks", []).size() > 10, "the client has the server's blocks")
+	session.stop()
+	_check(GameData.get_entry("maps", id).is_empty(), "the sent map is forgotten after the match")
+	scene.queue_free()
+	session.controller.free()
+	# Put the file back for _finish to delete, as if nothing happened.
+	DirAccess.make_dir_recursive_absolute(MapStore.DIR)
+	var file := FileAccess.open(MapStore.path_for(id), FileAccess.WRITE)
+	file.store_string(saved)
+	file.close()
+	await process_frame

@@ -104,6 +104,8 @@ static func grid_for(map_def: Dictionary) -> Grid:
 
 ## Works out which cells are canyon floor and which are raised.
 static func rasterize(map_def: Dictionary) -> Grid:
+	if BlockMap.is_block_map(map_def):
+		return BlockMap.rasterize(map_def)
 	if map_def.get("terrain", false):
 		return Terrain.rasterize(map_def)
 	var grid := Grid.new()
@@ -156,14 +158,18 @@ static func validate(map_id: String) -> Array[String]:
 	var tag := "maps/%s" % map_id
 	if def.get("id", "") != map_id:
 		p.append("%s: id must equal the file name" % tag)
-	if def.get("terrain", false):
+	if BlockMap.is_block_map(def):
+		p.append_array(BlockMap.validate(def, tag))
+		if not p.is_empty():
+			return p
+	elif def.get("terrain", false):
 		p.append_array(Terrain.validate(def, tag))
 		if not p.is_empty():
 			return p
 	elif float(def.get("cell", 0.0)) <= 0.0 or float(def.get("depth", 0.0)) <= 0.0:
 		p.append("%s: cell and depth must be above 0" % tag)
 		return p
-	if not def.get("terrain", false):
+	if not def.get("terrain", false) and not BlockMap.is_block_map(def):
 		var outer: Variant = def.get("outer")
 		if not (outer is Array and outer.size() >= 3):
 			p.append("%s: outer needs at least 3 points" % tag)
@@ -201,6 +207,8 @@ static func validate(map_id: String) -> Array[String]:
 ## Builds the terrain under `parent`: the drawn mesh and a static body to stand on.
 ## Returns the grid, so callers can ask how high the ground is.
 static func build(parent: Node3D, map_def: Dictionary) -> Grid:
+	if BlockMap.is_block_map(map_def):
+		return BlockMap.build(parent, map_def)
 	if map_def.get("terrain", false):
 		return Terrain.build(parent, map_def)
 	var grid := grid_for(map_def)
