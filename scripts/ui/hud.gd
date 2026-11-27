@@ -457,20 +457,27 @@ static func _charge_state(weapon: WeaponState) -> String:
 
 
 ## Airspeed, altitude and boost, for a flying mech (empty otherwise).
-## Flares or smoke: how many are left, and whether the next is ready (F to use).
+## Flares, smoke or the Thruster: how many are left, and whether the next is ready (F to use).
+## The Energy Shield: up (and for how long), recharging, or ready.
 func _countermeasure_text() -> String:
 	var what := Countermeasures.kind(_mech)
 	if what == "":
 		return ""
-	var name := "Flares" if what == "flares" else "Smoke"
-	if _mech.countermeasure_charges <= 0:
-		return "%s: none left" % name
+	var name: String = {"flares": "Flares", "smoke": "Smoke", "thrust": "Thruster", "shield": "Shield"}.get(what, what.capitalize())
 	var key := "F"
 	if InputMap.has_action("use_equipment"):
 		for event in InputMap.action_get_events("use_equipment"):
 			if event is InputEventKey:
 				key = OS.get_keycode_string((event as InputEventKey).physical_keycode if (event as InputEventKey).keycode == KEY_NONE else (event as InputEventKey).keycode)
 				break
+	if what == "shield":
+		if _mech.shield_up():
+			return "Shield UP %.1fs  [%s] to drop" % [_mech.shield_left, key]
+		if _mech.countermeasure_cooldown > 0.0:
+			return "Shield recharging %.0fs" % ceilf(_mech.countermeasure_cooldown)
+		return "Shield ready [%s]" % key
+	if _mech.countermeasure_charges <= 0:
+		return "%s: none left" % name
 	var state := "ready [%s]" % key if _mech.countermeasure_cooldown <= 0.0 else "%.0fs" % ceilf(_mech.countermeasure_cooldown)
 	return "%s x%d  %s" % [name, _mech.countermeasure_charges, state]
 

@@ -565,11 +565,29 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 			continue
 		var reach := float(weapon_state.def.get("range", 0.0)) * float(level["fire_range"])
 		if weapon_state.is_melee():
-			if distance < MELEE_REACH:
+			if weapon_state.def.has("sweep"):
+				# Side blades: swing as the enemy comes alongside, on the button of the slot they are in.
+				if _beside(mech) and weapon_state.ready_to_fire():
+					if weapon_state.slot() == "secondary":
+						c.fire_secondary = true
+					else:
+						c.fire_primary = true
+			elif distance < MELEE_REACH:
 				c.fire_melee = true
 			continue
 		if ready and aimed and distance < reach:
 			_pull(c, weapon_state, delta)
+
+
+## Whether the target is alongside, within a blade's reach (for the side blades).
+func _beside(mech: Mech) -> bool:
+	if _target == null or not is_instance_valid(_target):
+		return false
+	var reach := 6.5
+	for weapon_state: WeaponState in mech.weapons:
+		if weapon_state.def.has("sweep"):
+			reach = float(weapon_state.def["sweep"].get("reach", 6.5))
+	return float(_target.nearest_part(mech.global_position)[1]) < reach + 3.0
 
 
 func _has_melee(mech: Mech) -> bool:
@@ -676,7 +694,14 @@ func _fly(mech: Mech, c: MechControls, delta: float) -> void:
 				c.use_equipment = true
 			continue
 		if weapon_state.is_melee():
-			if distance < MELEE_REACH:
+			if weapon_state.def.has("sweep"):
+				# Side blades: swing as the enemy comes alongside, on the button of the slot they are in.
+				if _beside(mech) and weapon_state.ready_to_fire():
+					if weapon_state.slot() == "secondary":
+						c.fire_secondary = true
+					else:
+						c.fire_primary = true
+			elif distance < MELEE_REACH:
 				c.fire_melee = true
 			continue
 		if ready and aimed and distance < float(weapon_state.def.get("range", 0.0)) * float(level["fire_range"]):

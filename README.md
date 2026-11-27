@@ -34,7 +34,7 @@ Open the project in Godot 4.7 and press Play. Click the window to capture the mo
 | Boost (hold, moving forward); turns less sharply; ground mechs only | Shift | Left stick click |
 | Flying mech, jet (VTOL at speed): speed up / slow down / boost | Shift / Ctrl / Space | Left stick click / B / A |
 | Flying mech, jet (VTOL at speed): nose down / up, bank, rudder | W / S, A / D, Q / E | Left stick |
-| Use equipment: sniper scope on / off (raptor), drop the Air Bomb (pterodactyl), flares or smoke | F | X |
+| Use equipment: sniper scope on / off (raptor), drop the Air Bomb (pterodactyl), flares, smoke, Thruster charge, Energy Shield up / down | F | X |
 | Scoped: click to fire, wheel to zoom, moving leaves the scope | Fire button, mouse wheel, W A S D | Trigger |
 | Aim head and weapons | Mouse | Right stick |
 | Centre the aim | Z | Right stick click |

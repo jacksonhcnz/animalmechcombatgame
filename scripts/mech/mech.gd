@@ -148,6 +148,15 @@ var countermeasure_charges: int = 0
 var countermeasure_cooldown: float = 0.0
 ## Until when (msec) flares stop anything locking on to this mech.
 var jammed_until: int = 0
+## The Thruster: seconds of the charge left, how long a whole one lasts, which way and how fast.
+var dash_left: float = 0.0
+var dash_time: float = 0.5
+var dash_dir: Vector3 = Vector3.ZERO
+var dash_speed: float = 0.0
+## The Energy Shield: seconds it stays up (0: down), and who it has already rammed this time.
+var shield_left: float = 0.0
+var _shield_rammed: Array = []
+var _shield_mesh: MeshInstance3D
 
 
 static func create(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "") -> Mech:
@@ -385,6 +394,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			_apply_aim_pivots()
 		_animate(delta)
+		_show_shield()
 		return
 	for weapon in weapons:
 		weapon.tick(delta)
@@ -401,8 +411,10 @@ func _physics_process(delta: float) -> void:
 	var falling := -velocity.y if not (is_flying() and not landed) else 0.0
 	var was_down := is_on_floor()
 	_move(delta)
+	dash_left = maxf(0.0, dash_left - delta)
 	if not was_down and is_on_floor():
 		_land_hard(falling)
+	_update_shield(delta)
 	_animate(delta)
 	_handle_fire(delta)
 
@@ -684,7 +696,7 @@ func _sniper_turn(delta: float) -> void:
 	velocity.x = 0.0
 	velocity.z = 0.0
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
-	move_and_slide()
+	_slide()
 	if not is_nan(controls.aim_yaw_target) and not controls.aim_world:
 		return
 	var a := wrapf(aim_yaw, -PI, PI)
@@ -749,7 +761,7 @@ func _move(delta: float) -> void:
 	if c.jump and can_jump():
 		velocity.y = float(base["jump_speed"]) * damage.speed_mult()
 		_jump_cooldown = float(base.get("jump_cooldown", 0.8))
-	move_and_slide()
+	_slide()
 	_hold_aim()
 
 
@@ -836,7 +848,7 @@ func _fly(delta: float) -> void:
 		_sink = maxf(0.0, _sink - 60.0 * delta)
 	var forward := -global_transform.basis.z
 	velocity = forward * air_speed + Vector3.DOWN * _sink
-	move_and_slide()
+	_slide()
 
 	for index in get_slide_collision_count():
 		var hit := get_slide_collision(index)
@@ -888,7 +900,7 @@ func _fly_banshee(delta: float) -> void:
 			+ side * c.strafe * top * Points.banshee("strafe_mult") \
 			+ Vector3.UP * c.vertical * top * Points.banshee("climb_mult")
 	velocity = velocity.lerp(target, clampf(Points.banshee("accel") * delta, 0.0, 1.0))
-	move_and_slide()
+	_slide()
 	air_speed = velocity.length()
 
 	if global_position.y > altitude_limit:
@@ -943,7 +955,7 @@ func _hover_vtol(delta: float) -> void:
 	flight_roll = move_toward(flight_roll, -c.strafe * tilt, 1.5 * delta)
 	rotation.x = flight_pitch
 	rotation.z = flight_roll
-	move_and_slide()
+	_slide()
 	var forward_speed := velocity.dot(ahead)
 	air_speed = maxf(forward_speed, 0.0)
 	if global_position.y > altitude_limit:
@@ -1000,7 +1012,7 @@ func _walk_landed(delta: float) -> void:
 	velocity.x = flat.x
 	velocity.z = flat.y
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
-	move_and_slide()
+	_slide()
 	_hold_aim()
 
 
@@ -1027,7 +1039,7 @@ func _fall(delta: float) -> void:
 	velocity.x = lerpf(velocity.x, 0.0, clampf(2.0 * delta, 0.0, 1.0))
 	velocity.z = lerpf(velocity.z, 0.0, clampf(2.0 * delta, 0.0, 1.0))
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
-	move_and_slide()
+	_slide()
 
 
 func _handle_fire(delta: float) -> void:
@@ -1036,6 +1048,13 @@ func _handle_fire(delta: float) -> void:
 	_equip_was_down = controls.use_equipment
 	if equip_pressed and _sniper_online():
 		set_sniping(not sniping)
+	elif equip_pressed and Countermeasures.kind(self) == "shield" and not _dead:
+		# The shield goes up when it has recharged, and comes down again on a second press (or
+		# by itself after its time); it recharges from when it comes down.
+		if shield_left > 0.0:
+			drop_shield()
+		elif countermeasure_cooldown <= 0.0:
+			raise_shield()
 	elif equip_pressed and not Countermeasures.kind(self).is_empty() and countermeasure_charges > 0 and countermeasure_cooldown <= 0.0 and not _dead:
 		countermeasure_charges -= 1
 		countermeasure_cooldown = float(Countermeasures.settings(self).get("cooldown", 3.0))
@@ -1120,6 +1139,9 @@ func _fire(weapon: WeaponState) -> void:
 	if weapon.is_melee():
 		play_strike(weapon.mount_id)
 		melee_struck.emit(weapon.mount_id)
+	if weapon.def.has("sweep"):
+		_sweep(weapon)
+		return
 	if weapon.def.has("projectile"):
 		_launch(weapon)
 		return
@@ -1137,13 +1159,26 @@ func _fire(weapon: WeaponState) -> void:
 	query.collide_with_bodies = true
 	query.exclude = _own_rids
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if not hit.is_empty():
+	# An energy shield in the way stops the shot (or the strike) there.
+	var shield: Array = shield_along(get_tree(), origin, hit["position"] if not hit.is_empty() else end, self)
+	if not shield.is_empty():
+		end = shield[1]
+		Countermeasures.show_effect(get_parent(), "shield_hit", end, Vector3.ZERO)
+		countermeasure_used.emit("shield_hit", end, Vector3.ZERO)
+	elif not hit.is_empty():
 		end = hit["position"]
 		var collider: Object = hit["collider"]
 		if collider is Node and collider.has_meta("part_id"):
 			var target: Mech = collider.get_meta("mech")
-			if is_instance_valid(target):
-				if bool(weapon.def.get("kill", false)):
+			if is_instance_valid(target) and target.shield_covers(origin):
+				# Too close for the line to cross the shield's curve, but in front of it all the same.
+				Countermeasures.show_effect(get_parent(), "shield_hit", end, Vector3.ZERO)
+				countermeasure_used.emit("shield_hit", end, Vector3.ZERO)
+			elif is_instance_valid(target):
+				if bool(weapon.def.get("knockout", false)):
+					var amount := float(weapon.def["damage"]) * float(def.get("damage_mult", 1.0))
+					target.take_knockout(collider.get_meta("part_id"), amount, self, str(weapon.def.get("id", "")))
+				elif bool(weapon.def.get("kill", false)):
 					target.take_kill(self, str(weapon.def.get("id", "")))
 				else:
 					var amount := float(weapon.def["damage"]) * float(def.get("damage_mult", 1.0))
@@ -1163,10 +1198,14 @@ func _fire(weapon: WeaponState) -> void:
 		spawn_tracer(get_parent(), muzzle, end, tracer_color)
 
 
-## Plays the strike animation of a melee mount.
+## Plays the strike animation of a melee mount (and the side blades' slash, both ways at once).
 func play_strike(mount_id: String) -> void:
 	if animator != null:
 		animator.start_strike(mount_id)
+	for weapon in weapons:
+		if weapon.mount_id == mount_id and weapon.def.has("sweep") and is_inside_tree():
+			for side in [-1.0, 1.0]:
+				Countermeasures.show_effect(get_parent(), "slash", _blade_root(), Vector3(side, global_rotation.y, float(weapon.def["sweep"].get("reach", 6.5))))
 
 
 ## Plays the weapon's "sound" clip at its muzzle and reports it for network clients.
@@ -1296,6 +1335,19 @@ func nearest_part(point: Vector3) -> Array:
 	var best := INF
 	for part_id in _hitboxes:
 		var distance := (_hitboxes[part_id] as Node3D).global_position.distance_to(point)
+		if distance < best:
+			best = distance
+			best_id = part_id
+	return [best_id, best]
+
+
+## The part whose hitbox is nearest the line from `a` to `b`, as [part id, distance].
+func nearest_part_to_segment(a: Vector3, b: Vector3) -> Array:
+	var best_id := ""
+	var best := INF
+	for part_id in _hitboxes:
+		var c := (_hitboxes[part_id] as Node3D).global_position
+		var distance := Geometry3D.get_closest_point_to_segment(c, a, b).distance_to(c)
 		if distance < best:
 			best = distance
 			best_id = part_id
@@ -1783,6 +1835,8 @@ func _on_part_disabled(part_id: String) -> void:
 
 func _on_destroyed() -> void:
 	_dead = true
+	shield_left = 0.0
+	dash_left = 0.0
 	controls.clear()
 	_refresh_colors()
 	Sfx.play_at(get_parent(), str(def.get("sounds", {}).get("destroyed", "mech_destroyed")), global_position + Vector3.UP * 3.0, 0.0, 1.0, team)
@@ -1791,3 +1845,320 @@ func _on_destroyed() -> void:
 
 static func _vec3(values: Array) -> Vector3:
 	return Vector3(float(values[0]), float(values[1]), float(values[2]))
+
+
+# ---- the Thruster
+
+## move_and_slide with the Thruster's charge on top of the mech's own movement. A charge into a
+## wall or another mech stops there.
+func _slide() -> void:
+	var push := dash_velocity()
+	if push == Vector3.ZERO:
+		move_and_slide()
+		return
+	velocity += push
+	move_and_slide()
+	velocity -= push
+	for i in get_slide_collision_count():
+		var normal := get_slide_collision(i).get_normal()
+		if normal.dot(dash_dir) < -0.5:
+			dash_left = 0.0
+			velocity = velocity.slide(normal)
+			break
+
+
+## The Thruster's push now: full at first, easing off over the end of the charge.
+func dash_velocity() -> Vector3:
+	if dash_left <= 0.0 or dash_time <= 0.0:
+		return Vector3.ZERO
+	var through := 1.0 - dash_left / dash_time
+	var strength := 1.0 if through < 0.55 else lerpf(1.0, 0.0, (through - 0.55) / 0.45)
+	return dash_dir * dash_speed * strength
+
+
+## Fires the thrusters: a hard charge in the direction the mech is going (ahead if it is standing
+## still, or the way the pilot is steering). Returns the direction.
+func start_dash(speed: float, time: float) -> Vector3:
+	var dir := Vector3.ZERO
+	if is_flying() and not landed:
+		dir = velocity.normalized() if velocity.length() > 2.0 else -global_transform.basis.z
+	else:
+		var flat := Vector3(velocity.x, 0.0, velocity.z)
+		var wish := -global_transform.basis.z * controls.throttle + global_transform.basis.x * controls.strafe
+		if flat.length() > 2.0:
+			dir = flat.normalized()
+		elif wish.length() > 0.1:
+			dir = Vector3(wish.x, 0.0, wish.z).normalized()
+		else:
+			dir = -global_transform.basis.z
+			dir = Vector3(dir.x, 0.0, dir.z).normalized()
+	dash_dir = dir
+	dash_speed = speed
+	dash_time = time
+	dash_left = time
+	return dir
+
+
+# ---- the Energy Shield
+
+func shield_settings() -> Dictionary:
+	return def.get("countermeasure", {}) if Countermeasures.kind(self) == "shield" else {}
+
+
+func shield_up() -> bool:
+	return shield_left > 0.0 and not _dead
+
+
+## Raises the shield for its full time (on the server, or offline).
+func raise_shield() -> void:
+	shield_left = float(shield_settings().get("duration", 5.0))
+	_shield_rammed.clear()
+	Sfx.play_at(get_parent(), "ion_charge", global_position + Vector3.UP * 3.0, -8.0, 1.6, team)
+	sound_cue.emit("ion_charge", global_position + Vector3.UP * 3.0, team)
+
+
+## Lowers the shield; it recharges from now.
+func drop_shield() -> void:
+	if shield_left <= 0.0:
+		return
+	shield_left = 0.0
+	countermeasure_cooldown = float(shield_settings().get("cooldown", 8.0))
+
+
+## The middle of the shield's curve: the middle of the mech's body.
+func shield_center() -> Vector3:
+	var collider: Dictionary = def.get("collider", {})
+	var centre: Array = collider.get("center", [0.0, 2.0, 0.0])
+	return global_position + Vector3.UP * float(centre[1])
+
+
+## How far out from the middle of the body the shield stands.
+func shield_radius() -> float:
+	var size: Array = def.get("collider", {}).get("size", [3.0, 4.0, 5.0])
+	return maxf(float(size[0]), float(size[2])) * 0.5 + float(shield_settings().get("clearance", 2.4))
+
+
+## How tall the shield is, above and below the middle of the body.
+func shield_half_height() -> float:
+	var size: Array = def.get("collider", {}).get("size", [3.0, 4.0, 5.0])
+	return float(size[1]) * 0.5 + 1.6
+
+
+## Which way the shield faces: where the pilot is aiming, level.
+func shield_facing() -> Vector3:
+	var aim := aim_direction() if is_inside_tree() else -global_transform.basis.z
+	var flat := Vector3(aim.x, 0.0, aim.z)
+	return flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
+
+
+## Whether a point is in front of the shield: inside its arc, seen from the middle of the body.
+func shield_covers(point: Vector3) -> bool:
+	if not shield_up():
+		return false
+	var away := point - shield_center()
+	var flat := Vector3(away.x, 0.0, away.z)
+	if flat.length() < 0.5:
+		return false
+	var half_arc := deg_to_rad(float(shield_settings().get("arc_deg", 140.0))) * 0.5
+	return flat.normalized().angle_to(shield_facing()) <= half_arc
+
+
+## Where the line from `a` to `b` meets the shield coming in from the front, or null.
+func shield_point(a: Vector3, b: Vector3) -> Variant:
+	if not shield_up():
+		return null
+	var c := shield_center()
+	var r := shield_radius()
+	if a.distance_to(c) <= r:
+		return null  # started inside the shield's curve (right up against the mech)
+	var d := b - a
+	var f := a - c
+	var qa := d.dot(d)
+	if qa < 0.0001:
+		return null
+	var qb := 2.0 * f.dot(d)
+	var qc := f.dot(f) - r * r
+	var disc := qb * qb - 4.0 * qa * qc
+	if disc < 0.0:
+		return null
+	var t := (-qb - sqrt(disc)) / (2.0 * qa)
+	if t < 0.0 or t > 1.0:
+		return null
+	var p := a + d * t
+	if absf(p.y - c.y) > shield_half_height() or not shield_covers(p):
+		return null
+	return p
+
+
+## The first shield (not `shooter`'s own) the line from `a` to `b` meets: [mech, point], or [].
+static func shield_along(tree: SceneTree, a: Vector3, b: Vector3, shooter: Mech) -> Array:
+	if tree == null:
+		return []
+	var best: Array = []
+	var nearest := INF
+	for node in tree.get_nodes_in_group("mechs"):
+		var other := node as Mech
+		if other == null or other == shooter or not other.shield_up() or other.remote_mode:
+			continue
+		var p: Variant = other.shield_point(a, b)
+		if p != null and a.distance_to(p) < nearest:
+			nearest = a.distance_to(p)
+			best = [other, p]
+	return best
+
+
+## Keeps the shield's time and rams anyone it touches: a melee hit, and a shove away.
+func _update_shield(delta: float) -> void:
+	if shield_left > 0.0:
+		shield_left -= delta
+		if shield_left <= 0.0 or _dead:
+			shield_left = 0.01
+			drop_shield()
+		else:
+			_ram_with_shield()
+	_show_shield()
+
+
+func _ram_with_shield() -> void:
+	var settings_now := shield_settings()
+	var c := shield_center()
+	var r := shield_radius()
+	for node in get_tree().get_nodes_in_group("mechs"):
+		var other := node as Mech
+		if other == null or other == self or other.is_dead() or other.remote_mode or _shield_rammed.has(other):
+			continue
+		if other.team == team and not rules.friendly_fire:
+			continue
+		if other.global_position.distance_to(global_position) > r + 12.0:
+			continue
+		var near := other.nearest_part(c)
+		var part_at := other.part_position(str(near[0]))
+		if float(near[1]) > r + 1.0 or not shield_covers(part_at):
+			continue
+		_shield_rammed.append(other)
+		other.take_hit(str(near[0]), float(settings_now.get("bash_damage", 45.0)) * float(def.get("damage_mult", 1.0)), self, "energy_shield")
+		var shove := Vector3(part_at.x - c.x, 0.0, part_at.z - c.z).normalized() * float(settings_now.get("bash_push", 14.0))
+		other.velocity += shove + Vector3.UP * 4.0
+		Sfx.play_at(get_parent(), "claw_strike", part_at, 0.0, 0.8, team)
+		sound_cue.emit("claw_strike", part_at, team)
+		Countermeasures.show_effect(get_parent(), "shield_hit", part_at, Vector3.ZERO)
+		countermeasure_used.emit("shield_hit", part_at, Vector3.ZERO)
+
+
+## Where a part's hitbox is (the mech's middle if it has none).
+func part_position(part_id: String) -> Vector3:
+	if _hitboxes.has(part_id):
+		return (_hitboxes[part_id] as Node3D).global_position
+	return global_position
+
+
+## Draws the shield while it is up: a curved, see-through wall round the front.
+func _show_shield() -> void:
+	if not is_inside_tree():
+		return
+	if not shield_up():
+		if _shield_mesh != null:
+			_shield_mesh.visible = false
+		return
+	if _shield_mesh == null:
+		_shield_mesh = _build_shield_mesh()
+		add_child(_shield_mesh)
+	_shield_mesh.visible = true
+	var facing := shield_facing()
+	_shield_mesh.global_transform = Transform3D(Basis(Vector3.UP, atan2(-facing.x, -facing.z)), shield_center())
+	var material := _shield_mesh.material_override as StandardMaterial3D
+	# Flickers as it runs out.
+	var fade := 1.0 if shield_left > 1.0 else (0.45 + 0.55 * absf(sin(shield_left * 18.0)))
+	material.albedo_color.a = 0.32 * fade
+
+
+func _build_shield_mesh() -> MeshInstance3D:
+	var r := shield_radius()
+	var h := shield_half_height()
+	var half_arc := deg_to_rad(float(shield_settings().get("arc_deg", 140.0))) * 0.5
+	var steps := 18
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in steps:
+		var a0 := lerpf(-half_arc, half_arc, float(k) / steps)
+		var a1 := lerpf(-half_arc, half_arc, float(k + 1) / steps)
+		# Bulging out a little at the middle of its height, like a riot shield.
+		for band in 3:
+			var y0 := lerpf(-h, h, band / 3.0)
+			var y1 := lerpf(-h, h, (band + 1) / 3.0)
+			var r0 := r * (1.0 - 0.06 * absf(y0) / h)
+			var r1 := r * (1.0 - 0.06 * absf(y1) / h)
+			var p00 := Vector3(sin(a0) * r0, y0, -cos(a0) * r0)
+			var p10 := Vector3(sin(a1) * r0, y0, -cos(a1) * r0)
+			var p01 := Vector3(sin(a0) * r1, y1, -cos(a0) * r1)
+			var p11 := Vector3(sin(a1) * r1, y1, -cos(a1) * r1)
+			for p in [p00, p10, p11, p00, p11, p01]:
+				surface.set_normal(Vector3(p.x, 0.0, p.z).normalized())
+				surface.add_vertex(p)
+	var instance := MeshInstance3D.new()
+	instance.name = "Shield"
+	instance.mesh = surface.commit()
+	instance.top_level = true
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.45, 0.85, 1.0, 0.32)
+	material.emission_enabled = true
+	material.emission = Color(0.3, 0.75, 1.0)
+	material.emission_energy_multiplier = 1.4
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	instance.material_override = material
+	return instance
+
+
+# ---- the Side Blades
+
+## Where the blades come out of the body.
+func _blade_root() -> Vector3:
+	for weapon in weapons:
+		if weapon.def.has("sweep") and _guns.has(weapon.mount_id):
+			return (_guns[weapon.mount_id] as Node3D).global_position
+	return shield_center()
+
+
+## A slash both ways at once: every enemy within reach alongside is hit where a blade meets it,
+## and (a knockout weapon) that part is put out of action. A shield facing the blade stops it.
+func _sweep(weapon: WeaponState) -> void:
+	_weapon_sound(weapon)
+	var sweep: Dictionary = weapon.def["sweep"]
+	var reach := float(sweep.get("reach", 6.5))
+	var root := _blade_root()
+	var forward := -global_transform.basis.z
+	forward = Vector3(forward.x, 0.0, forward.z).normalized()
+	var from_deg := float(sweep.get("front_deg", 25.0))
+	var to_deg := float(sweep.get("back_deg", 160.0))
+	for node in get_tree().get_nodes_in_group("mechs"):
+		var other := node as Mech
+		if other == null or other == self or other.is_dead() or other.remote_mode:
+			continue
+		if other.team == team and not rules.friendly_fire:
+			continue
+		if other.global_position.distance_to(global_position) > reach + 14.0:
+			continue
+		var best: Array = ["", INF]
+		# The blades sweep from near the front, out to each side and round toward the back.
+		for side in [-1.0, 1.0]:
+			var angle := from_deg
+			while angle <= to_deg + 0.01:
+				var dir := forward.rotated(Vector3.UP, -side * deg_to_rad(angle))
+				var tip := root + dir * reach
+				var near := other.nearest_part_to_segment(root, tip)
+				if float(near[1]) < float(best[1]):
+					best = near
+				angle += 9.0
+		if str(best[0]) == "" or float(best[1]) > 2.4:
+			continue
+		var at := other.part_position(str(best[0]))
+		if other.shield_covers(root):
+			var spark := at.lerp(root, 0.5)
+			Countermeasures.show_effect(get_parent(), "shield_hit", spark, Vector3.ZERO)
+			countermeasure_used.emit("shield_hit", spark, Vector3.ZERO)
+			continue
+		var amount := float(weapon.def["damage"]) * float(def.get("damage_mult", 1.0))
+		other.take_knockout(str(best[0]), amount, self, str(weapon.def.get("id", "")))

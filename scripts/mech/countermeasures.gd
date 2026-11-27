@@ -8,6 +8,11 @@ extends RefCounted
 ##   "smoke":   a smoke screen round the mech (`radius` metres, for `duration` seconds). Nothing sees
 ##              through it: no lock-ons, no targeting-computer marks, computer pilots lose sight,
 ##              and a lock-on rocket whose target vanishes in it flies straight on.
+##   "thrust":  the Thruster: a hard charge in the direction the mech is going, `speed` m/s for
+##              `time` seconds (easing off at the end).
+##   "shield":  the Energy Shield: F raises a curved shield round the front for up to `duration`
+##              seconds (see Mech.raise_shield); it has no charges, just the `cooldown` after it
+##              comes down.
 
 ## Seconds a smoke screen takes to billow out to its full size.
 const SMOKE_GROW := 1.5
@@ -87,6 +92,11 @@ static func use(mech: Mech) -> void:
 					rocket.decoy(center, throw)
 			mech.countermeasure_used.emit("flares", center, throw)
 			show_effect(mech.get_parent(), "flares", center, throw)
+		"thrust":
+			var dir := mech.start_dash(float(settings_now.get("speed", 60.0)), float(settings_now.get("time", 0.5)))
+			var at := mech.global_position + Vector3.UP * (1.0 if mech.is_flying() else 2.5) - dir * 2.0
+			mech.countermeasure_used.emit("thrust", at, dir)
+			show_effect(mech.get_parent(), "thrust", at, dir)
 		"smoke":
 			var radius := float(settings_now.get("radius", 14.0))
 			var duration := float(settings_now.get("duration", 15.0))
@@ -95,8 +105,10 @@ static func use(mech: Mech) -> void:
 			show_effect(mech.get_parent(), "smoke", center, Vector3(radius, duration, 0.0))
 
 
-## Shows a countermeasure going off (on every machine): flares or a smoke screen at `at`.
-## `extra` is the flares' launch velocity, or (radius, duration, 0) for smoke.
+## Shows a countermeasure going off (on every machine): flares or a smoke screen at `at`, the
+## Thruster firing, a side-blade slash or a shot stopped by a shield. `extra` is the flares' launch
+## velocity, (radius, duration, 0) for smoke, the charge's direction for the Thruster, and
+## (side, body yaw, reach) for a slash.
 static func show_effect(parent: Node, what: String, at: Vector3, extra: Vector3) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
@@ -104,4 +116,12 @@ static func show_effect(parent: Node, what: String, at: Vector3, extra: Vector3)
 	effect.setup(what, at, extra)
 	parent.add_child(effect)
 	effect.global_position = at
-	Sfx.play_at(parent, "flare_pop" if what == "flares" else "smoke_puff", at, 0.0, 1.0)
+	match what:
+		"flares":
+			Sfx.play_at(parent, "flare_pop", at, 0.0, 1.0)
+		"smoke":
+			Sfx.play_at(parent, "smoke_puff", at, 0.0, 1.0)
+		"thrust":
+			Sfx.play_at(parent, "rocket_launch", at, 2.0, 0.7)
+		"shield_hit":
+			Sfx.play_at(parent, "flak_pop", at, -8.0, 1.6)

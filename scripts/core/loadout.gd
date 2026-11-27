@@ -18,12 +18,12 @@ static func options(slot: String, mech_id: String = "") -> Array[String]:
 	var result: Array[String] = []
 	match slot:
 		"primary", "secondary":
-			# Either weapon slot takes any ranged weapon, so two of the same is fine.
+			# Either weapon slot takes any weapon made for them (guns, and the side blades), so two of
+			# the same is fine unless the weapon is "one_only".
 			for id in GameData.ids("weapons"):
 				var weapon := GameData.get_entry("weapons", id)
-				# Melee weapons and the pterodactyl's bomb (its own slot and button) are not for the loadout.
-				if weapon.get("kind", "ranged") != "melee" and ["primary", "secondary"].has(weapon.get("slot", "")) \
-						and weapon_allowed(weapon, mech_id):
+				# The mechs' own claws, jaws and talons and the pterodactyl's bomb have their own slots and buttons.
+				if ["primary", "secondary"].has(weapon.get("slot", "")) and weapon_allowed(weapon, mech_id):
 					result.append(id)
 		"equipment":
 			for id in GameData.ids("equipment"):
@@ -69,6 +69,9 @@ static func complete(choice: Variant, mech_id: String = "") -> Dictionary:
 			if is_two_slot(result[slot]):
 				result["primary"] = result[slot]
 				result["secondary"] = result[slot]
+		# A "one_only" weapon (the side blades) can only be carried once.
+		if result["primary"] == result["secondary"] and bool(GameData.get_entry("weapons", result["primary"]).get("one_only", false)):
+			result["secondary"] = DEFAULT["secondary"]
 		# The pilot's weapon upgrades travel with the loadout (the server checks them against the
 		# levels each weapon has really reached before the mech is built).
 		var upgrades := WeaponUpgrades.clean(choice.get("upgrades"))

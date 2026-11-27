@@ -202,6 +202,15 @@ func _physics_process(delta: float) -> void:
 		if shooter != null and is_instance_valid(shooter):
 			query.exclude = shooter.own_rids()
 		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		# An energy shield in the way: the shot bursts on it, harmlessly for the mech behind it.
+		var shield: Array = Mech.shield_along(get_tree(), from, hit["position"] if not hit.is_empty() else to, shooter if is_instance_valid(shooter) else null)
+		if not shield.is_empty():
+			global_position = shield[1]
+			Countermeasures.show_effect(get_parent(), "shield_hit", global_position, Vector3.ZERO)
+			if is_instance_valid(shooter):
+				shooter.countermeasure_used.emit("shield_hit", global_position, Vector3.ZERO)
+			_blast(null)
+			return
 		if not hit.is_empty():
 			global_position = hit["position"]
 			_impact(hit["collider"])
@@ -332,7 +341,10 @@ func _impact(collider: Object) -> void:
 	var direct: Mech = null
 	if collider is Node and collider.has_meta("part_id"):
 		direct = collider.get_meta("mech")
-		if is_instance_valid(direct) and shooter != null:
+		var from_side := global_position - velocity.normalized() * 4.0
+		if is_instance_valid(direct) and direct.shield_covers(from_side):
+			pass  # came in from in front of its shield: stopped (the blast below spares it too)
+		elif is_instance_valid(direct) and shooter != null:
 			if kill:
 				direct.take_kill(shooter, weapon_id)
 			elif knockout:
@@ -351,6 +363,8 @@ func _blast(direct: Mech) -> void:
 			var other := node as Mech
 			if other == null or other == direct or other == shooter or other.is_dead() or other.remote_mode:
 				continue
+			if other.shield_covers(global_position):
+				continue  # the blast is on the far side of its shield
 			var near := other.nearest_part(global_position)
 			var distance := float(near[1])
 			if distance < splash_radius:

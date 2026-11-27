@@ -2,6 +2,20 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.20.0
+
+- **Side Blades (new weapon).**
+  - A long blade sticks out of each side of the mech. Fire to slash both ways at once.
+  - Any enemy alongside within reach is hit, and the part the blade lands on is put out of action in one hit. A head hit knocks the pilot out.
+  - The blades go in either weapon slot, once, so you keep a gun in the other. Computer pilots with blades close in and slash as they pass.
+- **Energy Shield (new equipment).**
+  - Press F to raise a curved shield across your front, facing where you aim.
+  - Shots, rockets, blasts and melee strikes from in front of it do nothing. From the sides and behind, everything gets through.
+  - Ram an enemy with the shield up and it takes a melee hit and is shoved back.
+  - The shield lasts up to 5 seconds (press F again to drop it early), then needs 8 seconds to recharge.
+- **The Booster is now the Thruster.** Press F for a hard charge of about 30 m in half a second in the direction you are moving (straight ahead if you are standing still). It works for flyers too. You get 5 charges a life, 2.5 s apart. It no longer adds 10% top speed.
+- **The Flak Cannon is gone.** A saved loadout that had it gets the Rocket Pod instead. The Flak Burst stays.
+
 ## 0.19.0
 
 - **Map editor.** Build your own maps from blocks on a grid, in the style of a racing game's track editor: **Map editor** at the foot of the main menu.

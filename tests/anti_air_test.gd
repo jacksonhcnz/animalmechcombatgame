@@ -1,7 +1,7 @@
 extends SceneTree
-## The anti-air guns: the flak cannon fires a wide spread of shells that burst near enemies, the
-## AA gun fires very fast but barely scratches heavy armour, so it is for shooting down flyers. Also
-## the shotgun, which fires a tight cluster of pellets.
+## The anti-air guns: a pellet gun whose proximity-fused shells burst near enemies (as the removed
+## flak cannon's did), and the AA gun, which fires very fast but barely scratches heavy armour, so it
+## is for shooting down flyers. Also the shotgun, which fires a tight cluster of pellets.
 
 var _checks := 0
 var _failures := 0
@@ -50,15 +50,17 @@ func _run() -> void:
 
 	# Both are loadout choices for any mech.
 	for mech_id in ["lion", "velociraptor", "pterodactyl"]:
-		_check(Loadout.options("secondary", mech_id).has("flak_cannon"), "%s can carry the flak cannon" % mech_id)
+		_check(not Loadout.options("secondary", mech_id).has("flak_cannon"), "the flak cannon is gone from %s's choices" % mech_id)
 		_check(Loadout.options("primary", mech_id).has("aa_gun"), "%s can carry the AA gun" % mech_id)
-	var flak := GameData.get_entry("weapons", "flak_cannon")
+	# The flak cannon is gone, but a gun like it still tests the pellets and the proximity fuse.
+	var flak := {"id": "test_flak", "kind": "ranged", "slot": "secondary", "damage": 5.0, "pellets": 9, "range": 320.0, "fire_interval": 1.5,
+		"ammo": 36, "magazine": 6, "reload_time": 3.5, "spread_deg": 6.0, "muzzle": 2.0, "tracer_color": "#ffb347",
+		"projectile": {"model": "pellet", "speed": 230.0, "splash_radius": 5.0, "splash_damage": 5.0, "proximity": 4.0}}
 	var aa := GameData.get_entry("weapons", "aa_gun")
 	var autocannon := GameData.get_entry("weapons", "autocannon")
 	_check(float(aa["fire_interval"]) < float(GameData.get_entry("weapons", "machine_gun")["fire_interval"]), "the AA gun fires faster than anything else")
-	_check(float(flak["fire_interval"]) > float(autocannon["fire_interval"]) * 5.0, "the flak cannon fires slowly")
 
-	# The flak cannon: one pull of the trigger, a wide spread of shells.
+	# A pellet gun: one pull of the trigger, a wide spread of shells.
 	var weapon: WeaponState
 	for w in player.weapons:
 		if w.slot() == "secondary":
@@ -158,7 +160,7 @@ func _run() -> void:
 		for b in pellets:
 			cone = maxf(cone, rad_to_deg(a.angle_to(b)))
 	_check(cone > 0.5 and cone <= float(shotgun["spread_deg"]) * 2.0 + 0.01, "the pellets spread, but tightly (%.1f° across)" % cone)
-	_check(float(shotgun["spread_deg"]) < float(flak["spread_deg"]) * 0.5, "a much tighter spread than the flak cannon")
+	_check(float(shotgun["spread_deg"]) < float(flak["spread_deg"]) * 0.5, "a much tighter spread than a flak-style pellet gun")
 	var close := float(shotgun["damage"]) * float(shotgun["pellets"]) / float(shotgun["fire_interval"])
 	_check(close >= float(autocannon["damage"]) / float(autocannon["fire_interval"]) * 0.9, "up close, with every pellet hitting, it keeps up with the autocannon (%.0f a second)" % close)
 
