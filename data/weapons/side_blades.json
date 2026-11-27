@@ -2,7 +2,7 @@
 	"id": "side_blades",
 	"sound": "claw_strike",
 	"name": "Side Blades",
-	"description": "A katana on each side of the mech. Press fire to swing them out (or fold them back along the flanks); while they are out, any enemy a blade touches is cut, and the part it touches is put out of action in one hit (a head hit knocks the pilot out). Fits either weapon slot, once.",
+	"description": "A katana blade on each side of the mech. Hold fire to swing them out; let go and they fold back along the flanks. While they are out, any enemy a blade touches is cut, and the part it touches is put out of action in one hit (a head hit knocks the pilot out). Fits either weapon slot, once.",
 	"kind": "melee",
 	"slot": "primary",
 	"one_only": true,

@@ -159,7 +159,7 @@ var shield_left: float = 0.0
 var shield_recharge: float = 0.0
 var _shield_rammed: Array = []
 var _shield_mesh: MeshInstance3D
-## The Side Blades: whether they are out, how far they have swung out (0 folded, 1 out), the two
+## The Side Blades: whether they are out (while their button is held), how far they have swung out (0 folded, 1 out), the two
 ## katanas (left, right) and when each enemy was last cut (msec), so a blade resting on it does not
 ## cut it every frame.
 var blades_out: bool = false
@@ -1083,9 +1083,17 @@ func _handle_fire(delta: float) -> void:
 					# Equipment that is a weapon (the pterodactyl's Air Bomb) drops on F.
 					wanted = controls.use_equipment and weapon.is_bomb()
 		var usable := weapon.ready_to_fire() and weapon.has_ammo(rules) and damage.mount_online(weapon.mount_id)
-		if weapon.def.has("blades") or weapon.def.has("shield"):
-			# Switched, not fired: each press swings the blades out or folds them away, or raises
-			# or drops the shield.
+		if weapon.def.has("blades"):
+			# Held, not fired: the blades are out while the button is down, folded when it is let go.
+			var out := wanted and not _dead and damage.mount_online(weapon.mount_id)
+			if out != blades_out:
+				blades_out = out
+				_blade_cuts.clear()
+				if out:
+					_weapon_sound(weapon)
+			continue
+		if weapon.def.has("shield"):
+			# Switched, not fired: each press raises or drops the shield.
 			var pressed := wanted and not weapon.button_was_down
 			weapon.button_was_down = wanted
 			if pressed and not _dead and damage.mount_online(weapon.mount_id):
@@ -1586,7 +1594,7 @@ func _build_guns(palette: Dictionary) -> void:
 		_build_visual(mount["part"], gun, weapon_def["visual"], palette)
 		_guns[mount["id"]] = gun
 		if weapon_def.has("blades"):
-			_build_katanas(gun, weapon_def["blades"], palette)
+			_build_katanas(gun, weapon_def["blades"])
 
 
 ## Builds the shaped pieces of a part (see data/README.md, "visual").
@@ -1928,13 +1936,9 @@ func shield_up() -> bool:
 	return shield_left > 0.0 and not _dead
 
 
-## A shield or blades weapon's button was pressed.
+## The shield's button was pressed.
 func _toggle(weapon: WeaponState) -> void:
-	if weapon.def.has("blades"):
-		blades_out = not blades_out
-		_blade_cuts.clear()
-		_weapon_sound(weapon)
-	elif weapon.def.has("shield"):
+	if weapon.def.has("shield"):
 		if shield_up():
 			drop_shield()
 		elif shield_recharge <= 0.0:
@@ -2187,7 +2191,7 @@ func _build_shield_mesh() -> MeshInstance3D:
 
 ## A katana on each side: a pivot in the blade housing with the sword on it, pointing out (+x on the
 ## right, -x on the left) when unfolded.
-func _build_katanas(gun: Node3D, settings: Dictionary, palette: Dictionary) -> void:
+func _build_katanas(gun: Node3D, settings: Dictionary) -> void:
 	var length := float(settings.get("length", 5.4))
 	var pivot_x := float(settings.get("pivot_x", 1.9))
 	for side in [-1.0, 1.0]:
@@ -2196,7 +2200,7 @@ func _build_katanas(gun: Node3D, settings: Dictionary, palette: Dictionary) -> v
 		pivot.position = Vector3(side * pivot_x, 0.33, 0.0)
 		gun.add_child(pivot)
 		var sword := MeshInstance3D.new()
-		sword.mesh = _katana_mesh(length, palette)
+		sword.mesh = _katana_mesh(length)
 		sword.scale = Vector3(side, 1.0, 1.0)  # the left one is the right one mirrored
 		# Turned about its length so the cutting edge faces forward (and the curve sweeps back);
 		# folded along the flank, the edge faces out.
@@ -2206,22 +2210,13 @@ func _build_katanas(gun: Node3D, settings: Dictionary, palette: Dictionary) -> v
 	_pose_katanas()
 
 
-## A katana along +x from its guard: a wrapped grip behind (-x), the guard, then a long slim
-## blade curving toward its back (+y) near the tip, a bright edge along its underside and an
-## angled point.
-static func _katana_mesh(length: float, palette: Dictionary) -> ArrayMesh:
+## A katana blade along +x from the housing (no grip or guard): long and slim, curving toward its
+## back (+y) near the tip, with a bright edge along its underside and an angled point.
+static func _katana_mesh(length: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var steel := Color("#cfd6dc")
 	var edge := Color("#f4f7f9")
-	var wrap := Color(palette.get("dark", "#2b2b30"))
-	var guard := Color("#b08d3a")
-	# Grip and pommel.
-	_katana_box(surface, Vector3(-1.2, -0.11, -0.09), Vector3(-0.08, 0.11, 0.09), wrap)
-	_katana_box(surface, Vector3(-1.3, -0.13, -0.11), Vector3(-1.2, 0.13, 0.11), guard)
-	# Guard (tsuba) and collar.
-	_katana_box(surface, Vector3(-0.08, -0.3, -0.3), Vector3(0.04, 0.3, 0.3), guard)
-	_katana_box(surface, Vector3(0.04, -0.12, -0.06), Vector3(0.22, 0.14, 0.06), guard.lightened(0.2))
 	# The blade, in segments bending toward its back edge, mostly toward the tip (seen from above
 	# when it is out, it runs straight out to the side and sweeps back at the end).
 	var segments := 10
@@ -2241,10 +2236,6 @@ static func _katana_mesh(length: float, palette: Dictionary) -> ArrayMesh:
 		# The hardened edge (hamon) along the underside.
 		_katana_slab(surface, x0, x1, y0 - h0 * 0.35, y0 - h0 * 0.12, y1 - h1 * 0.35, y1 - h1 * 0.12, 0.055, edge)
 	return surface.commit()
-
-
-static func _katana_box(surface: SurfaceTool, lo: Vector3, hi: Vector3, color: Color) -> void:
-	_katana_slab(surface, lo.x, hi.x, lo.y, hi.y, lo.y, hi.y, (hi.z - lo.z) * 0.5, color)
 
 
 ## A flat-sided slab from x0 to x1, its bottom and top edges going from (b0, t0) to (b1, t1), `half`

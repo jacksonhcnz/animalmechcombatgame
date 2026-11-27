@@ -2,6 +2,11 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.20.4
+
+- **Side Blades: hold to use.** The blades are out only while you hold the fire button, and fold away along the flanks as soon as you let go.
+- **The katanas are just blades now.** The grips and guards are gone; the blades come straight out of the housings.
+
 ## 0.20.3
 
 - **The katanas sweep back.** Swung out, each Side Blade now points straight out to the side instead of angling forward, and its curve is stronger, so near the tip it sweeps back toward the tail.

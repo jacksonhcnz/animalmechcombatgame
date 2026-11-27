@@ -1,6 +1,6 @@
 extends SceneTree
-## Close combat gear: the Thruster's charge, the Side Blades (katanas that fold away, and while they
-## are out knock out whatever part of an enemy they touch) and the Energy Shield (a teardrop across
+## Close combat gear: the Thruster's charge, the Side Blades (katana blades held out with the fire
+## button and folded away otherwise; while they are out they knock out whatever part of an enemy they touch) and the Energy Shield (a teardrop across
 ## the front, on a weapon button, that stops shots, blasts and blades for up to 5 s and rams whoever
 ## it touches). Also that the flak cannon and flak burst are gone. Run with:
 ##   godot --headless --path . --script tests/close_combat_test.gd
@@ -163,8 +163,9 @@ func _test_blades() -> void:
 	# Right alongside: 6 m off the slicer's right flank.
 	victim.global_position = slicer.global_position + slicer.global_transform.basis.x.normalized() * 6.0
 	await _frames(5)
-	await _press(slicer, "primary")
-	_check(slicer.blades_out, "fire swings them out")
+	slicer.controls.fire_primary = true
+	await _frames(2)
+	_check(slicer.blades_out, "holding fire swings them out")
 	await _frames(40)
 	_check(slicer.blades_unfold == 1.0, "they are all the way out")
 	var knocked := _knocked(victim)
@@ -172,9 +173,9 @@ func _test_blades() -> void:
 	_check(is_equal_approx(far.damage.total_ratio(), far_before), "an enemy well ahead is not touched")
 	var lines := slicer.blade_lines()
 	_check(lines.size() == 2 and absf((lines[1][1] - lines[1][0]).normalized().dot(slicer.global_transform.basis.x)) > 0.9, "out, the blades point to the sides")
-	await _press(slicer, "primary")
+	slicer.controls.fire_primary = false
 	await _frames(40)
-	_check(not slicer.blades_out and slicer.blades_unfold == 0.0 and slicer.blade_lines().is_empty(), "fire again folds them away")
+	_check(not slicer.blades_out and slicer.blades_unfold == 0.0 and slicer.blade_lines().is_empty(), "letting go folds them away")
 	victim.queue_free()
 	var second := _make("velociraptor", {"primary": "autocannon", "secondary": "rocket_pod", "equipment": "none"}, 3, Vector3(-6.0, 0.0, 0.0))
 	await _frames(20)
@@ -268,10 +269,11 @@ func _test_shield() -> void:
 	_aim(guard, slicer.shield_center())
 	await _press(guard, "secondary")
 	var guard_before := guard.damage.total_ratio()
-	await _press(slicer, "primary")
+	slicer.controls.fire_primary = true
 	await _frames(40)
 	_check(slicer.blades_unfold == 1.0, "the blades are out against the shield")
 	_check(is_equal_approx(guard.damage.total_ratio(), guard_before), "a blade against the front of a shield does nothing")
+	slicer.controls.fire_primary = false
 	guard.queue_free()
 	slicer.queue_free()
 	await _frames(2)

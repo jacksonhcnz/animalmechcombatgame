@@ -484,7 +484,7 @@ func _switched_text() -> String:
 			else:
 				lines.append("Shield ready [%s]" % button)
 		elif weapon.def.has("blades"):
-			lines.append("Blades %s  [%s]" % ["OUT" if _mech.blades_out else "folded", button])
+			lines.append("Blades %s  [hold %s]" % ["OUT" if _mech.blades_out else "folded", button])
 	return "\n".join(lines)
 
 
