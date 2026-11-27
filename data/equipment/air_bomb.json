@@ -1,0 +1,10 @@
+{
+	"id": "air_bomb",
+	"name": "Air Bomb",
+	"description": "Pterodactyl only. Carries the bomb bay under the keel: press F to drop a bomb, which falls with the plane's speed and lands on the orange sight with a big blast. 8 bombs, 4 a load.",
+	"weight": 0.0,
+	"mechs": [
+		"pterodactyl"
+	],
+	"weapon": "air_bomb"
+}

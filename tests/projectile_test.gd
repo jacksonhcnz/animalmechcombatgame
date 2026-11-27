@@ -203,6 +203,16 @@ func _test_flak_hold_and_release() -> void:
 
 
 func _test_bomb() -> void:
+	# Without the Air Bomb equipment the pterodactyl carries no bomb.
+	LoadoutStore.path = "user://projectile_test_loadouts.json"
+	LoadoutStore.reset()
+	LoadoutStore.save_slot("pterodactyl", 0, "Plain", {"primary": "autocannon", "secondary": "rocket_pod", "equipment": "none", "perk": "none"})
+	LoadoutStore.set_active("pterodactyl", 0)
+	_range.start("pterodactyl", "standard")
+	await _frames(5)
+	_check(not _range.player.weapons.any(func(w: WeaponState) -> bool: return w.is_bomb()), "no bomb without the Air Bomb equipment")
+	_check(Loadout.options("equipment", "pterodactyl").has("air_bomb") and not Loadout.options("equipment", "lion").has("air_bomb") and not Loadout.options("equipment", "velociraptor").has("air_bomb"), "the Air Bomb is equipment for the pterodactyl only")
+	LoadoutStore.save_slot("pterodactyl", 0, "Bomber", {"primary": "autocannon", "secondary": "rocket_pod", "equipment": "air_bomb", "perk": "none"})
 	_range.start("pterodactyl", "standard")
 	await _frames(10)
 	var pterodactyl: Mech = _range.player
@@ -211,9 +221,9 @@ func _test_bomb() -> void:
 	var target: Mech = _range.targets[0]
 	var bomb: WeaponState
 	for w in pterodactyl.weapons:
-		if w.slot() == "bomb":
+		if w.is_bomb():
 			bomb = w
-	_check(bomb != null and bomb.def["id"] == "air_bomb", "the pterodactyl carries an air bomb on its own slot")
+	_check(bomb != null and bomb.def["id"] == "air_bomb" and bomb.slot() == "equipment", "with the Air Bomb equipment the pterodactyl carries the bomb")
 	_check(not Loadout.options("primary").has("air_bomb") and not Loadout.options("secondary").has("air_bomb"), "the bomb is not a loadout choice")
 	pterodactyl.global_position = Vector3(target.global_position.x, 45.0, target.global_position.z + 140.0)
 	pterodactyl.rotation = Vector3.ZERO
@@ -225,10 +235,10 @@ func _test_bomb() -> void:
 	pterodactyl.projectile_launched.connect(func(info: Dictionary) -> void: seen.append(info))
 	target.global_position = Vector3(spot.x, 0.5, spot.z)
 	var before: float = target.damage.total_ratio()
-	pterodactyl.controls.fire_bomb = true
+	pterodactyl.controls.use_equipment = true
 	await physics_frame
-	pterodactyl.controls.fire_bomb = false
-	_check(seen.size() == 1 and seen[0]["model"] == "bomb", "firing drops a bomb")
+	pterodactyl.controls.use_equipment = false
+	_check(seen.size() == 1 and seen[0]["model"] == "bomb", "F (use equipment) drops a bomb")
 	_check(absf((seen[0]["vel"] as Vector3).z + 40.0) < 3.0 and (seen[0]["vel"] as Vector3).y < 0.0, "the bomb carries the plane's speed and starts to fall")
 	await _frames(200)
 	_check(target.damage.total_ratio() < before, "the bomb lands where the sight showed and its blast hurts the mech there")

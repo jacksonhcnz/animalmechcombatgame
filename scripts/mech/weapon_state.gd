@@ -52,6 +52,11 @@ func is_scoped() -> bool:
 	return def.has("scope")
 
 
+## True for a bomb: dropped from a flyer rather than aimed (the pterodactyl's Air Bomb equipment).
+func is_bomb() -> bool:
+	return bool(def.get("projectile", {}).get("drop", false))
+
+
 func is_melee() -> bool:
 	return def.get("kind", "ranged") == "melee"
 

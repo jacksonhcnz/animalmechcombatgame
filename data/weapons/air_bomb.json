@@ -3,7 +3,7 @@
 	"sound": "air_bomb_drop",
 	"sound_burst": "air_bomb_burst",
 	"name": "Air Bomb",
-	"description": "Pterodactyl bomb: drops straight down with a big blast.",
+	"description": "Pterodactyl only equipment. Press F to drop a bomb: it falls with the plane's speed and lands on the orange sight, with a big blast.",
 	"upgrades": [
 		[{"id": "extra_bomb", "name": "Extra bomb", "changes": [{"stat": "magazine", "add": 1}]}, {"id": "quick_reload", "name": "Quick reload", "changes": [{"stat": "reload_time", "mult": 0.8}]}],
 		[{"id": "big_blast", "name": "Big blast", "changes": [{"stat": "projectile.splash_radius", "mult": 1.15}]}, {"id": "heavy_bomb", "name": "Heavy bomb", "changes": [{"stat": "projectile.splash_damage", "mult": 1.15}]}],
@@ -12,7 +12,18 @@
 		[{"id": "heavy_payload", "name": "Heavy payload", "changes": [{"stat": "projectile.splash_damage", "mult": 1.12}]}, {"id": "quick_reload_ii", "name": "Quick reload II", "changes": [{"stat": "reload_time", "mult": 0.85}]}]
 	],
 	"kind": "ranged",
-	"slot": "bomb",
+	"slot": "equipment",
+	"mechs": [
+		"pterodactyl"
+	],
+	"mount": {
+		"part": "keel",
+		"gun_offset": [
+			0.0,
+			-0.75,
+			0.0
+		]
+	},
 	"damage": 60.0,
 	"range": 400.0,
 	"fire_interval": 1.2,

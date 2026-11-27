@@ -190,6 +190,9 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 		var mech_id := mechs[rng.randi() % mechs.size()]
 		var slot := _add_slot(-(i + 1), "Bot %s" % names[i], mech_id)
 		slot.loadout = Loadout.default_loadout()
+		# A computer pterodactyl takes its Air Bomb (equipment only it can carry).
+		if Loadout.options("equipment", mech_id).has("air_bomb"):
+			slot.loadout["equipment"] = "air_bomb"
 		slot.pilot = AiPilot.new(level)
 		slot.pilot.grid = grid
 	# Each side starts together, on opposite sides of the ring.

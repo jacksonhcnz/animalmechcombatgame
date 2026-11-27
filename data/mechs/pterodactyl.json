@@ -63,7 +63,10 @@
 		"sway_roll_deg": 7.0,
 		"perch_lift_m": 0.55
 	},
-	"fall_parts": ["talon_l", "torso"],
+	"fall_parts": [
+		"talon_l",
+		"torso"
+	],
 	"parts": [
 		{
 			"id": "torso",
@@ -3821,16 +3824,6 @@
 			"id": "gun_r",
 			"part": "pod_r",
 			"weapon": "rocket_pod"
-		},
-		{
-			"id": "bomb_bay",
-			"part": "keel",
-			"weapon": "air_bomb",
-			"gun_offset": [
-				0.0,
-				-0.75,
-				0.0
-			]
 		},
 		{
 			"id": "talon",

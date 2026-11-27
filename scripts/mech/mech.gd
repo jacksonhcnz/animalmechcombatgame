@@ -1049,8 +1049,9 @@ func _handle_fire(delta: float) -> void:
 					wanted = controls.fire_secondary
 				"melee":
 					wanted = controls.fire_melee
-				"bomb":
-					wanted = controls.fire_bomb
+				"equipment":
+					# Equipment that is a weapon (the pterodactyl's Air Bomb) drops on F.
+					wanted = controls.use_equipment and weapon.is_bomb()
 		var usable := weapon.ready_to_fire() and weapon.has_ammo(rules) and damage.mount_online(weapon.mount_id)
 		if weapon.is_scoped():
 			# With the scope up, clicking either fire button fires at once (if the tail is on the

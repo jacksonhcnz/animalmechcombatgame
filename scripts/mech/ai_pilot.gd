@@ -368,7 +368,7 @@ func _aim_point(mech: Mech, weapon: WeaponState) -> Vector3:
 ## The weapon that decides how it aims: the first ranged one that is not the sniper rifle.
 func _main_weapon(mech: Mech) -> WeaponState:
 	for weapon in mech.weapons:
-		if not weapon.is_melee() and not weapon.is_scoped() and weapon.slot() != "bomb":
+		if not weapon.is_melee() and not weapon.is_scoped() and not weapon.is_bomb():
 			return weapon
 	return null
 
@@ -376,7 +376,7 @@ func _main_weapon(mech: Mech) -> WeaponState:
 func _longest_range(mech: Mech) -> float:
 	var best := 0.0
 	for weapon in mech.weapons:
-		if not weapon.is_melee() and weapon.slot() != "bomb":
+		if not weapon.is_melee() and not weapon.is_bomb():
 			best = maxf(best, float(weapon.def.get("range", 0.0)))
 	return best
 
@@ -442,7 +442,7 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 	_seen_for = _seen_for + delta if clear else 0.0
 	var ready := _seen_for >= float(level["reaction"])
 	for weapon_state: WeaponState in mech.weapons:
-		if weapon_state.is_scoped() or weapon_state.slot() == "bomb":
+		if weapon_state.is_scoped() or weapon_state.is_bomb():
 			continue
 		var reach := float(weapon_state.def.get("range", 0.0)) * float(level["fire_range"])
 		if weapon_state.is_melee():
@@ -552,9 +552,9 @@ func _fly(mech: Mech, c: MechControls, delta: float) -> void:
 	for weapon_state: WeaponState in mech.weapons:
 		if weapon_state.is_scoped():
 			continue
-		if weapon_state.slot() == "bomb":
+		if weapon_state.is_bomb():
 			if not _target.is_flying() and distance < 22.0 and origin.y > 12.0:
-				c.fire_bomb = true
+				c.use_equipment = true
 			continue
 		if weapon_state.is_melee():
 			if distance < MELEE_REACH:

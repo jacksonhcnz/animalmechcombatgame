@@ -309,7 +309,7 @@ func _update_bomb_sight() -> void:
 	if camera == null:
 		return
 	for weapon in _mech.weapons:
-		if weapon.slot() != "bomb" or not _mech.damage.mount_online(weapon.mount_id):
+		if not weapon.is_bomb() or not _mech.damage.mount_online(weapon.mount_id):
 			continue
 		var spot: Variant = _mech.predict_drop(weapon)
 		if spot == null or camera.is_position_behind(spot):

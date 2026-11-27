@@ -85,7 +85,7 @@ Space is boost for a flyer instead of Shift being a sprint: `boost_speed_mult` (
 
 ## Air bomb
 
-The pterodactyl's belly rack carries an air bomb (`weapons/air_bomb.json`, weapon `slot` `bomb`, fired with B or the d-pad down). A weapon on the `bomb` slot has its own button and is not offered in the loadout screen. Its `projectile` has `"drop": true`: it is not aimed, it leaves with the mech's own velocity (plus `speed` straight down) and falls on an arc under `gravity`, bursting where it lands (`splash_radius`, `splash_damage`). An orange marker on the HUD shows where a bomb dropped now would land.
+The Air Bomb is equipment for the pterodactyl only (`equipment/air_bomb.json`, which carries the weapon `weapons/air_bomb.json`, like the raptor's Sniper Rifle): chosen in the loadout's equipment slot, it hangs under the keel (the weapon's `mount`) and drops with the Use equipment button (F, controller X). Its `projectile` has `"drop": true`: it is not aimed, it leaves with the mech's own velocity (plus `speed` straight down) and falls on an arc under `gravity`, bursting where it lands (`splash_radius`, `splash_damage`). An orange marker on the HUD shows where a bomb dropped now would land.
 
 ## Ion cannon
 
