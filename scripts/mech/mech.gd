@@ -2207,7 +2207,8 @@ func _build_katanas(gun: Node3D, settings: Dictionary, palette: Dictionary) -> v
 
 
 ## A katana along +x from its guard: a wrapped grip behind (-x), the guard, then a long slim
-## blade with a gentle upward curve, a bright edge along its underside and an angled point.
+## blade curving toward its back (+y) near the tip, a bright edge along its underside and an
+## angled point.
 static func _katana_mesh(length: float, palette: Dictionary) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2221,16 +2222,17 @@ static func _katana_mesh(length: float, palette: Dictionary) -> ArrayMesh:
 	# Guard (tsuba) and collar.
 	_katana_box(surface, Vector3(-0.08, -0.3, -0.3), Vector3(0.04, 0.3, 0.3), guard)
 	_katana_box(surface, Vector3(0.04, -0.12, -0.06), Vector3(0.22, 0.14, 0.06), guard.lightened(0.2))
-	# The blade, in segments rising along a gentle curve.
-	var segments := 8
-	var curve := length * 0.045
+	# The blade, in segments bending toward its back edge, mostly toward the tip (seen from above
+	# when it is out, it runs straight out to the side and sweeps back at the end).
+	var segments := 10
+	var curve := length * 0.13
 	for k in segments:
 		var t0 := float(k) / segments
 		var t1 := float(k + 1) / segments
 		var x0 := 0.22 + t0 * length
 		var x1 := 0.22 + t1 * length
-		var y0 := curve * t0 * t0
-		var y1 := curve * t1 * t1
+		var y0 := curve * pow(t0, 2.6)
+		var y1 := curve * pow(t1, 2.6)
 		var h0 := lerpf(0.34, 0.26, t0)
 		var h1 := lerpf(0.34, 0.26, t1)
 		if k == segments - 1:
@@ -2276,7 +2278,8 @@ func _blade_settings() -> Dictionary:
 	return {}
 
 
-## Folded, each katana lies back along the flank; out, it points sideways, a little forward.
+## Folded, each katana lies back along the flank; out, it points straight out to the side
+## (`out_deg` turns it forward, or back if below 0).
 func _pose_katanas() -> void:
 	var out := deg_to_rad(float(_blade_settings().get("out_deg", 8.0)))
 	var eased := blades_unfold * blades_unfold * (3.0 - 2.0 * blades_unfold)

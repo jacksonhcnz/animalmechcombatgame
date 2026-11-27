@@ -6,7 +6,7 @@
 	"kind": "melee",
 	"slot": "primary",
 	"one_only": true,
-	"blades": {"pivot_x": 1.9, "length": 5.4, "touch": 2.0, "rehit": 1.0, "unfold_time": 0.35, "out_deg": 8.0},
+	"blades": {"pivot_x": 1.9, "length": 5.4, "touch": 2.0, "rehit": 1.0, "unfold_time": 0.35, "out_deg": 0.0},
 	"knockout": true,
 	"damage": 40.0,
 	"range": 7.5,
