@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.17.0
+
+- **Removed the Open field, Archipelago and Canyon maps.** Two maps are left: **Mesa Basin** and **Crater Town**.
+- **Standard Match** (the default when hosting) is now played on Crater Town instead of the Canyon.
+- Matches you host now use the map picked on the main menu, whatever the rules (before, the free-for-all rules always used the open field).
+- A dedicated server whose `server.cfg` still says `MAP=canyon`, `archipelago` or `field` should be changed to `MAP=crater_town` or `MAP=mesa_basin`.
+
 ## 0.16.0
 
 - **The Air Bomb is now equipment for the Pterodactyl**, like the Velociraptor's Sniper Rifle. Pick it in the loadout's Equipment slot and it hangs under the keel; press **F** (controller X) to drop a bomb, with the same orange sight showing where it will land. Without it, the Pterodactyl carries no bomb and can take other equipment (Flares, Smoke Screen, a Targeting Computer...) instead. The B key no longer drops bombs. Computer pilots flying a Pterodactyl still carry the bomb.

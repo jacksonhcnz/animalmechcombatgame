@@ -29,7 +29,7 @@ Edit `server.cfg`:
 | `PORT` | The UDP port the desktop game connects to | 7777 |
 | `BROWSER_PORT` | The TCP port the game in a browser connects to (empty: the same number as `PORT`) | (same as `PORT`) |
 | `MAX_PLAYERS` | How many can join, 2 to 8 | 8 |
-| `MAP` | `field`, `canyon`, `archipelago`, `mesa_basin` or `crater_town` | crater_town |
+| `MAP` | `mesa_basin` or `crater_town` | crater_town |
 | `RULESET` | `standard`, `standard_match` (rounds), `arcade`, `hardcore` or `practice` | standard_match |
 
 | `WEB_PORT` | The TCP port of the web site: the browser game and the status page (0 turns it off) | 7878 |
@@ -38,7 +38,7 @@ Edit `server.cfg`:
 | `WEAPON_UPGRADES` | `on`: pilots fight with the weapon upgrades they've earned on this server. `off`: everyone uses plain weapons (XP still counts) | on |
 | `DATA_DIR` | Where the weapon XP is kept (empty: the `data` folder next to `run_server.sh`) | (empty) |
 
-You can also give any of these as options, which win over `server.cfg`: `./run_server.sh --port=7800 --map=canyon`. The server program takes the same options on its own too (`--server-name=`, `--port=`, `--max-players=`, `--map=`, `--ruleset=`, `--web-port=`, `--web-bind=`, `--browser-port=`, `--weapon-upgrades=on|off`, `--data-dir=`, and `--web-root=` for a browser game kept somewhere other than `play/`; the admin password comes from the `AMC_ADMIN_PASSWORD` environment variable, which `run_server.sh` sets, so it never shows in the process list).
+You can also give any of these as options, which win over `server.cfg`: `./run_server.sh --port=7800 --map=mesa_basin`. The server program takes the same options on its own too (`--server-name=`, `--port=`, `--max-players=`, `--map=`, `--ruleset=`, `--web-port=`, `--web-bind=`, `--browser-port=`, `--weapon-upgrades=on|off`, `--data-dir=`, and `--web-root=` for a browser game kept somewhere other than `play/`; the admin password comes from the `AMC_ADMIN_PASSWORD` environment variable, which `run_server.sh` sets, so it never shows in the process list).
 
 ## Play in a web browser
 

@@ -11,7 +11,7 @@
 	"friendly_fire": false,
 	"durability_mult": 1.0,
 	"match_time": 300.0,
-	"map": "canyon",
+	"map": "crater_town",
 	"best_of": 7,
 	"swap_ends": true,
 	"one_life": true

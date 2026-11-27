@@ -127,8 +127,6 @@ func _build_range_card(parent: Control) -> void:
 	var pickers := UiKit.hbox(box, 8)
 	_map_pick = OptionButton.new()
 	_map_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_map_pick.add_item("Open field")
-	_map_pick.set_item_metadata(0, "field")
 	for id in GameData.ids("maps"):
 		_map_pick.add_item(str(GameData.get_entry("maps", id).get("name", id.capitalize())))
 		_map_pick.set_item_metadata(_map_pick.item_count - 1, id)
@@ -310,6 +308,9 @@ func _on_practice(size: int) -> void:
 func _on_host() -> void:
 	_read_choices()
 	LaunchConfig.mode = LaunchConfig.HOST
+	# A hosted match is played on the map chosen in the menu (every ruleset, not just rounds).
+	if _map_pick != null and _map_pick.item_count > 0:
+		LaunchConfig.map = str(_map_pick.get_item_metadata(_map_pick.selected))
 	_start_match()
 
 
