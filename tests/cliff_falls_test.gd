@@ -95,6 +95,14 @@ func _match() -> void:
 	_check(session.rules.map == "cliff_falls", "a match runs on cliff falls")
 	for name in ["Water", "Waterfall", "Pool", "Mist", "River"]:
 		_check(scene.find_child(name, true, false) != null, "the %s is built" % name.to_lower())
+	var trees := scene.find_child("BoundaryTrees", true, false) as MeshInstance3D
+	_check(trees != null and trees.mesh.get_faces().size() > 3 * 18 * 100, "a ring of trees marks the boundary")
+	var tree_points := trees.mesh.get_faces() if trees != null else PackedVector3Array()
+	var on_ring := true
+	for k in range(0, tree_points.size(), 97):
+		on_ring = on_ring and absf(Vector2(tree_points[k].x, tree_points[k].z).length() - 560.0) < 12.0
+	_check(on_ring, "the trees stand on the boundary line")
+	_check(trees != null and trees.get_children().is_empty() and not (trees.get_parent() is CollisionObject3D), "the trees have no collision: mechs pass through")
 	session.press_ready()
 	for i in 60 * 8:
 		await physics_frame

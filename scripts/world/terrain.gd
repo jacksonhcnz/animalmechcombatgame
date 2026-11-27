@@ -399,6 +399,9 @@ static func build(parent: Node3D, map_def: Dictionary) -> Canyon.Grid:
 	for k in grid.buildings.size():
 		_box(positions, normals, colors, faces, grid.buildings[k], Color(building_tones[(k * 7) % building_tones.size()]))
 	_draw_roads(grid, positions, normals, colors)
+	var map_shape := _Shape.new(map_def, grid.half_x(), grid.half_z())
+	if map_shape.flat_beyond:
+		_draw_beyond(grid, map_shape, positions, normals, colors)
 	var rock_tones: Array = _style.get("rock", Canyon.ROCK_TANS)
 	for k in grid.roofs.size():
 		var roof: Array = grid.roofs[k]
@@ -431,9 +434,195 @@ static func build(parent: Node3D, map_def: Dictionary) -> Canyon.Grid:
 	parent.add_child(body)
 	# Rivers, a waterfall and its pool, if the map has them.
 	if map_def.has("rivers") or map_def.has("waterfall"):
-		var water_shape := _Shape.new(map_def, grid.half_x(), grid.half_z())
-		Water.build(parent, grid, map_def, func(x: float) -> float: return water_shape.cliff_lip_z(x) if not water_shape.cliff.is_empty() else 0.0)
+		Water.build(parent, grid, map_def, func(x: float) -> float: return map_shape.cliff_lip_z(x) if not map_shape.cliff.is_empty() else 0.0,
+			func(p: Vector2) -> float: return map_shape.edge_fade(p) if absf(p.x) < grid.half_x() and absf(p.y) < grid.half_z() else 0.0,
+			func(p: Vector2) -> float: return map_shape.cliff_height(p))
+	var boundary: Dictionary = map_def.get("boundary", {})
+	if boundary.has("trees"):
+		_build_tree_ring(parent, grid, map_shape, float(boundary["radius"]), boundary["trees"])
 	return grid
+
+
+## A ring of pine trees along the battle area's boundary, to show where it is. Drawn only: mechs
+## and shots pass straight through them. None on the cliff face, a ramp or a river.
+static func _build_tree_ring(parent: Node3D, grid: Canyon.Grid, shape: _Shape, radius: float, trees: Dictionary) -> void:
+	var spacing := float(trees.get("spacing", 16.0))
+	var low := float(trees.get("min_height", 12.0))
+	var high := float(trees.get("max_height", 20.0))
+	var greens: Array = trees.get("colors", ["#2f6b34", "#3a7d3c", "#28592c"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(trees.get("seed", 17))
+	var positions := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var count := int(TAU * radius / spacing)
+	for k in count:
+		var angle := TAU * (float(k) + rng.randf_range(-0.3, 0.3)) / float(count)
+		var r := radius + rng.randf_range(-3.0, 3.0)
+		var p := Vector2(cos(angle), sin(angle)) * r
+		if absf(p.x) > grid.half_x() - 4.0 or absf(p.y) > grid.half_z() - 4.0:
+			continue
+		if shape.keeps_clear(p, 6.0):
+			continue
+		# Not on the cliff face: the ground must be fairly level under the tree.
+		var ground := grid.height_at(p.x, p.y)
+		var steep := 0.0
+		for d: Vector2 in [Vector2(4, 0), Vector2(-4, 0), Vector2(0, 4), Vector2(0, -4)]:
+			steep = maxf(steep, absf(grid.height_at(p.x + d.x, p.y + d.y) - ground))
+		if steep > 3.0:
+			continue
+		var tall := rng.randf_range(low, high)
+		var green := Color(greens[rng.randi() % greens.size()])
+		_pine(positions, normals, colors, Vector3(p.x, ground - 0.5, p.y), tall, rng.randf() * TAU, green)
+	if positions.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = positions
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh_data := ArrayMesh.new()
+	mesh_data.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mesh := MeshInstance3D.new()
+	mesh.name = "BoundaryTrees"
+	mesh.mesh = mesh_data
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.material_override = material
+	parent.add_child(mesh)
+
+
+## One low-poly pine: a six-sided trunk and three stacked cones of needles, `tall` metres high.
+static func _pine(positions: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, base: Vector3, tall: float, turn: float, green: Color) -> void:
+	var sides := 6
+	var trunk_r := tall * 0.045
+	var trunk_top := tall * 0.3
+	var bark := Color("#5b3f26")
+	for s in sides:
+		var a0 := turn + TAU * s / sides
+		var a1 := turn + TAU * (s + 1) / sides
+		var b0 := base + Vector3(cos(a0), 0.0, sin(a0)) * trunk_r
+		var b1 := base + Vector3(cos(a1), 0.0, sin(a1)) * trunk_r
+		var t0 := b0 + Vector3(0.0, trunk_top, 0.0)
+		var t1 := b1 + Vector3(0.0, trunk_top, 0.0)
+		_tree_triangle(positions, normals, colors, b0, t0, b1, bark, (b0 + b1) * 0.5 - base)
+		_tree_triangle(positions, normals, colors, b1, t0, t1, bark, (b0 + b1) * 0.5 - base)
+	# Three tiers, each narrower and higher, overlapping like a fir.
+	var tiers := [[0.22, 0.62, 0.30], [0.45, 0.85, 0.23], [0.66, 1.0, 0.15]]
+	for t in tiers.size():
+		var tier: Array = tiers[t]
+		var y0 := base.y + tall * float(tier[0])
+		var apex := Vector3(base.x, base.y + tall * float(tier[1]), base.z)
+		var r := tall * float(tier[2])
+		var tone := green.lightened(0.06 * t)
+		for s in sides:
+			var a0 := turn + 0.5 * t + TAU * s / sides
+			var a1 := turn + 0.5 * t + TAU * (s + 1) / sides
+			var e0 := Vector3(base.x + cos(a0) * r, y0, base.z + sin(a0) * r)
+			var e1 := Vector3(base.x + cos(a1) * r, y0, base.z + sin(a1) * r)
+			_tree_triangle(positions, normals, colors, e0, apex, e1, tone, Vector3((e0 + e1).x * 0.5 - base.x, r * 0.3, (e0 + e1).z * 0.5 - base.z))
+			# The underside, so the tier does not look hollow from below.
+			_tree_triangle(positions, normals, colors, e0, e1, Vector3(base.x, y0, base.z), tone.darkened(0.35), Vector3.DOWN)
+
+
+## A flat-shaded triangle, its normal turned to face `out` (away from the tree's middle, or down).
+static func _tree_triangle(positions: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, a: Vector3, b: Vector3, c: Vector3, color: Color, out := Vector3.ZERO) -> void:
+	var normal := (b - a).cross(c - a).normalized()
+	if normal.dot(out) < 0.0:
+		normal = -normal
+	positions.append_array([a, b, c])
+	normals.append_array([normal, normal, normal])
+	colors.append_array([color, color, color])
+
+
+## How far the land beyond a "flat" map's sides is drawn.
+const BEYOND := 2900.0
+const BEYOND_TILE := 100.0
+
+
+## The land beyond the map's sides, carrying on flat to the horizon in big patchwork squares (drawn
+## only: the map's invisible walls keep everything in). A cliff across the map runs on out to the
+## horizon at the same height.
+static func _draw_beyond(grid: Canyon.Grid, shape: _Shape, positions: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray) -> void:
+	var hx := grid.half_x()
+	var hz := grid.half_z()
+	var low_tones: Array = _style.get("floor", Canyon.FLOOR_GREENS)
+	var high_tones: Array = _style.get("high", Canyon.TOP_GREENS)
+	var rock: Array = _style.get("rock", Canyon.ROCK_TANS)
+	var cliff := not shape.cliff.is_empty()
+	var tall: float = float(shape.cliff["height"]) if cliff else 0.0
+	var line_z: float = float(shape.cliff["z"]) if cliff else 0.0
+	var run: float = float(shape.cliff["run"]) if cliff else 0.0
+	var north_high: bool = bool(shape.cliff["north"]) if cliff else true
+	var count := int(ceil(BEYOND / BEYOND_TILE))
+	for j in range(-count, count):
+		for i in range(-count, count):
+			var x0 := float(i) * BEYOND_TILE
+			var z0 := float(j) * BEYOND_TILE
+			var x1 := x0 + BEYOND_TILE
+			var z1 := z0 + BEYOND_TILE
+			# Skip what the map itself covers; trim squares that straddle its sides.
+			if x0 >= -hx and x1 <= hx and z0 >= -hz and z1 <= hz:
+				continue
+			var pieces: Array = [[x0, z0, x1, z1]]
+			if x1 > -hx and x0 < hx and z1 > -hz and z0 < hz:
+				pieces = _outside_pieces(x0, z0, x1, z1, hx, hz)
+			for piece: Array in pieces:
+				# Split by the cliff into high and low parts, with its face between.
+				var a: float = piece[1]
+				var b: float = piece[3]
+				var cuts: Array = [[a, b]]
+				if cliff and a < line_z + run * 0.5 and b > line_z - run * 0.5:
+					cuts = [[a, line_z - run * 0.5], [line_z + run * 0.5, b]]
+					_beyond_face(positions, normals, colors, piece[0], piece[2], line_z, run, tall, north_high, Color(rock[posmod(i + j, rock.size())]))
+				for cut: Array in cuts:
+					if cut[1] <= cut[0]:
+						continue
+					var mid := (float(cut[0]) + float(cut[1])) * 0.5
+					var high := cliff and ((mid < line_z) == north_high)
+					var y := tall if high else 0.0
+					var tones: Array = high_tones if high else low_tones
+					var colour := Color(tones[posmod(i * 3 + j * 5, tones.size())] if tones.size() > 0 else "#7aa35a")
+					var p00 := Vector3(piece[0], y, cut[0])
+					var p10 := Vector3(piece[2], y, cut[0])
+					var p01 := Vector3(piece[0], y, cut[1])
+					var p11 := Vector3(piece[2], y, cut[1])
+					_emit(positions, normals, colors, p00, p01, p11, Vector3.UP, colour)
+					_emit(positions, normals, colors, p00, p11, p10, Vector3.UP, colour)
+
+
+## The parts of a square that lie outside the map's rectangle.
+static func _outside_pieces(x0: float, z0: float, x1: float, z1: float, hx: float, hz: float) -> Array:
+	var out: Array = []
+	if z0 < -hz:
+		out.append([x0, z0, x1, -hz])
+	if z1 > hz:
+		out.append([x0, hz, x1, z1])
+	var top := maxf(z0, -hz)
+	var bottom := minf(z1, hz)
+	if x0 < -hx:
+		out.append([x0, top, -hx, bottom])
+	if x1 > hx:
+		out.append([hx, top, x1, bottom])
+	return out
+
+
+## The cliff's face carried on beyond the map: a slope `run` metres across from the high ground
+## down to the low.
+static func _beyond_face(positions: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, x0: float, x1: float, line_z: float, run: float, tall: float, north_high: bool, colour: Color) -> void:
+	var top_z := line_z - run * 0.5 if north_high else line_z + run * 0.5
+	var foot_z := line_z + run * 0.5 if north_high else line_z - run * 0.5
+	var a := Vector3(x0, tall, top_z)
+	var b := Vector3(x1, tall, top_z)
+	var c := Vector3(x0, 0.0, foot_z)
+	var d := Vector3(x1, 0.0, foot_z)
+	var normal := (b - a).cross(c - a).normalized()
+	if normal.y < 0.0:
+		normal = -normal
+	_emit(positions, normals, colors, a, c, d, normal, colour)
+	_emit(positions, normals, colors, a, d, b, normal, colour)
 
 
 ## Draws each road as a strip of tarmac laid just above the ground, following it up and down,
@@ -666,6 +855,9 @@ class _Shape extends RefCounted:
 	var rivers: Array = []
 	## True for an edge that rises in a ring round the middle rather than along the map's sides.
 	var edge_round := false
+	## True when the land carries on flat beyond the map ("beyond": "flat"): the ground levels out
+	## toward the map's sides and the cliff runs straight out to them.
+	var flat_beyond := false
 
 	func _init(def: Dictionary, hx: float, hz: float) -> void:
 		half_x = hx
@@ -678,6 +870,7 @@ class _Shape extends RefCounted:
 		edge_width = float(edge.get("width", 80.0))
 		edge_height = float(edge.get("height", 70.0))
 		edge_round = bool(edge.get("round", false))
+		flat_beyond = str(def.get("beyond", "")) == "flat"
 		for m: Dictionary in def.get("mesas", []):
 			var ramps: Array = []
 			for r: Dictionary in m.get("ramps", []):
@@ -815,10 +1008,20 @@ class _Shape extends RefCounted:
 		var line := _cliff_line(x, zone)
 		return line - run * 0.5 if cliff["north"] else line + run * 0.5
 
+	## 1 inside the map, falling to 0 over its last 140 m on a map whose land carries on flat beyond
+	## its sides, so the ground there is level (1 everywhere on other maps).
+	func edge_fade(p: Vector2) -> float:
+		if not flat_beyond:
+			return 1.0
+		return smoothstep(0.0, 140.0, minf(half_x - absf(p.x), half_z - absf(p.y)))
+
 	## Where the middle of the cliff's face is at `x`: wandering a little, but straight across the
-	## switchbacks (`zone` is how far into their stretch) and the waterfall.
+	## switchbacks (`zone` is how far into their stretch), the waterfall, and out at the map's sides
+	## where the land beyond carries it on.
 	func _cliff_line(x: float, zone: float) -> float:
 		var calm := zone
+		if flat_beyond:
+			calm = maxf(calm, 1.0 - smoothstep(0.0, 160.0, half_x - absf(x)))
 		if cliff.has("fall_x"):
 			calm = maxf(calm, 1.0 - smoothstep(40.0, 110.0, absf(x - float(cliff["fall_x"]))))
 		return float(cliff["z"]) + float(cliff["wiggle"]) * (value_noise(x / float(cliff["wavelength"]) + float(cliff["seed"]), 0.37) - 0.5) * 2.0 * (1.0 - calm)
@@ -864,6 +1067,8 @@ class _Shape extends RefCounted:
 		# Roads run level: the dunes and the roll of the ground die away under them.
 		var level := _road_level(p)
 		base = base * (1.0 - level) + _dune_height(p) * (1.0 - level)
+		var flat := edge_fade(p)
+		base *= flat
 		var mesa := 0.0
 		for m: Dictionary in mesas:
 			mesa = maxf(mesa, _mesa_height(m, p))
@@ -878,7 +1083,7 @@ class _Shape extends RefCounted:
 		# Rivers: a channel `depth` deep down the middle, easing out to the banks.
 		for rv: Dictionary in rivers:
 			var d := _distance_to_line(p, rv["points"])
-			h -= float(rv["depth"]) * exp(-pow(d / (float(rv["width"]) * 0.5), 4.0))
+			h -= float(rv["depth"]) * exp(-pow(d / (float(rv["width"]) * 0.5), 4.0)) * flat
 		for sl: Dictionary in slopes:
 			h = maxf(h, _slope_height(sl, p))
 		# A ramp's own surface wins along its width: where it climbs a steeper face (the outside of
@@ -902,7 +1107,7 @@ class _Shape extends RefCounted:
 				h = minf(h, h * (1.0 - into) + floor_y * into)
 		# The wall round the edge rises over `edge_width` metres (in a ring, on a round map).
 		var inside := minf(half_x, half_z) - p.length() if edge_round else minf(half_x - absf(x), half_z - absf(z))
-		if inside >= edge_width:
+		if flat_beyond or inside >= edge_width:
 			return h
 		var wall := edge_height * smoothstep(edge_width, 0.0, inside) + 5.0 * value_noise(x / 18.0, z / 18.0) * smoothstep(edge_width * 0.5, 0.0, inside)
 		return maxf(h, wall)

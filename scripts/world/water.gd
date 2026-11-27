@@ -22,6 +22,7 @@ float noise(vec2 p) {
 }
 void vertex() { flow_uv = UV; }
 void fragment() {
+	// The pattern slides toward larger v (downstream: v grows along the flow, and down a waterfall).
 	vec2 uv = flow_uv;
 	uv.y -= TIME * speed;
 	float n = noise(vec2(uv.x * streaks, uv.y * 2.0)) * 0.6 + noise(vec2(uv.x * streaks * 2.7, uv.y * 5.0)) * 0.4;
@@ -50,15 +51,17 @@ static func _material(speed: float, streaks: float, churn: float) -> ShaderMater
 	return material
 
 
-## Builds all the water of a map under `parent`.
-static func build(parent: Node3D, grid: Canyon.Grid, map_def: Dictionary, lip_z: Callable) -> void:
+## Builds all the water of a map under `parent`. `lip_z` gives the cliff's lip at an x; on a map
+## whose land carries on flat beyond its sides, `inside` gives how far in from them a point is
+## (1 well inside, 0 at a side or beyond) and `beyond_height` the height of the land out there.
+static func build(parent: Node3D, grid: Canyon.Grid, map_def: Dictionary, lip_z: Callable, inside: Callable = Callable(), beyond_height: Callable = Callable()) -> void:
 	var holder := Node3D.new()
 	holder.name = "Water"
 	parent.add_child(holder)
 	var fall: Dictionary = map_def.get("waterfall", {})
 	var fall_x := float(fall.get("x", 0.0))
 	for river: Dictionary in map_def.get("rivers", []):
-		_river(holder, grid, river, fall, lip_z)
+		_river(holder, grid, river, fall, lip_z, inside, beyond_height)
 	var pool: Dictionary = map_def.get("pool", {})
 	if not pool.is_empty():
 		var disc := MeshInstance3D.new()
@@ -78,7 +81,7 @@ static func build(parent: Node3D, grid: Canyon.Grid, map_def: Dictionary, lip_z:
 
 ## A river's water: a strip down the middle of its channel at the water's level, stopping at the
 ## cliff's lip where the waterfall takes over.
-static func _river(holder: Node3D, grid: Canyon.Grid, river: Dictionary, fall: Dictionary, lip_z: Callable) -> void:
+static func _river(holder: Node3D, grid: Canyon.Grid, river: Dictionary, fall: Dictionary, lip_z: Callable, inside: Callable, beyond_height: Callable) -> void:
 	var points: Array[Vector2] = []
 	for point: Array in river["points"]:
 		points.append(Vector2(float(point[0]), float(point[1])))
@@ -105,12 +108,18 @@ static func _river(holder: Node3D, grid: Canyon.Grid, river: Dictionary, fall: D
 		var dir := (centre[mini(k + 1, centre.size() - 1)] - centre[maxi(k - 1, 0)]).normalized()
 		var side := Vector2(-dir.y, dir.x)
 		var level := grid.height_at(c.x, c.y) + depth * RIVER_FILL
+		# Toward the sides of a map whose land carries on beyond them, the channel fades out and the
+		# river runs on across the flat land outside.
+		if inside.is_valid():
+			var fade: float = inside.call(c)
+			var ground: float = grid.height_at(c.x, c.y) if fade > 0.0 else float(beyond_height.call(c))
+			level = ground + depth * RIVER_FILL * fade + 0.3 * (1.0 - fade)
 		if k > 0:
 			travelled += c.distance_to(centre[k - 1])
 		for s: float in [-1.0, 1.0]:
 			var p: Vector2 = c + side * half * s
 			positions.append(Vector3(p.x, level, p.y))
-			uvs.append(Vector2(0.5 + 0.5 * s, -travelled / 30.0))
+			uvs.append(Vector2(0.5 + 0.5 * s, travelled / 30.0))
 		if k > 0:
 			var base := positions.size() - 4
 			indices.append_array([base, base + 1, base + 2, base + 1, base + 3, base + 2])
@@ -177,7 +186,7 @@ static func _waterfall(holder: Node3D, grid: Canyon.Grid, map_def: Dictionary, x
 	var curtain := MeshInstance3D.new()
 	curtain.name = "Waterfall"
 	curtain.mesh = mesh
-	curtain.material_override = _material(-1.6, 9.0, 0.55)
+	curtain.material_override = _material(1.6, 9.0, 0.55)
 	holder.add_child(curtain)
 	# Spray and mist rising where it lands.
 	var mist := CPUParticles3D.new()

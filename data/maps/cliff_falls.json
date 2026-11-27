@@ -1,7 +1,7 @@
 {
 	"id": "cliff_falls",
 	"name": "Cliff Falls",
-	"notes": "A round battle area cut in two by a 100 m cliff running east to west through the middle. The north half is high ground, the south half low ground, and the teams start one on each (they swap each round). Two sets of tight switchback ramps zig-zag up the face, a third of the way in from each side, and a river runs across the high ground and pours over the cliff in a waterfall in the middle, into a pool and on down a stream across the low ground. The battle area is a circle 560 m across from the middle, with no wall: leaving it shows a warning, and anyone outside it for 10 seconds is out of the round. Mountains ring it beyond.",
+	"notes": "A round battle area cut in two by a 100 m cliff running east to west through the middle. The north half is high ground, the south half low ground, and the teams start one on each (they swap each round). Two sets of tight switchback ramps zig-zag up the face, a third of the way in from each side, and a river runs across the high ground and pours over the cliff in a waterfall in the middle, into a pool and on down a stream across the low ground. The battle area is a circle 560 m across from the middle, with no wall: leaving it shows a warning, and anyone outside it for 10 seconds is out of the round. Beyond it the land carries on flat to the horizon, the high ground high and the low ground low, with the cliff running on between them.",
 	"terrain": true,
 	"cell": 6,
 	"size": [
@@ -13,14 +13,10 @@
 		"wavelength": 90,
 		"seed": 31
 	},
-	"edge": {
-		"width": 120,
-		"height": 170,
-		"round": true
-	},
 	"boundary": {
 		"radius": 560,
-		"warn": 50
+		"warn": 50,
+		"trees": {"spacing": 15, "min_height": 12, "max_height": 20, "seed": 17}
 	},
 	"cliff": {
 		"z": 0,
@@ -52,6 +48,10 @@
 	"rivers": [
 		{
 			"points": [
+				[
+					-200,
+					-2900
+				],
 				[
 					-120,
 					-800
@@ -109,6 +109,10 @@
 				[
 					380,
 					800
+				],
+				[
+					520,
+					2900
 				]
 			],
 			"width": 22,
@@ -286,5 +290,6 @@
 			]
 		}
 	},
-	"altitude_limit": 230
+	"altitude_limit": 230,
+	"beyond": "flat"
 }

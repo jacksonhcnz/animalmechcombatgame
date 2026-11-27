@@ -72,10 +72,28 @@ static func _scatter(parent: Node3D, half: float, block_count: int, keep_clear: 
 ## A canyon map from data/maps. Returns its grid. A tall barrier closes the edge of the map.
 static func build_canyon(parent: Node3D, map_id: String) -> Canyon.Grid:
 	add_environment(parent)
-	var grid := Canyon.build(parent, Canyon.load_map(map_id))
+	var map_def := Canyon.load_map(map_id)
+	var grid := Canyon.build(parent, map_def)
 	var rock := Color("#a98a5c")
 	var half_x := grid.half_x()
 	var half_z := grid.half_z()
+	if str(map_def.get("beyond", "")) == "flat":
+		# The land carries on flat beyond the sides, so the walls there are invisible, and a haze
+		# softens the far horizon.
+		for wall: Array in [[Vector3(0.0, 150.0, -half_z - 4.0), Vector3(half_x * 2.0 + 16.0, 400.0, 8.0)], [Vector3(0.0, 150.0, half_z + 4.0), Vector3(half_x * 2.0 + 16.0, 400.0, 8.0)],
+				[Vector3(-half_x - 4.0, 150.0, 0.0), Vector3(8.0, 400.0, half_z * 2.0)], [Vector3(half_x + 4.0, 150.0, 0.0), Vector3(8.0, 400.0, half_z * 2.0)]]:
+			add_wall(parent, wall[0], wall[1])
+		for node in parent.get_children():
+			if node is WorldEnvironment:
+				var environment: Environment = (node as WorldEnvironment).environment
+				environment.fog_enabled = true
+				environment.fog_mode = Environment.FOG_MODE_DEPTH
+				environment.fog_light_color = environment.background_color
+				environment.fog_density = 1.0
+				environment.fog_depth_begin = 1100.0
+				environment.fog_depth_end = 2900.0
+				environment.fog_sky_affect = 0.0
+		return grid
 	add_block(parent, Vector3(0.0, 40.0, -half_z - 4.0), Vector3(half_x * 2.0 + 16.0, 80.0, 8.0), rock)
 	add_block(parent, Vector3(0.0, 40.0, half_z + 4.0), Vector3(half_x * 2.0 + 16.0, 80.0, 8.0), rock)
 	add_block(parent, Vector3(-half_x - 4.0, 40.0, 0.0), Vector3(8.0, 80.0, half_z * 2.0), rock)
@@ -121,6 +139,20 @@ static func spawn_transform(index: int) -> Transform3D:
 	# Forward is -Z, so face the centre: yaw so that -Z points from the spawn to the origin.
 	var yaw := atan2(position.x, position.z)
 	return Transform3D(Basis(Vector3.UP, yaw), position)
+
+
+## A wall nothing can pass that is not drawn.
+static func add_wall(parent: Node3D, center: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = Mech.LAYER_WORLD
+	body.collision_mask = 0
+	body.position = center
+	var shape := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = size
+	shape.shape = box_shape
+	body.add_child(shape)
+	parent.add_child(body)
 
 
 static func add_block(parent: Node3D, center: Vector3, size: Vector3, color: Color) -> void:

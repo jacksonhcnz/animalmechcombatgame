@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.18.1
+
+- **Cliff Falls carries on flat to the horizon.** The ring of mountains round the edge is gone: the land keeps going, level, out into the haze on every side, and the cliff and both rivers run on out with it. The battle area's boundary and the 10-second out-of-bounds rule are unchanged.
+- **A ring of pine trees marks the boundary.** They stand along the edge of the battle area so you can see where it is from anywhere. They are only scenery: mechs walk and shoot straight through them.
+- **The waterfall and rivers flow the right way.** The water now falls down the cliff and runs downstream, instead of flowing uphill.
+
 ## 0.18.0
 
 - **New map: Cliff Falls.** A round battle area cut in two by a **100 m cliff** running across the middle. One team starts on the high ground to the north and the other on the low ground to the south, and in round matches they swap every round.
