@@ -1,7 +1,7 @@
 extends SceneTree
 ## Close combat gear: the Thruster's charge, the Side Blades (katana blades held out with the fire
-## button and folded away otherwise; while they are out they knock out whatever part of an enemy they touch) and the Energy Shield (a teardrop across
-## the front, on a weapon button, that stops shots, blasts and blades for up to 5 s and rams whoever
+## button and folded away otherwise; while they are out they knock out whatever part of an enemy they touch) and the Energy Shield (a hood round the
+## front, on a weapon button, that stops shots, blasts and blades for up to 5 s and rams whoever
 ## it touches). Also that the flak cannon and flak burst are gone. Run with:
 ##   godot --headless --path . --script tests/close_combat_test.gd
 
@@ -61,6 +61,12 @@ func _test_loadouts() -> void:
 	_check(twice["secondary"] == "rocket_pod", "and so can the shield")
 	_check(GameData.ids("weapons").find("flak_cannon") < 0 and GameData.ids("weapons").find("flak_burst") < 0, "the retired guns never show up, even if an old file is left behind")
 	_check(not Loadout.options("primary", "lion").has("claw_strike"), "the mechs' own claws stay out of the weapon slots")
+	for mech_id in ["lion", "pterodactyl"]:
+		var bare := Loadout.apply(GameData.get_entry("mechs", mech_id), {"primary": "side_blades", "secondary": "energy_shield"})
+		var armed := Loadout.apply(GameData.get_entry("mechs", mech_id), {"primary": "side_blades", "secondary": "autocannon"})
+		var kinds := func(d: Dictionary) -> Array: return d["parts"].map(func(part: Dictionary) -> String: return str(part.get("kind", "")))
+		_check(not kinds.call(bare).has("mast") and not kinds.call(bare).has("pod"), "with no gun, the %s has no gun mast or pods" % mech_id)
+		_check(kinds.call(armed).has("mast") and kinds.call(armed).has("pod"), "with a gun, the %s keeps its gun mast" % mech_id)
 
 
 ## Clears the range: the dummies go away under the floor and the player far off.
@@ -201,7 +207,11 @@ func _test_shield() -> void:
 	var facing := guard.shield_facing()
 	var side := facing.cross(Vector3.UP).normalized()
 	_check(guard.shield_covers(c + facing * 50.0), "it covers straight ahead")
-	_check(guard.shield_covers(c + facing * 50.0 + Vector3.UP * 4.0) and not guard.shield_covers(c + facing * 50.0 + side * 40.0 + Vector3.DOWN * 25.0), "a teardrop: wide near the top, narrowing to a point below")
+	_check(guard.shield_covers(c + facing * 5.0 + Vector3.UP * 30.0) and guard.shield_covers(c + facing * 5.0 + side * 30.0), "and wraps up over the top and round the sides in front of the shoulders")
+	var ahead: Variant = guard.shield_point(c + facing * 60.0, c)
+	_check(ahead != null and absf((ahead as Vector3).distance_to(c) - guard.shield_axes().x) < 0.1, "the shell stands out past the nose")
+	var over: Variant = guard.shield_point(c + Vector3.UP * 60.0 + facing * 0.5, c + facing * 0.5)
+	_check(over != null and (over as Vector3).y > guard.global_position.y + 6.0, "and curves up over the guns (top at %.1f m)" % ((over as Vector3).y - guard.global_position.y if over != null else 0.0))
 	_check(not guard.shield_covers(c - facing * 50.0), "and nothing behind")
 	_check(guard.find_child("Shield", true, false) != null and (guard.find_child("Shield", true, false) as Node3D).visible, "the shield is drawn")
 	# Shots from in front stop on it.

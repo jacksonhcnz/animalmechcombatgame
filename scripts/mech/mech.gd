@@ -1962,43 +1962,36 @@ func drop_shield() -> void:
 	shield_recharge = float(shield_settings().get("cooldown", 8.0))
 
 
-## The middle of the shield: the middle of the mech's body.
+## The shield is the front half of an egg-shaped shell round the front of the mech: centred on
+## the front shoulders, it curves from above the guns out past the nose and back down under the
+## chest, and from one shoulder round the front to the other. It turns with the aim.
+## Where the shell is centred: the front shoulders, about two thirds of the way up the body.
 func shield_center() -> Vector3:
+	var size := _collider_size()
 	var collider: Dictionary = def.get("collider", {})
 	var centre: Array = collider.get("center", [0.0, 2.0, 0.0])
-	return global_position + Vector3.UP * float(centre[1])
+	var bottom := float(centre[1]) - size.y * 0.5
+	return global_position + Vector3.UP * (bottom + size.y * 0.72) + shield_facing() * size.z * 0.5 * 0.45
 
 
-## How far out from the middle of the body the shield stands.
+func _collider_size() -> Vector3:
+	var size: Array = def.get("collider", {}).get("size", [3.0, 4.0, 5.0])
+	return Vector3(float(size[0]), float(size[1]), float(size[2]))
+
+
+## The shell's half sizes: [ahead, to each side, up and down] from its centre, in metres.
+func shield_axes() -> Vector3:
+	var size := _collider_size()
+	var settings := shield_settings()
+	return Vector3(
+		size.z * 0.5 * 0.55 + float(settings.get("reach", 2.4)),
+		size.x * 0.5 + float(settings.get("side", 1.6)),
+		size.y * 0.72 + float(settings.get("over", 0.6)))
+
+
+## How far out the shield stands at its furthest (straight ahead).
 func shield_radius() -> float:
-	var size: Array = def.get("collider", {}).get("size", [3.0, 4.0, 5.0])
-	return maxf(float(size[0]), float(size[2])) * 0.5 + float(shield_settings().get("clearance", 2.4))
-
-
-## How far the shield reaches above the middle of the body (its rounded top) and below (its point).
-func shield_top() -> float:
-	var size: Array = def.get("collider", {}).get("size", [3.0, 4.0, 5.0])
-	return float(size[1]) * 0.5 + 1.4
-
-
-func shield_bottom() -> float:
-	return shield_top() * 1.25
-
-
-## Half the shield's width (metres across its face) at height `y` above the middle of the body: a
-## teardrop, round at the top and narrowing to a point at the bottom. 0 above or below it.
-func shield_half_width(y: float) -> float:
-	var top := shield_top()
-	var bottom := shield_bottom()
-	if y > top or y < -bottom:
-		return 0.0
-	var widest := shield_radius() * deg_to_rad(float(shield_settings().get("width_deg", 140.0))) * 0.5
-	var t := (top - y) / (top + bottom)  # 0 at the top, 1 at the point
-	const ROUND := 0.38
-	if t < ROUND:
-		var u := (ROUND - t) / ROUND
-		return widest * sqrt(maxf(0.0, 1.0 - u * u))
-	return widest * pow(1.0 - (t - ROUND) / (1.0 - ROUND), 0.85)
+	return shield_axes().x
 
 
 ## Which way the shield faces: where the pilot is aiming, level.
@@ -2008,50 +2001,47 @@ func shield_facing() -> Vector3:
 	return flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
 
 
-## Whether the shield is between the middle of the body and a point: the line out to it passes
-## through the teardrop.
+## A point in the shell's own measure: x ahead, y to the side, z up, each divided by the shell's
+## half size that way (so the shell itself is where the length is 1).
+func _shield_local(point: Vector3) -> Vector3:
+	var facing := shield_facing()
+	var side := facing.cross(Vector3.UP).normalized()
+	var axes := shield_axes()
+	var d := point - shield_center()
+	return Vector3(d.dot(facing) / axes.x, d.dot(side) / axes.y, d.y / axes.z)
+
+
+## Whether the shield is between the mech and a point: anything in front of the shoulders.
 func shield_covers(point: Vector3) -> bool:
 	if not shield_up():
 		return false
-	var c := shield_center()
-	var away := point - c
-	if away.length() < 0.5:
-		return false
-	var on := c + away.normalized() * shield_radius()
-	var flat := Vector3(away.x, 0.0, away.z)
-	if flat.length() < 0.01:
-		return false
-	var angle := flat.normalized().angle_to(shield_facing())
-	if angle > PI * 0.5:
-		return false
-	return angle * shield_radius() <= shield_half_width(on.y - c.y)
+	var local := _shield_local(point)
+	return local.x >= 0.0 and local.length() > 0.2
 
 
-## Where the line from `a` to `b` meets the shield coming in from the front, or null.
+## Where the line from `a` to `b` meets the shield coming in from outside, or null.
 func shield_point(a: Vector3, b: Vector3) -> Variant:
 	if not shield_up():
 		return null
-	var c := shield_center()
-	var r := shield_radius()
-	if a.distance_to(c) <= r:
-		return null  # started inside the shield's curve (right up against the mech)
-	var d := b - a
-	var f := a - c
+	var la := _shield_local(a)
+	var lb := _shield_local(b)
+	if la.length() <= 1.0:
+		return null  # started inside the shell (right up against the mech)
+	var d := lb - la
 	var qa := d.dot(d)
-	if qa < 0.0001:
+	if qa < 0.000001:
 		return null
-	var qb := 2.0 * f.dot(d)
-	var qc := f.dot(f) - r * r
+	var qb := 2.0 * la.dot(d)
+	var qc := la.dot(la) - 1.0
 	var disc := qb * qb - 4.0 * qa * qc
 	if disc < 0.0:
 		return null
 	var t := (-qb - sqrt(disc)) / (2.0 * qa)
 	if t < 0.0 or t > 1.0:
 		return null
-	var p := a + d * t
-	if not shield_covers(p):
-		return null
-	return p
+	if (la + d * t).x < 0.0:
+		return null  # met the back half, where there is no shield
+	return a + (b - a) * t
 
 
 ## The first shield (not `shooter`'s own) the line from `a` to `b` meets: [mech, point], or [].
@@ -2099,8 +2089,9 @@ func _ram_with_shield() -> void:
 			continue
 		var near := other.nearest_part(c)
 		var part_at := other.part_position(str(near[0]))
-		if float(near[1]) > r + 1.0 or not shield_covers(part_at):
-			continue
+		var local := _shield_local(part_at)
+		if local.x < 0.0 or local.length() > 1.0 + 2.0 / maxf(r, 1.0):
+			continue  # not touching the front of the shell
 		_shield_rammed.append(other)
 		other.take_hit(str(near[0]), float(settings_now.get("bash_damage", 45.0)) * float(def.get("damage_mult", 1.0)), self, "energy_shield")
 		var shove := Vector3(part_at.x - c.x, 0.0, part_at.z - c.z).normalized() * float(settings_now.get("bash_push", 14.0))
@@ -2132,33 +2123,32 @@ func _show_shield() -> void:
 	_shield_mesh.visible = true
 	var facing := shield_facing()
 	_shield_mesh.global_transform = Transform3D(Basis(Vector3.UP, atan2(-facing.x, -facing.z)), shield_center())
+	_shield_mesh.global_position.y = shield_center().y
 	var material := _shield_mesh.material_override as StandardMaterial3D
 	# Flickers as it runs out.
 	var fade := 1.0 if shield_left > 1.0 else (0.45 + 0.55 * absf(sin(shield_left * 18.0)))
 	material.albedo_color.a = fade
 
 
-## The teardrop: a curved sheet on the shield's sphere, faint in the middle and bright at the rim.
+## The shell: the front half of an egg shape, faint in the middle and bright round its rim. Built
+## facing -z (ahead), centred on the shoulders.
 func _build_shield_mesh() -> MeshInstance3D:
-	var r := shield_radius()
-	var top := shield_top()
-	var bottom := shield_bottom()
-	var rows := 22
-	var columns := 14
+	var axes := shield_axes()
+	var rows := 18
+	var columns := 24
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var grid := []
 	for j in rows + 1:
-		var y := lerpf(top, -bottom, float(j) / rows)
-		var half := shield_half_width(y)
+		var up := lerpf(-PI * 0.5, PI * 0.5, float(j) / rows)
 		var row := []
 		for i in columns + 1:
-			var u := lerpf(-1.0, 1.0, float(i) / columns)
-			var angle := u * half / r
-			# Bulging a little at the middle, curving back toward the rim.
-			var reach := r * (1.0 - 0.05 * absf(y) / top)
-			var rim := maxf(absf(u), 1.0 - minf(float(j), float(rows - j)) / 3.0)
-			row.append([Vector3(sin(angle) * reach, y, -cos(angle) * reach), clampf(rim, 0.0, 1.0)])
+			var across := lerpf(-PI * 0.5, PI * 0.5, float(i) / columns)
+			var p := Vector3(sin(across) * cos(up) * axes.y, sin(up) * axes.z, -cos(across) * cos(up) * axes.x)
+			# Bright toward the rim (where the shell meets the shoulders), faint across the middle.
+			var rim := clampf(absf(sin(across)) * cos(up), 0.0, 1.0)
+			rim = maxf(rim, absf(sin(up)) * 0.6)
+			row.append([p, rim])
 		grid.append(row)
 	for j in rows:
 		for i in columns:
@@ -2166,8 +2156,8 @@ func _build_shield_mesh() -> MeshInstance3D:
 			for corner: Array in quad:
 				var p: Vector3 = corner[0]
 				var edge: float = corner[1]
-				surface.set_color(Color(0.45 + 0.4 * edge, 0.85 + 0.15 * edge, 1.0, 0.18 + 0.55 * pow(edge, 3.0)))
-				surface.set_normal(Vector3(p.x, 0.0, p.z).normalized())
+				surface.set_color(Color(0.45 + 0.4 * edge, 0.85 + 0.15 * edge, 1.0, 0.14 + 0.5 * pow(edge, 4.0)))
+				surface.set_normal(Vector3(p.x / axes.y, p.y / axes.z, p.z / axes.x).normalized())
 				surface.add_vertex(p)
 	var instance := MeshInstance3D.new()
 	instance.name = "Shield"

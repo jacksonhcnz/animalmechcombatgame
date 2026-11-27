@@ -2,6 +2,11 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.20.5
+
+- **The Energy Shield wraps the front like a hood.** It is the front half of an egg-shaped shell centred on the front shoulders. From the side it curves from above the guns out past the nose and back down to the ground under the chest; from above it curves from one shoulder round the front to the other. Everything in front of the shoulders is covered.
+- **No gun, no gun mast.** A mech with no gun in either weapon slot (Side Blades with the Energy Shield) has no gun mast, crossbar or gun pods.
+
 ## 0.20.4
 
 - **Side Blades: hold to use.** The blades are out only while you hold the fire button, and fold away along the flanks as soon as you let go.

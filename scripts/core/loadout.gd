@@ -148,6 +148,14 @@ static func apply(mech_def: Dictionary, choice: Variant) -> Dictionary:
 		for i in range(mounts.size() - 1, -1, -1):
 			if mounts[i].get("slot", "") == "secondary":
 				mounts.remove_at(i)
+	# With no gun in either weapon slot (side blades and an energy shield, say), the gun mast, its
+	# crossbar and the gun pods are left off the mech altogether.
+	var has_gun := false
+	for mount in mounts:
+		if ["primary", "secondary"].has(str(mount.get("slot", ""))) and str(GameData.get_entry("weapons", str(mount["weapon"])).get("kind", "ranged")) != "melee":
+			has_gun = true
+	if not has_gun:
+		result["parts"] = _without_gun_mount(result["parts"])
 	# Each gun's data with the pilot's upgrades applied, for everything that reads the mount's weapon.
 	var upgrades: Dictionary = load.get("upgrades", {})
 	for mount in mounts:
@@ -213,3 +221,19 @@ static func validate() -> Array[String]:
 		if not fits(d, default_loadout()):
 			p.append("mechs/%s: cannot carry the default loadout" % id)
 	return p
+
+
+## The parts without the gun mount: the mast, gimbal and pod parts and anything hanging off them.
+static func _without_gun_mount(parts: Array) -> Array:
+	var gone := {}
+	var changed := true
+	while changed:
+		changed = false
+		for part: Dictionary in parts:
+			var id := str(part["id"])
+			if gone.has(id):
+				continue
+			if ["mast", "gimbal", "pod"].has(str(part.get("kind", ""))) or gone.has(str(part.get("parent", ""))):
+				gone[id] = true
+				changed = true
+	return parts.filter(func(part: Dictionary) -> bool: return not gone.has(str(part["id"])))
