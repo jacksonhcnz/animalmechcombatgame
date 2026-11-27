@@ -39,6 +39,13 @@ class Grid extends RefCounted:
 	var roofs: Array = []
 	## Terrain maps only: the roads, each {points: Array[Vector2], width}.
 	var roads: Array = []
+	## How computer pilots see the map: in blocks this many metres across, a block open to walk
+	## through when at least `nav_open_share` of its cells are (1: all of them).
+	var nav_block: float = 16.0
+	var nav_open_share: float = 1.0
+	## Ways the grid cannot show, such as switchbacks up a cliff: each {points: Array[Vector3]},
+	## walked from the first point to the last or back.
+	var links: Array = []
 
 	func at(i: int, j: int) -> int:
 		if i < 0 or j < 0 or i >= nx or j >= nz:

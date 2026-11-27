@@ -95,20 +95,41 @@ func _fly_floor() -> float:
 
 # ---------------------------------------------------------------- finding a way round the rock
 
+## Links out of each block: block index -> [[other block, link id, cost], ...].
+var _links_at: Dictionary = {}
+
+
 func _build_coarse() -> void:
-	_nav = maxi(1, int(round(NAV_BLOCK_METRES / grid.cell)))
+	_nav = maxi(1, int(round(grid.nav_block / grid.cell)))
 	_cnx = int(ceil(float(grid.nx) / _nav))
 	_cnz = int(ceil(float(grid.nz) / _nav))
 	_coarse = PackedByteArray()
 	_coarse.resize(_cnx * _cnz)
 	for j in _cnz:
 		for i in _cnx:
-			var blocked := 0
+			var open := 0
 			for dj in _nav:
 				for di in _nav:
-					if grid.at(i * _nav + di, j * _nav + dj) != 0:
-						blocked = 1
-			_coarse[j * _cnx + i] = blocked
+					if grid.at(i * _nav + di, j * _nav + dj) == 0:
+						open += 1
+			_coarse[j * _cnx + i] = 0 if float(open) >= grid.nav_open_share * float(_nav * _nav) - 0.001 else 1
+	# Each link joins the open blocks at its two ends, both ways: [other block, link * 2 + 1 when
+	# taken forward (from its first point), cost in blocks].
+	_links_at = {}
+	for k in grid.links.size():
+		var points: Array = grid.links[k]["points"]
+		var a_block := _nearest_open(_coarse_of(points[0]))
+		var b_block := _nearest_open(_coarse_of(points[-1]))
+		if not _open(a_block) or not _open(b_block):
+			continue
+		var length := 0.0
+		for n in range(1, points.size()):
+			length += (points[n] as Vector3).distance_to(points[n - 1])
+		var steps := length / (float(_nav) * grid.cell)
+		var a_index := a_block.y * _cnx + a_block.x
+		var b_index := b_block.y * _cnx + b_block.x
+		_links_at[a_index] = _links_at.get(a_index, []) + [[b_index, k * 2 + 1, steps]]
+		_links_at[b_index] = _links_at.get(b_index, []) + [[a_index, k * 2, steps]]
 	_build_regions()
 
 
@@ -136,6 +157,15 @@ func _build_regions() -> void:
 					_region[n_index] = next
 					stack.push_back(n_index)
 		next += 1
+	# Patches joined by a link are one patch.
+	for from_index: int in _links_at:
+		for link_step: Array in _links_at[from_index]:
+			var keep := _region[from_index]
+			var gone := _region[int(link_step[0])]
+			if keep != gone and keep >= 0 and gone >= 0:
+				for k in _region.size():
+					if _region[k] == gone:
+						_region[k] = keep
 
 
 ## The block nearest to `c` that can be walked to from the patch `region` (itself if it can).
@@ -206,12 +236,18 @@ func walkable_line(a: Vector3, b: Vector3) -> bool:
 
 ## A route over the canyon floor from `from` to `to` as a list of points, found with A* over the
 ## blocks. Empty when there is none.
-func plan(from: Vector3, to: Vector3) -> Array[Vector3]:
+func plan(from: Vector3, to: Vector3, mid_link_ok: bool = true) -> Array[Vector3]:
 	var route: Array[Vector3] = []
 	if grid == null:
 		return route
 	if _coarse.is_empty():
 		_build_coarse()
+	# Part way along a link (on a switchback): finish it toward whichever end the goal is on, then
+	# plan on from there.
+	if mid_link_ok:
+		var on := _on_link(from)
+		if not on.is_empty():
+			return _finish_link(on, from, to)
 	var start := _nearest_open(_coarse_of(from))
 	var goal := _nearest_open(_coarse_of(to))
 	if not _open(start):
@@ -236,6 +272,9 @@ func plan(from: Vector3, to: Vector3) -> Array[Vector3]:
 	var heap_priority := PackedFloat64Array([0.0])
 	var heap_block := PackedInt32Array([start_index])
 	var found := false
+	var came_link := PackedInt32Array()
+	came_link.resize(count)
+	came_link.fill(-1)
 	while not heap_priority.is_empty():
 		var top_priority := heap_priority[0]
 		var top_block := heap_block[0]
@@ -298,13 +337,93 @@ func plan(from: Vector3, to: Vector3) -> Array[Vector3]:
 					heap_priority[up] = p_priority
 					heap_block[up] = p_block
 					up = parent
+		# Links (switchbacks up a cliff): a way between two blocks the grid cannot show.
+		for link_step: Array in _links_at.get(top_block, []):
+			var l_index: int = link_step[0]
+			var l_cost := cost[top_block] + float(link_step[2])
+			if l_cost < cost[l_index]:
+				cost[l_index] = l_cost
+				came[l_index] = top_block
+				came_link[l_index] = int(link_step[1])
+				var l_here := Vector2i(l_index % _cnx, l_index / _cnx)
+				heap_priority.push_back(l_cost + Vector2(l_here - goal).length())
+				heap_block.push_back(l_index)
+				var l_up := heap_priority.size() - 1
+				while l_up > 0:
+					var l_parent := (l_up - 1) / 2
+					if heap_priority[l_parent] <= heap_priority[l_up]:
+						break
+					var lp_priority := heap_priority[l_parent]
+					var lp_block := heap_block[l_parent]
+					heap_priority[l_parent] = heap_priority[l_up]
+					heap_block[l_parent] = heap_block[l_up]
+					heap_priority[l_up] = lp_priority
+					heap_block[l_up] = lp_block
+					l_up = l_parent
 	if not found:
 		return route
 	var block := goal_index
 	while block != start_index:
 		route.push_front(_coarse_centre(Vector2i(block % _cnx, block / _cnx)))
+		if came_link[block] >= 0:
+			# Arrived by a link (a switchback): walk its whole way, in the direction it was taken.
+			var link: Dictionary = grid.links[came_link[block] / 2]
+			var points: Array = link["points"]
+			var forward := came_link[block] % 2 == 1
+			for k in points.size():
+				route.push_front(points[points.size() - 1 - k] if forward else points[k])
 		block = came[block]
 	route.push_front(_coarse_centre(start))
+	return route
+
+
+## Which link `p` is part way along, as [link id, segment index], or [] when it is on none. Only
+## counts away from its two ends, where the grid can take over.
+func _on_link(p: Vector3) -> Array:
+	for k in grid.links.size():
+		var points: Array = grid.links[k]["points"]
+		for n in range(1, points.size()):
+			var a: Vector3 = points[n - 1]
+			var b: Vector3 = points[n]
+			var near := Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), Vector2(a.x, a.z), Vector2(b.x, b.z))
+			var t := Vector2(a.x, a.z).distance_to(near) / maxf(0.01, Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z)))
+			var height := lerpf(a.y, b.y, t)
+			if Vector2(p.x, p.z).distance_to(near) < 12.0 and absf(p.y - height) < 10.0:
+				var start: Vector3 = points[0]
+				var end: Vector3 = points[-1]
+				if Vector2(p.x, p.z).distance_to(Vector2(start.x, start.z)) < 10.0 or Vector2(p.x, p.z).distance_to(Vector2(end.x, end.z)) < 10.0:
+					return []
+				return [k, n]
+	return []
+
+
+## A route from part way along a link: the rest of the link toward the end the goal can be reached
+## from (or the nearer end to it), then on from that end as usual.
+func _finish_link(on: Array, from: Vector3, to: Vector3) -> Array[Vector3]:
+	var points: Array = grid.links[int(on[0])]["points"]
+	var segment := int(on[1])
+	var to_end: Array[Vector3] = []
+	for n in range(segment, points.size()):
+		to_end.append(points[n])
+	var to_start: Array[Vector3] = []
+	for n in range(segment - 1, -1, -1):
+		to_start.append(points[n])
+	var end_block := _nearest_open(_coarse_of(points[-1]))
+	var start_block := _nearest_open(_coarse_of(points[0]))
+	var goal_block := _nearest_open(_coarse_of(to))
+	var goal_region := _region[goal_block.y * _cnx + goal_block.x] if _open(goal_block) else -1
+	# Both ends are in one region (the link joins them), so go by which end is nearer the goal on
+	# its own side: the side the goal stands on (high or low) is the one at its height.
+	var end_point: Vector3 = points[-1]
+	var start_point: Vector3 = points[0]
+	var toward_end := absf(to.y - end_point.y) < absf(to.y - start_point.y)
+	if absf(end_point.y - start_point.y) < 5.0:
+		toward_end = Vector2(to.x - end_point.x, to.z - end_point.z).length() < Vector2(to.x - start_point.x, to.z - start_point.z).length()
+	var route: Array[Vector3] = to_end if toward_end else to_start
+	var rest := plan(route[-1], to, false)
+	if not rest.is_empty():
+		rest.pop_front()
+	route.append_array(rest)
 	return route
 
 

@@ -74,6 +74,12 @@ var air_speed: float = -1.0
 var flight_pitch: float = 0.0
 var flight_roll: float = 0.0
 var stalled: bool = false
+## Leaving the battle area (a map's round "boundary"): seconds spent outside it so far (0 inside),
+## whether the mech is near its edge, and whether it was taken out of the round for staying out.
+## The server works these out; a client's own mech gets them from it.
+var out_of_bounds: float = 0.0
+var near_edge: bool = false
+var removed_out_of_bounds: bool = false
 var _sink: float = 0.0
 ## Sniper mode (the raptor's tail sniper): the mech has stopped and turned tail first to the aim,
 ## and the scope is up. `realigning` is the turn back round afterwards.

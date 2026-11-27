@@ -5,7 +5,10 @@ extends RefCounted
 ## into the ground, a wall rising round the edge and fields of blocky boulders for cover. A map
 ## can also have a crater (a raised ring of rock with cliff faces), a ring of sand dunes, a town
 ## of buildings on a grid of streets, tunnels cut through high ground (with a rock roof over
-## them) and straight ramps ("slopes"), and its own ground colours.
+## them) and straight ramps ("slopes"), and its own ground colours. A map can also have a long
+## cliff right across it ("cliff"), with switchback ramps zig-zagging up its face ("switchbacks"),
+## rivers cut into the ground ("rivers", drawn with water by Water), a round edge and a round
+## battle area ("boundary") that is marked off for computer pilots.
 ##
 ## Everything comes from the numbers in the data file, so the server and every client build
 ## the same ground. Heights are worked out at the corners of a grid of square cells (`cell`
@@ -49,7 +52,21 @@ static func rasterize(map_def: Dictionary) -> Canyon.Grid:
 			if _cell_slope(grid, i, j) > CLIFF_SLOPE:
 				grid.raised[j * grid.nx + i] = 1
 	grid.roads = shape.roads
-	_place_boulders(grid, map_def)
+	# A map with narrow ways (switchbacks) can have its pilots look at it in finer blocks.
+	var nav: Dictionary = map_def.get("nav", {})
+	grid.nav_block = float(nav.get("block", 16.0))
+	grid.nav_open_share = float(nav.get("open_share", 1.0))
+	for chain: Array in shape.switchback_chains:
+		grid.links.append({"points": chain})
+	# Outside the battle area is out of bounds: computer pilots plan their routes inside it.
+	var boundary := float(map_def.get("boundary", {}).get("radius", 0.0))
+	if boundary > 0.0:
+		for j in grid.nz:
+			for i in grid.nx:
+				var centre := Vector2(grid.x0 + (float(i) + 0.5) * grid.cell, grid.z0 + (float(j) + 0.5) * grid.cell)
+				if centre.length() > boundary - 10.0:
+					grid.raised[j * grid.nx + i] = 1
+	_place_boulders(grid, map_def, shape)
 	_place_buildings(grid, map_def)
 	_roof_tunnels(grid, map_def, shape)
 	return grid
@@ -300,7 +317,7 @@ static func _cell_slope(grid: Canyon.Grid, i: int, j: int) -> float:
 
 ## Picks boulder spots: a fixed scatter (the same every time for the same seed) on low, gentle
 ## ground, gathered into fields. Each boulder blocks the cells under it.
-static func _place_boulders(grid: Canyon.Grid, map_def: Dictionary) -> void:
+static func _place_boulders(grid: Canyon.Grid, map_def: Dictionary, shape: _Shape = null) -> void:
 	var spec: Dictionary = map_def.get("boulders", {})
 	var count := int(spec.get("count", 0))
 	if count <= 0:
@@ -333,6 +350,9 @@ static func _place_boulders(grid: Canyon.Grid, map_def: Dictionary) -> void:
 			if spot.distance_to(Vector2(x, z)) < 40.0:
 				near_spawn = true
 		if near_spawn:
+			continue
+		# Never on a ramp or in a river, where a boulder would block the way.
+		if shape != null and shape.keeps_clear(Vector2(x, z), size + 8.0):
 			continue
 		var footprint := Vector2(size, size * (0.7 if turn % 2 == 0 else 1.3))
 		# Sit the boulder on the lowest corner of its footprint, so no edge floats.
@@ -409,6 +429,10 @@ static func build(parent: Node3D, map_def: Dictionary) -> Canyon.Grid:
 	mesh.material_override = material
 	body.add_child(mesh)
 	parent.add_child(body)
+	# Rivers, a waterfall and its pool, if the map has them.
+	if map_def.has("rivers") or map_def.has("waterfall"):
+		var water_shape := _Shape.new(map_def, grid.half_x(), grid.half_z())
+		Water.build(parent, grid, map_def, func(x: float) -> float: return water_shape.cliff_lip_z(x) if not water_shape.cliff.is_empty() else 0.0)
 	return grid
 
 
@@ -578,6 +602,25 @@ static func validate(def: Dictionary, tag: String) -> Array[String]:
 	for road: Variant in def.get("roads", []):
 		if not (road is Dictionary and road.get("points") is Array and road["points"].size() >= 2):
 			p.append("%s: every road needs at least 2 points" % tag)
+	var cliff: Variant = def.get("cliff", {})
+	if cliff is Dictionary and not cliff.is_empty():
+		if float(cliff.get("height", 0.0)) <= 0.0 or float(cliff.get("run", 12.0)) <= 0.0:
+			p.append("%s: a cliff needs a height and a run above 0" % tag)
+		for sb: Variant in def.get("switchbacks", []):
+			if not (sb is Dictionary and sb.has_all(["x", "length"]) and int(sb.get("legs", 4)) >= 1):
+				p.append("%s: every switchback needs x, length and at least 1 leg" % tag)
+			elif float(sb["length"]) * 0.7 < float(cliff["height"]) / float(int(sb.get("legs", 4))):
+				p.append("%s: switchback legs %s m long are too steep to walk up" % [tag, sb["length"]])
+			elif float(sb.get("spacing", 26.0)) <= float(sb.get("width", 16.0)):
+				p.append("%s: switchback spacing must be wider than the ramps" % tag)
+	elif def.has("switchbacks"):
+		p.append("%s: switchbacks climb a cliff, so the map needs one" % tag)
+	for river: Variant in def.get("rivers", []):
+		if not (river is Dictionary and river.get("points") is Array and river["points"].size() >= 2 and float(river.get("width", 0.0)) > 0.0 and float(river.get("depth", 0.0)) > 0.0):
+			p.append("%s: every river needs at least 2 points, a width and a depth" % tag)
+	var boundary: Variant = def.get("boundary", {})
+	if boundary is Dictionary and not boundary.is_empty() and float(boundary.get("radius", 0.0)) <= 0.0:
+		p.append("%s: a boundary needs a radius above 0" % tag)
 	for slope: Variant in def.get("slopes", []):
 		if not (slope is Dictionary and slope.has_all(["from", "to", "width", "to_height"])):
 			p.append("%s: every slope needs from, to, width and to_height" % tag)
@@ -613,6 +656,16 @@ class _Shape extends RefCounted:
 	var hollows: Array = []
 	## Each trench (a sunken gully): {points (Array[Vector2]), width, shoulder, depth, end_depth}.
 	var trenches: Array = []
+	## A cliff across the map: {z, height, run, wiggle, wavelength, seed, north (high side is north)}.
+	var cliff: Dictionary = {}
+	## Where switchbacks climb the cliff its face is laid back to make room: {x, reach, run}.
+	var cliff_zones: Array = []
+	## The way up each switchback, foot to top, as points with their heights (for computer pilots).
+	var switchback_chains: Array = []
+	## Each river: {points (Array[Vector2]), width, depth}.
+	var rivers: Array = []
+	## True for an edge that rises in a ring round the middle rather than along the map's sides.
+	var edge_round := false
 
 	func _init(def: Dictionary, hx: float, hz: float) -> void:
 		half_x = hx
@@ -624,6 +677,7 @@ class _Shape extends RefCounted:
 		var edge: Dictionary = def.get("edge", {})
 		edge_width = float(edge.get("width", 80.0))
 		edge_height = float(edge.get("height", 70.0))
+		edge_round = bool(edge.get("round", false))
 		for m: Dictionary in def.get("mesas", []):
 			var ramps: Array = []
 			for r: Dictionary in m.get("ramps", []):
@@ -660,6 +714,22 @@ class _Shape extends RefCounted:
 				points.append(Vector2(float(point[0]), float(point[1])))
 			roads.append({"points": points, "width": float(rd.get("width", 14.0))})
 		town_radius = float(def.get("town", {}).get("radius", -1.0))
+		var cl: Dictionary = def.get("cliff", {})
+		if not cl.is_empty():
+			cliff = {"z": float(cl.get("z", 0.0)), "height": float(cl["height"]), "run": float(cl.get("run", 12.0)),
+				"wiggle": float(cl.get("wiggle", 0.0)), "wavelength": float(cl.get("wavelength", 160.0)),
+				"seed": float(int(cl.get("seed", 0)) % 1000) * 3.3, "north": str(cl.get("high", "north")) == "north"}
+			tallest = maxf(tallest, float(cl["height"]))
+			# The cliff runs straight where the waterfall pours over it.
+			if def.has("waterfall"):
+				cliff["fall_x"] = float(def["waterfall"].get("x", 0.0))
+			for sb: Dictionary in def.get("switchbacks", []):
+				_add_switchbacks(sb)
+		for rv: Dictionary in def.get("rivers", []):
+			var line: Array[Vector2] = []
+			for point: Array in rv["points"]:
+				line.append(Vector2(float(point[0]), float(point[1])))
+			rivers.append({"points": line, "width": float(rv["width"]), "depth": float(rv["depth"])})
 		for s: Dictionary in def.get("slopes", []):
 			slopes.append({
 				"from": Vector2(float(s["from"][0]), float(s["from"][1])), "to": Vector2(float(s["to"][0]), float(s["to"][1])),
@@ -670,6 +740,99 @@ class _Shape extends RefCounted:
 			var b := Vector2(float(tn["to"][0]), float(tn["to"][1]))
 			# The floor runs level at the lower of the two ends.
 			tunnels.append({"from": a, "to": b, "width": float(tn["width"]), "clearance": float(tn["clearance"]), "floor": minf(natural(a.x, a.y), natural(b.x, b.y))})
+
+	## Switchbacks up the cliff: `legs` straight ramps, each running `length` metres across the face
+	## and climbing an equal share of the cliff, turning back on itself on a flat landing at each
+	## end, with a level way in at the foot and out at the top. Around them the face is laid back
+	## (still too steep to climb) so the legs sit one above another, `spacing` metres apart.
+	func _add_switchbacks(sb: Dictionary) -> void:
+		var x0 := float(sb["x"])
+		var legs := maxi(1, int(sb.get("legs", 4)))
+		var length := float(sb["length"])
+		var width := float(sb.get("width", 16.0))
+		var spacing := float(sb.get("spacing", 26.0))
+		var run := spacing * float(legs)
+		var total := float(cliff["height"])
+		var reach := length * 0.5 + width
+		cliff_zones.append({"x": x0, "reach": reach, "run": run})
+		# Toward the high side.
+		var up := -1.0 if cliff["north"] else 1.0
+		var line_z := float(cliff["z"])
+		var z_of := func(k: float) -> float: return line_z + up * (k / float(legs) - 0.5) * run
+		var start_side := -1.0 if int(sb.get("start", -1)) < 0 else 1.0
+		var chain: Array = []
+		for i in legs:
+			var side := start_side if i % 2 == 0 else -start_side
+			var z: float = z_of.call(float(i) + 0.5)
+			var a := Vector2(x0 + side * length * 0.5, z)
+			var b := Vector2(x0 - side * length * 0.5, z)
+			var low := total * float(i) / float(legs)
+			var high := total * float(i + 1) / float(legs)
+			slopes.append({"from": a, "to": b, "width": width, "from_height": low, "to_height": high})
+			if i == 0:
+				# The way in at the foot: a level cut into the face from the ground below.
+				var foot := Vector2(a.x, line_z - up * (run * 0.5 + 24.0))
+				slopes.append({"from": foot, "to": a, "width": width, "from_height": 0.0, "to_height": 0.0})
+				chain.append(Vector3(foot.x, 0.0, foot.y))
+				chain.append(Vector3(a.x, 0.0, a.y))
+			chain.append(Vector3(b.x, high, b.y))
+			if i < legs - 1:
+				# The landing where the leg turns back on itself.
+				slopes.append({"from": b, "to": Vector2(b.x, z_of.call(float(i) + 1.5)), "width": width, "from_height": high, "to_height": high})
+				chain.append(Vector3(b.x, high, z_of.call(float(i) + 1.5)))
+			else:
+				# The way out at the top, onto the high ground.
+				var top := Vector2(b.x, line_z + up * (run * 0.5 + 24.0))
+				slopes.append({"from": b, "to": top, "width": width, "from_height": total, "to_height": total})
+				chain.append(Vector3(top.x, total, top.y))
+		switchback_chains.append(chain)
+
+	## How far the cliff has risen at `p`: 0 on the low side, its full height on the high side,
+	## climbing across its face (laid back where switchbacks run up it).
+	func cliff_height(p: Vector2) -> float:
+		if cliff.is_empty():
+			return 0.0
+		var zone := 0.0
+		var run: float = cliff["run"]
+		for z: Dictionary in cliff_zones:
+			var k := 1.0 - smoothstep(float(z["reach"]), float(z["reach"]) + 40.0, absf(p.x - float(z["x"])))
+			if k > zone:
+				zone = k
+				run = lerpf(float(cliff["run"]), float(z["run"]), k)
+		var line := _cliff_line(p.x, zone)
+		var s := (line - p.y) if cliff["north"] else (p.y - line)
+		return float(cliff["height"]) * clampf(s / run + 0.5, 0.0, 1.0)
+
+	## The z of the top edge of the cliff (its lip) at `x`, where the high ground begins.
+	func cliff_lip_z(x: float) -> float:
+		var zone := 0.0
+		var run: float = cliff["run"]
+		for z: Dictionary in cliff_zones:
+			var k := 1.0 - smoothstep(float(z["reach"]), float(z["reach"]) + 40.0, absf(x - float(z["x"])))
+			if k > zone:
+				zone = k
+				run = lerpf(float(cliff["run"]), float(z["run"]), k)
+		var line := _cliff_line(x, zone)
+		return line - run * 0.5 if cliff["north"] else line + run * 0.5
+
+	## Where the middle of the cliff's face is at `x`: wandering a little, but straight across the
+	## switchbacks (`zone` is how far into their stretch) and the waterfall.
+	func _cliff_line(x: float, zone: float) -> float:
+		var calm := zone
+		if cliff.has("fall_x"):
+			calm = maxf(calm, 1.0 - smoothstep(40.0, 110.0, absf(x - float(cliff["fall_x"]))))
+		return float(cliff["z"]) + float(cliff["wiggle"]) * (value_noise(x / float(cliff["wavelength"]) + float(cliff["seed"]), 0.37) - 0.5) * 2.0 * (1.0 - calm)
+
+	## True if `p` is within `margin` of a ramp or a river (kept clear of boulders).
+	func keeps_clear(p: Vector2, margin: float) -> bool:
+		for sl: Dictionary in slopes:
+			var near := Geometry2D.get_closest_point_to_segment(p, sl["from"], sl["to"])
+			if p.distance_to(near) < float(sl["width"]) * 0.5 + margin:
+				return true
+		for rv: Dictionary in rivers:
+			if _distance_to_line(p, rv["points"]) < float(rv["width"]) * 0.5 + margin:
+				return true
+		return false
 
 	## The ground's height, with tunnels cut through it: a level floor `width` wide along each
 	## tunnel, with steep walls up to the ground either side.
@@ -711,6 +874,11 @@ class _Shape extends RefCounted:
 		var h := base + mesa - wash * (1.0 - smoothstep(2.0, 10.0, mesa))
 		if not crater.is_empty():
 			h = maxf(h, _crater_height(p))
+		h += cliff_height(p)
+		# Rivers: a channel `depth` deep down the middle, easing out to the banks.
+		for rv: Dictionary in rivers:
+			var d := _distance_to_line(p, rv["points"])
+			h -= float(rv["depth"]) * exp(-pow(d / (float(rv["width"]) * 0.5), 4.0))
 		for sl: Dictionary in slopes:
 			h = maxf(h, _slope_height(sl, p))
 		# A ramp's own surface wins along its width: where it climbs a steeper face (the outside of
@@ -732,8 +900,8 @@ class _Shape extends RefCounted:
 			if into > 0.0:
 				var floor_y := -lerpf(float(tr["depth"]), float(tr["end_depth"]), along.y)
 				h = minf(h, h * (1.0 - into) + floor_y * into)
-		# The wall round the edge rises over `edge_width` metres.
-		var inside := minf(half_x - absf(x), half_z - absf(z))
+		# The wall round the edge rises over `edge_width` metres (in a ring, on a round map).
+		var inside := minf(half_x, half_z) - p.length() if edge_round else minf(half_x - absf(x), half_z - absf(z))
 		if inside >= edge_width:
 			return h
 		var wall := edge_height * smoothstep(edge_width, 0.0, inside) + 5.0 * value_noise(x / 18.0, z / 18.0) * smoothstep(edge_width * 0.5, 0.0, inside)

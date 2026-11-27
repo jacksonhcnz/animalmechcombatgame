@@ -208,8 +208,9 @@ func set_scoreline(text: String) -> void:
 	_score_label.text = text
 
 
-func show_message(text: String) -> void:
+func show_message(text: String, warning: bool = false) -> void:
 	_message_label.text = text
+	_message_label.add_theme_color_override("font_color", Color("#ff5a4a") if warning else Color("#f4f4f4"))
 
 
 func set_debug_extra(text: String) -> void:

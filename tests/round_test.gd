@@ -31,7 +31,7 @@ func _run() -> void:
 
 
 func _test_maps() -> void:
-	_check(GameData.ids("maps") == ["crater_town", "mesa_basin"], "two maps ship: crater town and mesa basin (%s)" % [GameData.ids("maps")])
+	_check(GameData.ids("maps") == ["cliff_falls", "crater_town", "mesa_basin"], "three maps ship: cliff falls, crater town and mesa basin (%s)" % [GameData.ids("maps")])
 	_check(Ruleset.load_id("standard_match").map == "crater_town", "standard match is played on crater town")
 	_check(Ruleset.load_id("standard_match").best_of == 7 and Ruleset.load_id("standard_match").rounds_to_win() == 4, "standard match is best of 7: first to 4")
 

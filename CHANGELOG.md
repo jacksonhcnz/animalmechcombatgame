@@ -2,6 +2,16 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.18.0
+
+- **New map: Cliff Falls.** A round battle area cut in two by a **100 m cliff** running across the middle. One team starts on the high ground to the north and the other on the low ground to the south, and in round matches they swap every round.
+  - Two sets of **tight switchback ramps** zig-zag up the cliff face, four legs each with flat landings at the turns, about a third of the way in from each side. Everywhere else the cliff is sheer.
+  - A river crosses the high ground and pours over the cliff in a **waterfall** in the middle, with mist and the roar of falling water, into a pool, and runs on as a stream across the low ground.
+  - Small mesas and boulder fields on both halves give cover. A ring of mountains stands round it all.
+  - Flyers may climb higher here (230 m) to get above the high ground.
+- **An invisible boundary.** On Cliff Falls the battle area has no wall. Near its edge the HUD says "Edge of the battle area: turn back" in red. Go past it and an **OUT OF BOUNDS** countdown starts. Get back inside within **10 seconds** or your mech is destroyed (nobody gets the kill), and in a round match you are out until the next round.
+- Computer pilots use the switchbacks to change level, and stay inside the battle area.
+
 ## 0.17.0
 
 - **Removed the Open field, Archipelago and Canyon maps.** Two maps are left: **Mesa Basin** and **Crater Town**.

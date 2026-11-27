@@ -11,8 +11,8 @@ extends RefCounted
 ##
 ## Options: --server (dedicated, no player), --host (listen server, you play too),
 ## --join=ADDRESS[:PORT], --port=N, --ruleset=ID, --name=PILOT, --mech=ID,
-## --max-players=N, --server-name=TEXT, --practice=1|2|3 (play offline against computer pilots, that many a side) and --bot-level=easy|normal|hard, --map=ID (a server's or a practice match's map in place of its ruleset's own: mesa_basin or
-## crater_town), and for a dedicated server's web page --web-port=N,
+## --max-players=N, --server-name=TEXT, --practice=1|2|3 (play offline against computer pilots, that many a side) and --bot-level=easy|normal|hard, --map=ID (a server's or a practice match's map in place of its ruleset's own: mesa_basin,
+## crater_town or cliff_falls), and for a dedicated server's web page --web-port=N,
 ## --web-bind=ADDRESS, --web-root=FOLDER (the game to play in a browser; play/ next to the server unless set), --browser-port=N (the TCP port browsers join on; the game port unless set), --admin-password=TEXT,
 ## --data-dir=FOLDER (where a dedicated server keeps weapon XP; data/ next to it unless set) and
 ## --weapon-upgrades=on|off (off: everyone fights with plain weapons, XP still counts), and --primary=ID --secondary=ID --equipment=ID --perk=ID.

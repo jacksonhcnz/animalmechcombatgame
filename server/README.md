@@ -29,7 +29,7 @@ Edit `server.cfg`:
 | `PORT` | The UDP port the desktop game connects to | 7777 |
 | `BROWSER_PORT` | The TCP port the game in a browser connects to (empty: the same number as `PORT`) | (same as `PORT`) |
 | `MAX_PLAYERS` | How many can join, 2 to 8 | 8 |
-| `MAP` | `mesa_basin` or `crater_town` | crater_town |
+| `MAP` | `mesa_basin`, `crater_town` or `cliff_falls` | crater_town |
 | `RULESET` | `standard`, `standard_match` (rounds), `arcade`, `hardcore` or `practice` | standard_match |
 
 | `WEB_PORT` | The TCP port of the web site: the browser game and the status page (0 turns it off) | 7878 |

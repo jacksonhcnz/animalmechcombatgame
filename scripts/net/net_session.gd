@@ -286,6 +286,7 @@ func _controls_open() -> bool:
 func _server_tick(delta: float) -> void:
 	_clock += delta
 	_rescue_fallen()
+	_check_bounds(delta)
 	if phase == Phase.ACTIVE:
 		_run_pilots(delta)
 	match phase:
@@ -754,6 +755,9 @@ func _spawn_mech(slot: Slot, spawn_index: int) -> void:
 	var mech := Mech.create(slot.mech_id, rules, slot.loadout, _paint_for(slot))
 	mech.team = slot.team
 	mech.altitude_limit = Arena.MATCH_ALTITUDE_LIMIT
+	# A map with high ground can let flyers go higher ("altitude_limit" in its data).
+	if rules.map != "field":
+		mech.altitude_limit = float(GameData.get_entry("maps", rules.map).get("altitude_limit", Arena.MATCH_ALTITUDE_LIMIT))
 	mechs_root.add_child(mech)
 	var spot := _spawn_spot(slot, spawn_index)
 	mech.global_transform = Transform3D(spot.basis, spot.origin + Vector3(0.0, mech.spawn_height(), 0.0))
@@ -901,12 +905,61 @@ func _send_snapshots() -> void:
 		ammo["vtol_hover"] = slot.mech.vtol_hover
 		ammo["sniping"] = slot.mech.sniping
 		ammo["aim_world"] = slot.mech.sniping or slot.mech.realigning
+		ammo["oob"] = [slot.mech.out_of_bounds, slot.mech.near_edge, slot.mech.removed_out_of_bounds]
 		s_self.rpc_id(slot.peer, ammo)
 
 
 func _refresh_local_controller() -> void:
 	if controller != null:
 		controller.enabled = _controls_open() and local_mech != null and is_instance_valid(local_mech) and not local_mech.is_dead()
+
+
+# ---- the battle area
+
+## How long a mech may stay outside the battle area before it is out of the round.
+const OUT_OF_BOUNDS_TIME := 10.0
+var _bounds_map: String = "-"
+var _bounds: Dictionary = {}
+
+
+## The map's battle area ({radius, warn}), or {} for a map without one.
+func battle_area() -> Dictionary:
+	if rules == null:
+		return {}
+	if _bounds_map != rules.map:
+		_bounds_map = rules.map
+		_bounds = GameData.get_entry("maps", rules.map).get("boundary", {}) if rules.map != "field" else {}
+	return _bounds
+
+
+## Counts how long each mech has been outside the battle area, and takes one out of the round
+## (destroyed, with nobody credited) once it has been out for OUT_OF_BOUNDS_TIME seconds.
+func _check_bounds(delta: float) -> void:
+	var area := battle_area()
+	var counting := phase == Phase.ACTIVE or phase == Phase.WAITING
+	for slot: Slot in _slots.values():
+		var mech := slot.mech
+		if mech == null or not is_instance_valid(mech) or mech.is_dead():
+			continue
+		if area.is_empty() or not counting:
+			mech.out_of_bounds = 0.0
+			mech.near_edge = false
+			continue
+		var radius := float(area["radius"])
+		var from_middle := Vector2(mech.global_position.x, mech.global_position.z).length()
+		mech.near_edge = from_middle > radius - float(area.get("warn", 50.0))
+		if from_middle <= radius:
+			mech.out_of_bounds = 0.0
+			continue
+		mech.out_of_bounds += delta
+		if mech.out_of_bounds >= OUT_OF_BOUNDS_TIME:
+			mech.removed_out_of_bounds = true
+			# Nobody shot it: no kill, and no weapon XP, for whoever hit it last.
+			mech.last_attacker = null
+			mech.last_weapon = ""
+			mech.hit_log.clear()
+			log_event("%s left the battle area and is out of the round" % slot.pilot_name)
+			mech.take_kill(null)
 
 
 # ---- weapon XP
@@ -1431,6 +1484,11 @@ func s_self(ammo: Dictionary) -> void:
 	local_mech.vtol_hover = bool(ammo.get("vtol_hover", false))
 	local_mech.realigning = bool(ammo.get("aim_world", false)) and not bool(ammo.get("sniping", false))
 	local_mech.set_sniping(bool(ammo.get("sniping", false)))
+	var oob: Variant = ammo.get("oob", [])
+	if oob is Array and (oob as Array).size() == 3:
+		local_mech.out_of_bounds = float(oob[0])
+		local_mech.near_edge = bool(oob[1])
+		local_mech.removed_out_of_bounds = bool(oob[2])
 	var cm: Variant = ammo.get("cm", [])
 	if cm is Array and (cm as Array).size() == 2:
 		local_mech.countermeasure_charges = int(cm[0])
@@ -1506,7 +1564,19 @@ func _update_hud(delta: float) -> void:
 		message = "Round in progress\nYou join the next round"
 	if dead and phase != Phase.FINISHED and phase != Phase.ROUND_OVER:
 		message = "DESTROYED\nWaiting for the next round" if rules.one_life else "DESTROYED\nRespawning shortly"
-	hud.show_message(message)
+	# Leaving the battle area: a warning near its edge, then a countdown once outside it.
+	var warning := false
+	if local_mech != null and is_instance_valid(local_mech):
+		if dead and local_mech.removed_out_of_bounds and phase != Phase.FINISHED and phase != Phase.ROUND_OVER:
+			message = "OUT OF BOUNDS\nYou left the battle area: %s" % ("out of this round" if rules.one_life else "respawning shortly")
+			warning = true
+		elif not dead and local_mech.out_of_bounds > 0.0:
+			message = "OUT OF BOUNDS\nReturn to the battle area  %d" % ceili(maxf(0.0, OUT_OF_BOUNDS_TIME - local_mech.out_of_bounds))
+			warning = true
+		elif not dead and local_mech.near_edge and message == "":
+			message = "Edge of the battle area\nTurn back"
+			warning = true
+	hud.show_message(message, warning)
 
 
 func _pilot_total() -> int:

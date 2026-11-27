@@ -1,0 +1,290 @@
+{
+	"id": "cliff_falls",
+	"name": "Cliff Falls",
+	"notes": "A round battle area cut in two by a 100 m cliff running east to west through the middle. The north half is high ground, the south half low ground, and the teams start one on each (they swap each round). Two sets of tight switchback ramps zig-zag up the face, a third of the way in from each side, and a river runs across the high ground and pours over the cliff in a waterfall in the middle, into a pool and on down a stream across the low ground. The battle area is a circle 560 m across from the middle, with no wall: leaving it shows a warning, and anyone outside it for 10 seconds is out of the round. Mountains ring it beyond.",
+	"terrain": true,
+	"cell": 6,
+	"size": [
+		1500,
+		1500
+	],
+	"ground": {
+		"roll": 4,
+		"wavelength": 90,
+		"seed": 31
+	},
+	"edge": {
+		"width": 120,
+		"height": 170,
+		"round": true
+	},
+	"boundary": {
+		"radius": 560,
+		"warn": 50
+	},
+	"cliff": {
+		"z": 0,
+		"height": 100,
+		"run": 12,
+		"wiggle": 30,
+		"wavelength": 150,
+		"seed": 5,
+		"high": "north"
+	},
+	"switchbacks": [
+		{
+			"x": -300,
+			"legs": 4,
+			"length": 110,
+			"width": 18,
+			"spacing": 28,
+			"start": -1
+		},
+		{
+			"x": 300,
+			"legs": 4,
+			"length": 110,
+			"width": 18,
+			"spacing": 28,
+			"start": 1
+		}
+	],
+	"rivers": [
+		{
+			"points": [
+				[
+					-120,
+					-800
+				],
+				[
+					-150,
+					-600
+				],
+				[
+					-60,
+					-430
+				],
+				[
+					-90,
+					-260
+				],
+				[
+					-20,
+					-120
+				],
+				[
+					0,
+					-40
+				],
+				[
+					0,
+					12
+				]
+			],
+			"width": 24,
+			"depth": 3.5
+		},
+		{
+			"points": [
+				[
+					0,
+					60
+				],
+				[
+					40,
+					160
+				],
+				[
+					170,
+					300
+				],
+				[
+					300,
+					460
+				],
+				[
+					360,
+					620
+				],
+				[
+					380,
+					800
+				]
+			],
+			"width": 22,
+			"depth": 3.0
+		}
+	],
+	"waterfall": {
+		"x": 0,
+		"width": 22,
+		"reach": 20
+	},
+	"hollows": [
+		{
+			"at": [
+				0,
+				56
+			],
+			"radius": 46,
+			"floor_radius": 28,
+			"depth": 5
+		}
+	],
+	"pool": {
+		"at": [
+			0,
+			56
+		],
+		"radius": 34,
+		"level": -1.6
+	},
+	"mesas": [
+		{
+			"x": 220,
+			"z": 220,
+			"rx": 45,
+			"rz": 34,
+			"height": 18,
+			"cliff": 8,
+			"ramps": [
+				{
+					"dir": 200,
+					"length": 60,
+					"width": 30
+				}
+			]
+		},
+		{
+			"x": -250,
+			"z": 250,
+			"rx": 40,
+			"rz": 36,
+			"height": 16,
+			"cliff": 8,
+			"ramps": [
+				{
+					"dir": 160,
+					"length": 60,
+					"width": 30
+				}
+			]
+		},
+		{
+			"x": -230,
+			"z": -260,
+			"rx": 42,
+			"rz": 34,
+			"height": 18,
+			"cliff": 8,
+			"ramps": [
+				{
+					"dir": 20,
+					"length": 60,
+					"width": 30
+				}
+			]
+		},
+		{
+			"x": 240,
+			"z": -240,
+			"rx": 40,
+			"rz": 36,
+			"height": 16,
+			"cliff": 8,
+			"ramps": [
+				{
+					"dir": 340,
+					"length": 60,
+					"width": 30
+				}
+			]
+		}
+	],
+	"boulders": {
+		"count": 170,
+		"seed": 20261127,
+		"size": [
+			4,
+			11
+		],
+		"max_height": 130
+	},
+	"spawns": {
+		"north": {
+			"facing": "south",
+			"points": [
+				[
+					40,
+					-420
+				],
+				[
+					75,
+					-420
+				],
+				[
+					110,
+					-420
+				],
+				[
+					145,
+					-420
+				],
+				[
+					40,
+					-450
+				],
+				[
+					75,
+					-450
+				],
+				[
+					110,
+					-450
+				],
+				[
+					145,
+					-450
+				]
+			]
+		},
+		"south": {
+			"facing": "north",
+			"points": [
+				[
+					-40,
+					420
+				],
+				[
+					-75,
+					420
+				],
+				[
+					-110,
+					420
+				],
+				[
+					-145,
+					420
+				],
+				[
+					-40,
+					450
+				],
+				[
+					-75,
+					450
+				],
+				[
+					-110,
+					450
+				],
+				[
+					-145,
+					450
+				]
+			]
+		}
+	},
+	"altitude_limit": 230
+}
