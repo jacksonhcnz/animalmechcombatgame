@@ -2,6 +2,10 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.25.1
+
+- **Browser game: Download button.** The game in a web browser has a **Desktop version** section under Join, with a **Download** button. It opens the latest release on GitHub in a new tab.
+
 ## 0.25.0
 
 - **Hosting a match has its own screen.** **Host** on the main menu opens it. It remembers your last settings, and you can save named **presets**.

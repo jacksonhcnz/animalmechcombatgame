@@ -237,6 +237,8 @@ static func page(parent: Control) -> VBoxContainer:
 
 
 const FEEDBACK_URL := "https://forms.gle/j2zw3XkkHdHyG4zv8"
+## The newest desktop release on GitHub (the browser game links to it).
+const RELEASES_URL := "https://github.com/jacksonhcnz/animalmechcombatgame/releases/latest"
 
 
 ## The top bar: game name at the left, the pilot's name at the right. Returns the name field.

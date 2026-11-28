@@ -242,6 +242,20 @@ func _build_web_multiplayer(box: VBoxContainer) -> void:
 	var join := UiKit.outline_button("Join", _on_join)
 	join.custom_minimum_size = Vector2(150, 44)
 	join_row.add_child(join)
+	UiKit.rule(box)
+	var desktop_row := UiKit.hbox(box, 10)
+	var desktop_text := UiKit.vbox(desktop_row, 2)
+	desktop_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	desktop_text.add_child(UiKit.label("Desktop version", 16))
+	var why := UiKit.label("Smoother online play, hosting your own matches, LAN games and VR. Free for Windows.", 13, UiKit.DIM)
+	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desktop_text.add_child(why)
+	var download := UiKit.outline_button("Download", func() -> void: OS.shell_open(UiKit.RELEASES_URL))
+	download.name = "DownloadDesktop"
+	download.tooltip_text = "Opens the latest release on GitHub in a new tab"
+	download.custom_minimum_size = Vector2(150, 44)
+	download.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	desktop_row.add_child(download)
 	_ruleset_pick = OptionButton.new()  # unused in a browser, but read with the other choices
 	_ruleset_pick.add_item("Standard")
 	_ruleset_pick.set_item_metadata(0, "standard_match")
