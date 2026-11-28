@@ -443,6 +443,7 @@ func _set_phase(new_phase: Phase) -> void:
 			if not _round_mode():
 				result_text = _work_out_result()
 			_phase_left = NetProtocol.RESULT_TIME
+			_record_games()
 	for slot: Slot in _slots.values():
 		if not _controls_open() and slot.mech != null:
 			slot.mech.controls.clear()
@@ -766,6 +767,7 @@ func _spawn_mech(slot: Slot, spawn_index: int) -> void:
 	slot.respawn_left = -1.0
 	mech.destroyed.connect(func(dead: Mech) -> void: _on_mech_destroyed(slot, dead))
 	mech.hit_taken.connect(func(result: Dictionary) -> void: _on_mech_hit(slot, result))
+	mech.shot_counted.connect(func(hit: bool) -> void: _count_shot(slot, hit))
 	mech.fired.connect(func(from: Vector3, to: Vector3, color: Color) -> void:
 		if not multiplayer.get_peers().is_empty():
 			s_tracer.rpc(from, to, color.to_html(false)))
@@ -832,13 +834,73 @@ func _on_mech_destroyed(slot: Slot, dead: Mech) -> void:
 	if phase == Phase.ACTIVE:
 		slot.deaths += 1
 		var killer := dead.last_attacker
+		var stats := StatsStore.shared()
+		if _keeps_stats(slot):
+			stats.add(slot.key_hash, "deaths", slot.pilot_name)
 		for other: Slot in _slots.values():
 			if other != slot and other.mech == killer and killer != null:
 				other.kills += 1
+				if _keeps_stats(other) and (other.team != slot.team or not _round_mode()):
+					stats.add(other.key_hash, "kills", other.pilot_name)
 		_award_xp(slot, dead)
 		_broadcast_match()
 	if slot.is_local:
 		_refresh_local_controller()
+
+
+## Whether a pilot's stats are kept: people with a key, not computer pilots.
+func _keeps_stats(slot: Slot) -> bool:
+	return slot != null and slot.pilot == null and slot.key_hash != ""
+
+
+## A shot fired (or one that hit an enemy), for the pilot's accuracy; only while a match is on.
+func _count_shot(slot: Slot, hit: bool) -> void:
+	if phase == Phase.ACTIVE and _keeps_stats(slot):
+		StatsStore.shared().add(slot.key_hash, "hits" if hit else "shots", slot.pilot_name)
+
+
+## The format of the match now: "1v1", "2v2", "3v3" (larger side first if uneven, "2v1") for a
+## team match, "ffa" for a free-for-all.
+func match_format() -> String:
+	if not _round_mode():
+		return "ffa"
+	var a := _team_size(1)
+	var b := _team_size(2)
+	return "%dv%d" % [maxi(a, b), mini(a, b)]
+
+
+## At the end of a match: a game for everyone still here, and a win for the winners (the winning
+## team, or in a free-for-all the one pilot with the most kills). Then the stats are saved.
+func _record_games() -> void:
+	var stats := StatsStore.shared()
+	var format := match_format()
+	var winning_team := 0
+	if _round_mode():
+		if int(team_wins[0]) != int(team_wins[1]):
+			winning_team = 1 if int(team_wins[0]) > int(team_wins[1]) else 2
+	var best := -1
+	var leaders: Array[Slot] = []
+	for slot: Slot in _slots.values():
+		if slot.kills > best:
+			best = slot.kills
+			leaders = [slot]
+		elif slot.kills == best:
+			leaders.append(slot)
+	for slot: Slot in _slots.values():
+		if not _keeps_stats(slot):
+			continue
+		var won := slot.team == winning_team if _round_mode() else (leaders.size() == 1 and leaders[0] == slot)
+		stats.add_game(slot.key_hash, format, won, slot.pilot_name)
+	_save_stats()
+
+
+var _stats_save_warned := false
+
+
+func _save_stats() -> void:
+	if not StatsStore.shared().save() and not _stats_save_warned:
+		_stats_save_warned = true
+		log_event("Could not save player stats to %s: check the server may write to that folder" % StatsStore.shared().path)
 
 
 func _on_mech_hit(slot: Slot, result: Dictionary) -> void:
@@ -852,6 +914,8 @@ func _on_peer_left(peer: int) -> void:
 	var slot: Slot = _slots[peer]
 	_remove_mech(slot)
 	_slots.erase(peer)
+	if _keeps_stats(slot):
+		_save_stats()
 	_broadcast_match()
 	log_event("%s left (%d of %d players)" % [slot.pilot_name, _slots.size(), max_players])
 
@@ -997,6 +1061,8 @@ func _identify(slot: Slot, info: Dictionary) -> void:
 			var cleaned := PlayerKey.normalize(str(old))
 			if cleaned != "":
 				old_hashes.append(PlayerKey.hash_of(cleaned))
+	if StatsStore.shared().migrate(key_hash, old_hashes):
+		_save_stats()
 	if store.migrate(key_hash, old_hashes):
 		_save_xp(store)
 		log_event("%s's weapon XP moved to their new key" % slot.pilot_name)

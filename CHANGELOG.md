@@ -2,6 +2,17 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.23.0
+
+- **Player stats.** A new **Player stats** page on the main menu ranks pilots by **K/D**, **accuracy**, kills, win rate or games, and counts each pilot's games in **1v1**, **2v2** and **3v3**.
+  - Free-for-all and uneven teams go under Other.
+  - Your own numbers and rank are shown at the top, and your row is highlighted.
+  - It shows this PC's stats (offline practice and matches you host), or a server's: pick **A server** and type its address.
+  - Accuracy counts one shot per trigger pull and one hit per shot that hurts an enemy, so shotgun pellets and rocket blasts don't push it past 100%. Melee isn't counted.
+  - K/D, accuracy and win rate rank pilots after 3 games (accuracy also needs 20 shots), so one lucky game doesn't top the table.
+  - Stats follow your recovery code, like weapon XP.
+- **Server**: stats are kept in `data/stats.json` beside the XP, and anyone can see them ranked at `http://<server>:7878/stats`, linked from the status page.
+
 ## 0.22.0
 
 - **HOTAS support.** Flight sticks, throttles and rudder pedals now work, including a stick and throttle that are separate devices.

@@ -15,12 +15,15 @@ extends Node
 ##   GET  /admin            the status page (web/admin.html)
 ##   GET  /api/status       the server, the match and the players (JSON)
 ##   GET  /api/log?after=N  log lines numbered above N (JSON)
+##   GET  /stats            the player stats page (web/stats.html), open to anyone
+##   GET  /api/stats        every pilot's stats on this server (JSON, see StatsStore.page)
 ##   POST /api/login        checks the password (header X-Admin-Password)
 ##   POST /api/xp-backup    downloads the weapon XP file (needs the password)
 ##   POST /api/kick         {"id": player id, "reason": text}, with X-Admin-Password
 ##   POST /api/restart      restarts the match, with X-Admin-Password
 
 const PAGE := "res://web/admin.html"
+const STATS_PAGE := "res://web/stats.html"
 const MAX_REQUEST := 16384
 const REQUEST_TIMEOUT := 5.0
 ## How long a reply may take to send (the game's files are big, and some links slow).
@@ -137,6 +140,10 @@ func _answer(request: Dictionary, from: String) -> PackedByteArray:
 			if _has_game():
 				return _game_file("index.html", request)
 			return _reply(200, "text/html; charset=utf-8", _page)
+		["GET", "/stats"], ["GET", "/stats/"], ["GET", "/stats.html"]:
+			return _reply(200, "text/html; charset=utf-8", FileAccess.get_file_as_bytes(STATS_PAGE))
+		["GET", "/api/stats"]:
+			return _json(200, stats_reply(session.server_name))
 		["GET", "/api/status"]:
 			var status := session.status()
 			status["admin"] = password != ""
@@ -173,6 +180,14 @@ func _answer(request: Dictionary, from: String) -> PackedByteArray:
 	if request["method"] == "GET" and _has_game():
 		return _game_file(path.trim_prefix("/"), request)
 	return _reply(404, "text/plain", "Not found".to_utf8_buffer())
+
+
+## What /api/stats answers: the stats of every pilot this server keeps, and the ranking rules.
+static func stats_reply(server_name: String) -> Dictionary:
+	return {
+		"server": server_name, "formats": StatsStore.FORMATS, "min_games": StatsStore.MIN_GAMES,
+		"min_shots": StatsStore.MIN_SHOTS, "players": StatsStore.shared().page(),
+	}
 
 
 func _has_game() -> bool:

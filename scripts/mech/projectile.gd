@@ -21,6 +21,8 @@ var damage_amount: float = 0.0
 var splash_radius: float = 0.0
 var splash_damage: float = 0.0
 var shooter: Mech
+## The shooter's shot this belongs to (Mech.begin_shot), so a hit counts for accuracy.
+var shot_serial: int = 0
 ## The weapon that fired it, so a kill earns that weapon its XP.
 var weapon_id: String = ""
 var authoritative: bool = false
@@ -61,6 +63,8 @@ var _done: bool = false
 static func fire(weapon_def: Dictionary, muzzle: Vector3, aim_point: Vector3, shooter_mech: Mech, damage_mult: float, burst_height: float = 0.0) -> Projectile:
 	var cfg: Dictionary = weapon_def["projectile"]
 	var p := Projectile.new()
+	if shooter_mech != null:
+		p.shot_serial = shooter_mech.current_shot
 	p.id = _next_id
 	_next_id += 1
 	p.knockout = bool(weapon_def.get("knockout", false))
@@ -351,6 +355,7 @@ func _impact(collider: Object) -> void:
 				direct.take_knockout(collider.get_meta("part_id"), through_armor(direct, damage_amount, penetration, glance), shooter, weapon_id)
 			else:
 				direct.take_hit(collider.get_meta("part_id"), through_armor(direct, damage_amount, penetration, glance), shooter, weapon_id)
+			shooter.note_hit(shot_serial, direct)
 		else:
 			direct = null
 	_blast(direct)
@@ -369,6 +374,8 @@ func _blast(direct: Mech) -> void:
 			var distance := float(near[1])
 			if distance < splash_radius:
 				other.take_hit(str(near[0]), through_armor(other, splash_damage * (1.0 - distance / splash_radius), penetration, glance), shooter, weapon_id)
+				if is_instance_valid(shooter):
+					shooter.note_hit(shot_serial, other)
 	_end(splash_radius > 0.0)
 
 

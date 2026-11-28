@@ -69,6 +69,10 @@ func _build() -> void:
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(fill)
+	footer.add_child(UiKit.link_button("Player stats", UiKit.LIME, func() -> void: get_tree().change_scene_to_file("res://scenes/stats_menu.tscn")))
+	var stats_gap := Control.new()
+	stats_gap.custom_minimum_size = Vector2(24, 0)
+	footer.add_child(stats_gap)
 	footer.add_child(UiKit.link_button("Map editor", UiKit.LIME, func() -> void: get_tree().change_scene_to_file("res://scenes/map_editor.tscn")))
 	var editor_gap := Control.new()
 	editor_gap.custom_minimum_size = Vector2(24, 0)

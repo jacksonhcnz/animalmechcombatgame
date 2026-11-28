@@ -99,6 +99,12 @@ This project is an original work. It is not affiliated with or based on any exis
 
 The main menu and loadout screen share one look (`scripts/ui/ui_kit.gd`): a dark console with lime accents, condensed upper-case headings and small monospaced captions. Fonts are looked up on the player's system (Barlow Condensed if installed, otherwise Bahnschrift, Arial Narrow or the default), so no font files ship with the game and headings shrink to fit when the fallback font is wider.
 
+### Player stats
+
+**Player stats** on the main menu ranks pilots by K/D, accuracy, kills, win rate or games, and shows each pilot's games in 1v1, 2v2 and 3v3 (free-for-all and uneven teams go under Other). Your own numbers are shown above the table and your row is picked out. **This PC** shows the stats this PC keeps (your offline practice and the matches you host); **A server** fetches a dedicated server's from its web page (address and web port, 7878 unless changed). Servers also show them in a browser at `http://<server>:7878/stats`.
+
+Stats are kept by whoever runs the match, next to weapon XP (`stats.json`), filed under your player key, so they follow your recovery code. Kills on enemies and your deaths count while a match is on; a shot is one trigger pull of a ranged weapon (however many pellets), and it counts as a hit once if it hurts any enemy; melee isn't counted. A game, and a win if your team or you won, counts when you're still there at the end of the match. Computer pilots have no stats. K/D, accuracy and win rate only rank pilots with at least 3 games (accuracy also needs 20 shots); others are listed below, unranked.
+
 ### Map editor
 
 **Map editor** at the foot of the main menu builds maps from blocks on a grid, like a racing game's track editor (`scripts/ui/map_editor.gd`, `scripts/world/block_map.gd`). Pick a block from the palette at the bottom (Cover, Structure, Industrial, Decor, Spawns) and it follows the mouse as a ghost, green where it fits and red where it does not.

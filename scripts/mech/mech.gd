@@ -23,6 +23,10 @@ signal sound_cue(clip: String, pos: Vector3, team: int)
 signal melee_struck(mount_id: String)
 ## Flares or a smoke screen went off (see Countermeasures): what, where, and the effect's extra.
 signal countermeasure_used(what: String, at: Vector3, extra: Vector3)
+## A ranged shot was fired (hit false), or a shot fired earlier hit an enemy (hit true), for
+## accuracy in the player stats. One trigger pull is one shot, however many pellets it throws, and
+## it counts as a hit once however many enemies it hurts.
+signal shot_counted(hit: bool)
 
 const LAYER_WORLD := 1
 ## Mechs start this far above the ground and drop onto it (well within a safe landing), so none
@@ -94,6 +98,9 @@ var last_attacker: Mech
 var last_weapon: String = ""
 ## Recent hits from other mechs, for weapon XP assists: [{attacker, weapon, amount, at (msec)}].
 var hit_log: Array = []
+## The shot being fired now (see `begin_shot`), and the recent shots that have already hit.
+var current_shot: int = 0
+var _shots_that_hit: Array[int] = []
 const HIT_LOG_KEEP_MS := 30000
 var is_player: bool = false
 var altitude_limit: float = 150.0
@@ -1164,6 +1171,8 @@ func _fire(weapon: WeaponState) -> void:
 		_launch(weapon)
 		return
 	_weapon_sound(weapon)
+	if not weapon.is_melee():
+		begin_shot()
 	var origin := aim_origin()
 	var dir := aim_direction()
 	var spread := deg_to_rad(float(weapon.def.get("spread_deg", 0.0)))
@@ -1202,6 +1211,8 @@ func _fire(weapon: WeaponState) -> void:
 					var amount := float(weapon.def["damage"]) * float(def.get("damage_mult", 1.0))
 					amount = Projectile.through_armor(target, amount, float(weapon.def.get("penetration", 0.0)), float(weapon.def.get("glance_mult", 0.15)))
 					target.take_hit(collider.get_meta("part_id"), amount, self, str(weapon.def.get("id", "")))
+				if not weapon.is_melee():
+					note_hit(current_shot, target)
 
 	if weapon.def.has("beam"):
 		var beam: Dictionary = weapon.def["beam"]
@@ -1214,6 +1225,23 @@ func _fire(weapon: WeaponState) -> void:
 		var muzzle := mount_position(weapon.mount_id)
 		fired.emit(muzzle, end, tracer_color)
 		spawn_tracer(get_parent(), muzzle, end, tracer_color)
+
+
+## Counts a ranged shot for accuracy, and makes it the shot that hits are credited to.
+func begin_shot() -> int:
+	current_shot += 1
+	shot_counted.emit(false)
+	return current_shot
+
+
+## Credits shot `shot` with a hit on `target`, once per shot, if the target is an enemy.
+func note_hit(shot: int, target: Mech) -> void:
+	if shot <= 0 or target == null or target == self or target.team == team or _shots_that_hit.has(shot):
+		return
+	_shots_that_hit.append(shot)
+	if _shots_that_hit.size() > 32:
+		_shots_that_hit.pop_front()
+	shot_counted.emit(true)
 
 
 ## Plays the strike animation of a melee mount.
@@ -1274,6 +1302,7 @@ func predict_drop(weapon: WeaponState) -> Variant:
 ## on an arc to land there.
 func _launch(weapon: WeaponState, burst_height: float = 0.0) -> void:
 	_weapon_sound(weapon)
+	begin_shot()
 	# A scatter gun fires several pellets at once, each on its own spread.
 	for pellet in maxi(1, int(weapon.def.get("pellets", 1))):
 		_launch_one(weapon, burst_height)
