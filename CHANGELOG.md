@@ -2,6 +2,22 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.25.0
+
+- **Hosting a match has its own screen.** **Host** on the main menu opens it. It remembers your last settings, and you can save named **presets**.
+  - **Server name**: "Vex's Game" unless you type one.
+  - **Password**: none by default. Players type it in the new box next to **Join**, and locked games show **[LOCKED]** on the LAN list.
+  - **Max players**: 6 by default, computer pilots included.
+  - **Mode**: **Teams** (rounds) or **Free-for-all**. **Rules**: Standard, Hardcore or Arcade.
+  - **Rounds per map**: best of 5 by default. **Time per round**: 5 min by default.
+  - **Lives**: one per round, or respawn (the round then goes to the team with more kills when time runs out).
+  - **Teams**: auto-balanced, or players pick a team between rounds.
+  - **Map rotation**: all maps by default, played **in order** (you set the order), **shuffled**, or by **vote**. In a vote, pilots choose between 3 other maps at the end of each match. Everyone moves to the next map together.
+  - **Fill with bots**: computer pilots take the empty seats so you can start alone, and leave as people join.
+  - **Friendly fire**, **show on LAN**, and **idle kick** (5 min by default; never the host).
+- **Dedicated servers** take the same settings in `server.cfg`: `PASSWORD`, `MODE`, `RULES`, `MAPS`, `ROTATION`, `BEST_OF`, `ROUND_TIME`, `LIVES`, `TEAMS`, `FRIENDLY_FIRE`, `BOTS`, `BOT_LEVEL`, `LAN` and `IDLE_KICK`. An old `server.cfg` with `MAP` and `RULESET` still works as before.
+- The network version has changed, so everyone needs this update to play together.
+
 ## 0.24.0
 
 - **Player stats are now yours, kept on your own PC.** Servers no longer store them, and the server's web stats page is gone.

@@ -21,6 +21,8 @@ signal disconnected(reason: String)
 signal match_changed
 ## A client has been told the ruleset, so it knows which map to build.
 signal world_ready(rules: Ruleset)
+## The map changed (rotation): the scene builds the new one. Both the server and its clients.
+signal map_changed(rules: Ruleset)
 
 enum Phase { WAITING, COUNTDOWN, ACTIVE, FINISHED, ROUND_OVER }
 
@@ -50,6 +52,9 @@ class Slot extends RefCounted:
 	## everyone here; kept only while they're connected), and the changes not yet sent to them.
 	var stats: Dictionary = {}
 	var stats_pending: Dictionary = {}
+	## Idle kick: the last controls this pilot sent, and how long they've been the same.
+	var last_input: Array = []
+	var idle_for: float = 0.0
 
 var is_server: bool = false
 var rules: Ruleset
@@ -72,6 +77,9 @@ var scores: Array = []
 ## The stats of every pilot here, as their games sent them, for the stats board in the pause menu:
 ## [[peer, name, stats], ...] (StatsStore records; computer pilots have none).
 var pilot_stats: Array = []
+## Every vote cast so far (map ids), for the vote panel, and each pilot's team (peer -> team).
+var vote_counts: Array = []
+var teams: Dictionary = {}
 var result_text: String = ""
 ## Round matches: which round it is (1 for the first) and how many rounds each team has won.
 var round_number: int = 0
@@ -115,17 +123,39 @@ var xp_events: Array = []
 ## The TCP port browser players join a server on (0: the same number as the game port).
 var browser_port := 0
 
+## The host's settings (HostSettings), or {} for a server started without them (tests, practice).
+var host: Dictionary = {}
+## "" for none.
+var password: String = ""
+## The maps in rotation, in playing order, and which is being played.
+var rotation: Array[String] = []
+var rotation_index: int = 0
+## Team mode with "choose": pilots pick their team between rounds (everyone learns it on joining).
+var team_choice: bool = false
+## At the end of a match with "vote" rotation: the maps on offer, and each pilot's vote (peer -> map).
+var vote_options: Array = []
+var votes: Dictionary = {}
+## What the next map will be (shown at the end of a match), "" while a vote decides it.
+var next_map: String = ""
+## Team kills this round, for team rounds with respawns (the round goes to the team with more).
+var round_kills: Array = [0, 0]
+var _next_bot := -1
+const BOT_NAMES: Array[String] = ["Ash", "Briar", "Cinder", "Dusk", "Ember", "Flint", "Gale", "Hollow"]
 
-func start_server(port: int, ruleset_id: String, name_text: String, players: int, local_player: Dictionary = {}, map_id: String = "") -> int:
+
+func start_server(port: int, ruleset_id: String, name_text: String, players: int, local_player: Dictionary = {}, map_id: String = "", settings: Dictionary = {}) -> int:
 	is_server = true
 	self.port = port
 	server_name = name_text
 	max_players = clampi(players, 2, NetProtocol.MAX_PLAYERS)
-	if GameData.get_entry("rulesets", ruleset_id).is_empty():
+	if not settings.is_empty():
+		_use_host_settings(settings, str(local_player.get("name", "")))
+	elif GameData.get_entry("rulesets", ruleset_id).is_empty():
 		push_error("Unknown ruleset '%s'" % ruleset_id)
 		return ERR_DOES_NOT_EXIST
-	rules = Ruleset.load_id(ruleset_id)
-	if map_id != "" and map_id != rules.map:
+	else:
+		rules = Ruleset.load_id(ruleset_id)
+	if settings.is_empty() and map_id != "" and map_id != rules.map:
 		if map_id != "field" and GameData.get_entry("maps", map_id).is_empty():
 			push_error("Unknown map '%s'" % map_id)
 			return ERR_DOES_NOT_EXIST
@@ -145,10 +175,11 @@ func start_server(port: int, ruleset_id: String, name_text: String, players: int
 	multiplayer.multiplayer_peer = peer
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 
-	_responder = LanDiscovery.Responder.new()
-	_responder.info_provider = _discovery_info
-	add_child(_responder)
-	_responder.start()
+	if bool(host.get("lan_visible", true)):
+		_responder = LanDiscovery.Responder.new()
+		_responder.info_provider = _discovery_info
+		add_child(_responder)
+		_responder.start()
 
 	if not local_player.is_empty():
 		my_id = 1
@@ -162,6 +193,21 @@ func start_server(port: int, ruleset_id: String, name_text: String, players: int
 	connected = true
 	_set_phase(Phase.WAITING)
 	return OK
+
+
+## Takes the host's settings (HostSettings): name, password, size, rules, map rotation, bots...
+func _use_host_settings(settings: Dictionary, pilot_name: String) -> void:
+	host = HostSettings.clean(settings)
+	server_name = HostSettings.server_name_for(host, pilot_name)
+	password = str(host["password"])
+	max_players = int(host["max_players"])
+	rules = HostSettings.ruleset(host)
+	rotation = HostSettings.rotation_maps(host)
+	if host["rotation"] == "shuffle":
+		rotation.shuffle()
+	rotation_index = 0
+	rules.map = rotation[0] if not rotation.is_empty() else "field"
+	team_choice = host["mode"] == "teams" and host["teams"] == "choose"
 
 
 ## Starts an offline match against computer pilots: no network, just this machine. `team_size` is
@@ -270,7 +316,8 @@ func stop() -> void:
 func _discovery_info() -> Dictionary:
 	return {
 		"name": server_name,
-		"map": "Test arena",
+		"map": HostSettings.map_name(rules.map) if rules.map != "field" else "Test arena",
+		"locked": password != "",
 		"mode": rules.display_name,
 		"players": _slots.size(),
 		"max_players": max_players,
@@ -306,8 +353,10 @@ func _server_tick(delta: float) -> void:
 	_check_bounds(delta)
 	if phase == Phase.ACTIVE:
 		_run_pilots(delta)
+		_check_idle(delta)
 	match phase:
 		Phase.WAITING:
+			_fill_bots()
 			if _can_play():
 				_set_phase(Phase.COUNTDOWN)
 		Phase.COUNTDOWN:
@@ -321,7 +370,8 @@ func _server_tick(delta: float) -> void:
 			if not _can_play():
 				_set_phase(Phase.WAITING)
 			elif _round_mode():
-				_check_round()
+				if rules.one_life:
+					_check_round()
 				if phase == Phase.ACTIVE and time_left <= 0.0:
 					_end_round(_winner_on_time())
 			elif time_left <= 0.0:
@@ -333,6 +383,7 @@ func _server_tick(delta: float) -> void:
 		Phase.FINISHED:
 			_phase_left -= delta
 			if _phase_left <= 0.0:
+				_advance_map()
 				_set_phase(Phase.COUNTDOWN if _can_play() else Phase.WAITING)
 
 	if phase == Phase.WAITING or phase == Phase.ACTIVE:
@@ -444,8 +495,16 @@ func _set_phase(new_phase: Phase) -> void:
 				round_number += 1
 			else:
 				_reset_scores()
+			_fill_bots()
+			if not _round_mode() or round_number == 1:
+				_balance_teams()
+			round_kills = [0, 0]
+			vote_options = []
+			votes = {}
+			next_map = ""
 			_phase_left = NetProtocol.PICK_TIME if _round_mode() and round_number == 1 else NetProtocol.COUNTDOWN_TIME
 			for slot: Slot in _slots.values():
+				slot.idle_for = 0.0
 				_spawn_mech(slot, slot.spawn_index)
 		Phase.ACTIVE:
 			time_left = rules.match_time if rules.match_time > 0.0 else NetProtocol.DEFAULT_MATCH_TIME
@@ -460,6 +519,11 @@ func _set_phase(new_phase: Phase) -> void:
 				result_text = _work_out_result()
 			_phase_left = NetProtocol.RESULT_TIME
 			_record_games()
+			_plan_next_map()
+			if next_map != "":
+				result_text += "\nNext map: %s" % HostSettings.map_name(next_map)
+			elif not vote_options.is_empty():
+				result_text += "\nVote for the next map"
 	for slot: Slot in _slots.values():
 		if not _controls_open() and slot.mech != null:
 			slot.mech.controls.clear()
@@ -591,6 +655,8 @@ var _zone_round := -999
 
 
 func _can_play() -> bool:
+	if _humans() == 0:
+		return false  # computer pilots don't play on their own
 	if _round_mode():
 		return _team_size(1) >= 1 and _team_size(2) >= 1
 	return _slots.size() >= 2
@@ -599,6 +665,238 @@ func _can_play() -> bool:
 ## The team with fewer pilots, so teams stay level (team 1 on a tie).
 func _pick_team() -> int:
 	return 1 if _team_size(1) <= _team_size(2) else 2
+
+
+## How many people (not computer pilots) are here.
+func _humans() -> int:
+	var count := 0
+	for slot: Slot in _slots.values():
+		if slot.pilot == null:
+			count += 1
+	return count
+
+
+# ---------------------------------------------------------------- computer pilots in empty seats
+
+## With bots on, computer pilots fill the seats people aren't in, and leave as people come (a bot
+## leaves from the larger team, so the teams stay level). None play while no person is here.
+func _fill_bots() -> void:
+	if not bool(host.get("bots", false)):
+		return
+	var humans := _humans()
+	var wanted := 0 if humans == 0 else maxi(0, max_players - humans)
+	var bots: Array[Slot] = []
+	for slot: Slot in _slots.values():
+		if slot.pilot != null:
+			bots.append(slot)
+	while bots.size() > wanted:
+		var leaving := bots[0]
+		for bot in bots:
+			if _team_size(bot.team) > _team_size(leaving.team):
+				leaving = bot
+		bots.erase(leaving)
+		_remove_mech(leaving)
+		_slots.erase(leaving.peer)
+	while bots.size() < wanted:
+		bots.append(_add_bot())
+
+
+func _add_bot() -> Slot:
+	var mechs := GameData.ids("mechs")
+	var used: Array[String] = []
+	for slot: Slot in _slots.values():
+		used.append(slot.pilot_name)
+	var name := "Bot %s" % BOT_NAMES[0]
+	for candidate in BOT_NAMES:
+		if not used.has("Bot %s" % candidate):
+			name = "Bot %s" % candidate
+			break
+	var mech_id := mechs[randi() % mechs.size()]
+	var slot := _add_slot(_next_bot, name, mech_id)
+	_next_bot -= 1
+	slot.loadout = Loadout.default_loadout()
+	if Loadout.options("equipment", mech_id).has("air_bomb"):
+		slot.loadout["equipment"] = "air_bomb"
+	slot.pilot = AiPilot.new(str(host.get("bot_level", "")))
+	_give_bot_map(slot)
+	if not _round_mode() and phase == Phase.ACTIVE:
+		_spawn_mech(slot, _safest_spawn(slot))
+	return slot
+
+
+## Gives a computer pilot the ground of the map, so it can find its way round it.
+func _give_bot_map(slot: Slot) -> void:
+	if slot.pilot != null:
+		slot.pilot.grid = Canyon.grid_for(Canyon.load_map(rules.map)) if rules.map != "field" else null
+
+
+## Auto team balance at the start of a match: moves pilots from the bigger team (computer pilots
+## first, then whoever joined last) until the teams are within one of each other.
+func _balance_teams() -> void:
+	if not _round_mode() or team_choice:
+		return
+	while absi(_team_size(1) - _team_size(2)) > 1:
+		var big := 1 if _team_size(1) > _team_size(2) else 2
+		var mover: Slot = null
+		for slot: Slot in _slots.values():
+			if slot.team != big:
+				continue
+			if mover == null or (slot.pilot != null and mover.pilot == null) or (slot.pilot == null) == (mover.pilot == null) and slot.spawn_index > mover.spawn_index:
+				mover = slot
+		mover.team = 3 - big
+
+
+## Team mode with "choose": a pilot asks for a team between rounds. A team can't take more than
+## half the seats.
+func choose_team(team: int) -> void:
+	if is_server:
+		_set_team(_slots.get(my_id), team)
+	else:
+		c_team.rpc_id(1, team)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func c_team(team: int) -> void:
+	if is_server:
+		_set_team(_slots.get(multiplayer.get_remote_sender_id()), team)
+
+
+func _set_team(slot: Slot, team: int) -> void:
+	if slot == null or not team_choice or not (team == 1 or team == 2) or slot.team == team:
+		return
+	if not (phase == Phase.WAITING or choice_window()):
+		return
+	var people := 0
+	for other: Slot in _slots.values():
+		if other.team == team and other.pilot == null:
+			people += 1
+	if people >= maxi(1, max_players / 2):
+		return
+	slot.team = team
+	# A computer pilot on that team makes room.
+	for other: Slot in _slots.values():
+		if other.team == team and other.pilot != null:
+			other.team = 3 - team
+			break
+	_broadcast_match()
+
+
+# ---------------------------------------------------------------- map rotation
+
+## Moves on to the next map at the end of a match: the next in the rotation, or the vote's winner.
+func _advance_map() -> void:
+	if rotation.size() <= 1:
+		return
+	var chosen := next_map
+	if host.get("rotation", "") == "vote":
+		chosen = vote_winner()
+	if chosen == "" or chosen == rules.map:
+		return
+	rotation_index = maxi(0, rotation.find(chosen))
+	change_map(chosen)
+
+
+## The map that won the vote: the most votes; a tie (or no votes) goes to the first offered.
+func vote_winner() -> String:
+	if vote_options.is_empty():
+		return ""
+	var best: String = vote_options[0]
+	var best_count := -1
+	for option: String in vote_options:
+		var count := 0
+		for peer in votes:
+			if votes[peer] == option:
+				count += 1
+		if count > best_count:
+			best = option
+			best_count = count
+	return best
+
+
+## Sets up what comes after this match: the next map in order (a new shuffle once the rotation is
+## played through), or the maps to vote between.
+func _plan_next_map() -> void:
+	next_map = ""
+	vote_options = []
+	votes = {}
+	if rotation.size() <= 1:
+		return
+	if host.get("rotation", "") == "vote":
+		var others := rotation.filter(func(id: String) -> bool: return id != rules.map)
+		others.shuffle()
+		vote_options = others.slice(0, HostSettings.VOTE_CHOICES)
+		return
+	var index := rotation_index + 1
+	if index >= rotation.size():
+		index = 0
+		if host.get("rotation", "") == "shuffle":
+			var current := rules.map
+			rotation.shuffle()
+			if rotation[0] == current:
+				rotation.reverse()
+	next_map = rotation[index]
+
+
+## A pilot's vote for the next map (this machine's pilot, or sent to the server).
+func vote(map_id: String) -> void:
+	if is_server:
+		_take_vote(my_id, map_id)
+	else:
+		c_vote.rpc_id(1, map_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func c_vote(map_id: String) -> void:
+	if is_server:
+		_take_vote(multiplayer.get_remote_sender_id(), map_id)
+
+
+func _take_vote(peer: int, map_id: String) -> void:
+	if phase != Phase.FINISHED or not vote_options.has(map_id) or not _slots.has(peer):
+		return
+	votes[peer] = map_id
+	_broadcast_match()
+
+
+## Changes the map now: every mech is taken off, and the new map is built here and on every
+## pilot's game. The next match starts from round 1.
+func change_map(map_id: String) -> void:
+	rules.map = map_id
+	_ground = null
+	_ground_map = ""
+	for slot: Slot in _slots.values():
+		_remove_mech(slot)
+		_give_bot_map(slot)
+	log_event("Map changed to %s" % HostSettings.map_name(map_id))
+	map_changed.emit(rules)
+	if not multiplayer.get_peers().is_empty():
+		s_map.rpc({
+			"ruleset_id": rules.id, "ruleset": rules.to_dict(),
+			"map_def": GameData.get_entry("maps", map_id) if MapStore.is_custom(map_id) else {},
+		})
+
+
+@rpc("authority", "call_remote", "reliable")
+func s_map(info: Dictionary) -> void:
+	rules = Ruleset.from_dict(info["ruleset"], str(info["ruleset_id"]))
+	if MapStore.is_custom(rules.map) and info.get("map_def", {}) is Dictionary and not info.get("map_def", {}).is_empty():
+		MapStore.receive(rules.map, info["map_def"])
+	map_changed.emit(rules)
+
+
+# ---------------------------------------------------------------- idle kick
+
+func _check_idle(delta: float) -> void:
+	var limit := float(host.get("idle_kick", 0))
+	if limit <= 0.0 or phase != Phase.ACTIVE:
+		return
+	for slot: Slot in _slots.values():
+		if slot.pilot != null or slot.is_local or slot.mech == null or not is_instance_valid(slot.mech) or slot.mech.is_dead():
+			continue
+		slot.idle_for += delta
+		if slot.idle_for > limit:
+			slot.idle_for = 0.0
+			kick(slot.peer, "Idle for %d minutes" % roundi(limit / 60.0))
 
 
 ## Which end of the map a team starts at this round, "north" or "south". Team 1 starts at the
@@ -658,6 +956,11 @@ func _check_round() -> void:
 ## When the round clock runs out: the team with more mechs standing wins, and if that is level,
 ## the team with more health left (total of what each mech has left). Still level is a draw.
 func _winner_on_time() -> int:
+	if not rules.one_life:
+		# With respawns the round goes to the team with more kills in it.
+		if int(round_kills[0]) == int(round_kills[1]):
+			return 0
+		return 1 if int(round_kills[0]) > int(round_kills[1]) else 2
 	var standing := [0, 0]
 	var health := [0.0, 0.0]
 	for slot: Slot in _slots.values():
@@ -856,6 +1159,8 @@ func _on_mech_destroyed(slot: Slot, dead: Mech) -> void:
 				other.kills += 1
 				if other.team != slot.team or not _round_mode():
 					_stat(other, {"kills": 1})
+					if _round_mode() and (other.team == 1 or other.team == 2):
+						round_kills[other.team - 1] += 1
 		_award_xp(slot, dead)
 		_broadcast_match()
 	if slot.is_local:
@@ -937,6 +1242,13 @@ func _record_games() -> void:
 	_send_stats()
 
 
+func _team_table() -> Dictionary:
+	var table := {}
+	for slot: Slot in _slots.values():
+		table[slot.peer] = slot.team
+	return table
+
+
 ## Every pilot's stats here, for everyone's stats board: [[peer, name, stats], ...].
 func _pilot_stats() -> Array:
 	var table: Array = []
@@ -957,6 +1269,8 @@ func _on_peer_left(peer: int) -> void:
 	var slot: Slot = _slots[peer]
 	_remove_mech(slot)
 	_slots.erase(peer)
+	if not _round_mode() or phase == Phase.WAITING or phase == Phase.FINISHED:
+		_fill_bots()
 	_broadcast_match()
 	log_event("%s left (%d of %d players)" % [slot.pilot_name, _slots.size(), max_players])
 
@@ -971,7 +1285,7 @@ func _match_state() -> Dictionary:
 	var table: Array = []
 	for slot: Slot in _slots.values():
 		table.append([slot.peer, slot.pilot_name, slot.kills, slot.deaths, slot.team])
-	return {"phase": int(phase), "time_left": time_left, "scores": table, "result": result_text, "round": round_number, "wins": team_wins, "pilot_stats": _pilot_stats()}
+	return {"phase": int(phase), "time_left": time_left, "scores": table, "result": result_text, "round": round_number, "wins": team_wins, "pilot_stats": _pilot_stats(), "vote": {"options": vote_options, "votes": votes.values()}, "next_map": next_map, "teams": _team_table()}
 
 
 func _send_snapshots() -> void:
@@ -1258,6 +1572,7 @@ func c_hello(info: Dictionary) -> void:
 		"map_def": GameData.get_entry("maps", rules.map) if MapStore.is_custom(rules.map) else {},
 		"mechs": existing,
 		"match": _match_state(),
+		"team_choice": team_choice,
 	})
 	var slot := _add_slot(peer, _clean_name(str(info["name"])), str(info["mech"]))
 	slot.stats = StatsStore.clean_record(info.get("stats", {}))
@@ -1266,6 +1581,10 @@ func c_hello(info: Dictionary) -> void:
 	slot.paint = str(info.get("paint", "")).left(7)
 	log_event("%s joined in a %s from %s (%d of %d players)" % [slot.pilot_name, slot.mech_id, _address_of(peer), _slots.size(), max_players])
 	_send_xp(slot, [])
+	# A computer pilot gives up its seat (at once in a free-for-all or while waiting; at the next
+	# round in a round match, so nobody vanishes from a fight).
+	if not _round_mode() or phase == Phase.WAITING or phase == Phase.FINISHED:
+		_fill_bots()
 	# In a round match a late arrival waits for the next round, so nobody joins a fight half way.
 	if _joins_now():
 		_spawn_mech(slot, slot.spawn_index)
@@ -1283,7 +1602,9 @@ func _check_hello(info: Dictionary) -> String:
 		return "Different game version (network protocol %d, this server uses %d)" % [int(info.get("protocol", -1)), NetProtocol.VERSION]
 	if int(info.get("balance", -1)) != GameData.balance_version():
 		return "Balance version mismatch (you have %d, this server uses %d). Update the game." % [int(info.get("balance", -1)), GameData.balance_version()]
-	if _slots.size() >= max_players:
+	if password != "" and str(info.get("password", "")) != password:
+		return "Wrong password" if str(info.get("password", "")) != "" else "This game needs a password"
+	if _humans() >= max_players:
 		return "The server is full"
 	if not GameData.ids("mechs").has(str(info.get("mech", ""))):
 		return "Unknown mech '%s'" % str(info.get("mech", ""))
@@ -1321,6 +1642,9 @@ func c_input(data: Array) -> void:
 		slot.mech.controls.clear()
 		return
 	NetProtocol.apply_input(slot.mech.controls, data)
+	if data != slot.last_input:
+		slot.last_input = data.duplicate()
+		slot.idle_for = 0.0
 
 
 # ================================================================ CLIENT
@@ -1342,6 +1666,7 @@ func hello_info() -> Dictionary:
 		"loadout": _loadout_choice,
 		"paint": LoadoutStore.paint(),
 		"stats": StatsStore.mine(),
+		"password": LaunchConfig.join_password,
 	}
 
 
@@ -1465,6 +1790,7 @@ func s_welcome(info: Dictionary) -> void:
 	if MapStore.is_custom(rules.map) and info.get("map_def", {}) is Dictionary and not info.get("map_def", {}).is_empty():
 		MapStore.receive(rules.map, info["map_def"])
 	server_name = str(info["server_name"])
+	team_choice = bool(info.get("team_choice", false))
 	world_ready.emit(rules)
 	_apply_match(info["match"])
 	for mech_info: Dictionary in info["mechs"]:
@@ -1648,6 +1974,14 @@ func _apply_match(state: Dictionary) -> void:
 	round_number = int(state.get("round", 0))
 	team_wins = state.get("wins", [0, 0])
 	pilot_stats = state.get("pilot_stats", []) if state.get("pilot_stats") is Array else []
+	var vote_state: Variant = state.get("vote", {})
+	if not is_server and vote_state is Dictionary:
+		vote_options = vote_state.get("options", []) if vote_state.get("options") is Array else []
+		vote_counts = vote_state.get("votes", []) if vote_state.get("votes") is Array else []
+	elif is_server:
+		vote_counts = votes.values()
+	next_map = str(state.get("next_map", ""))
+	teams = state.get("teams", {}) if state.get("teams") is Dictionary else {}
 	_refresh_local_controller()
 	match_changed.emit()
 

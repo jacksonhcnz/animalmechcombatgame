@@ -16,6 +16,14 @@ extends RefCounted
 ## --web-bind=ADDRESS, --web-root=FOLDER (the game to play in a browser; play/ next to the server unless set), --browser-port=N (the TCP port browsers join on; the game port unless set), --admin-password=TEXT,
 ## --data-dir=FOLDER (where a dedicated server keeps weapon XP; data/ next to it unless set) and
 ## --weapon-upgrades=on|off (off: everyone fights with plain weapons, XP still counts), and --primary=ID --secondary=ID --equipment=ID --perk=ID.
+## A joining game takes --password=TEXT.
+##
+## Hosting settings (HostSettings; a server given any of these runs with the host settings, with
+## the defaults for the rest): --password=TEXT, --mode=teams|ffa, --rules=standard|hardcore|arcade,
+## --maps=ID,ID,... (the rotation; "all" for every map), --rotation=in_order|shuffle|vote,
+## --best-of=1|3|5|7|9, --round-time=SECONDS, --bots=on|off, --bot-level=easy|normal|hard,
+## --friendly-fire=on|off, --lives=one|respawn, --teams=auto|choose, --lan=on|off and
+## --idle-kick=SECONDS (0: never). --server-name, --max-players and --map count towards them too.
 
 const SERVER := "server"
 const HOST := "host"
@@ -55,12 +63,21 @@ static var browser_port: int = 0
 ## weapon upgrades pilots have earned are used in its matches (XP is earned either way).
 static var data_dir: String = ""
 static var weapon_upgrades: bool = true
+## The password typed to join a game ("" for none).
+static var join_password: String = ""
+## The host's settings for a server or a hosted match (HostSettings), or {} to run without them.
+static var host: Dictionary = {}
+## Host settings given on the command line, before they are made whole.
+static var _host_args: Dictionary = {}
 
 
 ## Reads the command line. Returns true if it asked for a server, a host or a join.
 static func from_args(args: PackedStringArray) -> bool:
 	mode = ""
+	_host_args = {}
 	for arg in args:
+		if _host_arg(arg):
+			continue
 		if arg == "--server":
 			mode = SERVER
 		elif arg == "--host":
@@ -122,10 +139,68 @@ static func from_args(args: PackedStringArray) -> bool:
 			admin_password = arg.trim_prefix("--admin-password=")
 	if admin_password == "":
 		admin_password = OS.get_environment("AMC_ADMIN_PASSWORD")
+	if mode == SERVER and OS.get_environment("AMC_GAME_PASSWORD") != "" and not _host_args.has("password"):
+		_host_args["password"] = OS.get_environment("AMC_GAME_PASSWORD")
+	if (mode == SERVER or mode == HOST) and not _host_args.is_empty():
+		host = host_from_args()
 	# The dedicated server build has nothing else to be.
 	if mode == "" and OS.has_feature("dedicated_server"):
 		mode = SERVER
 	return mode != ""
+
+
+## Reads one hosting option (see the class notes). Returns true if it was one.
+static func _host_arg(arg: String) -> bool:
+	if not (arg.begins_with("--") and "=" in arg):
+		return false
+	var key := arg.get_slice("=", 0).trim_prefix("--")
+	var value := arg.substr(arg.find("=") + 1)
+	var on := not ["off", "0", "false", "no"].has(value.to_lower())
+	match key:
+		"password":
+			# A server's password (for hosting) or the one to join with: whichever this run is.
+			_host_args["password"] = value
+			join_password = value
+		"mode", "rules", "rotation", "lives", "teams":
+			_host_args[key] = value
+		"maps":
+			_host_args["maps"] = [] if value.to_lower() == "all" else Array(value.split(",", false)).map(func(id: String) -> String: return id.strip_edges())
+		"best-of":
+			_host_args["best_of"] = int(value)
+		"round-time":
+			_host_args["round_time"] = int(value)
+		"idle-kick":
+			_host_args["idle_kick"] = int(value)
+		"bots":
+			_host_args["bots"] = on
+		"friendly-fire":
+			_host_args["friendly_fire"] = on
+		"lan":
+			_host_args["lan_visible"] = on
+		_:
+			return false
+	return true
+
+
+## The host settings from the command line: what was given, with --server-name, --max-players,
+## --map, --ruleset and --bot-level filling in what wasn't, and the defaults for the rest.
+static func host_from_args() -> Dictionary:
+	var settings := HostSettings.defaults()
+	settings["server_name"] = server_name if server_name != "Animal Mech Combat server" else ""
+	settings["max_players"] = max_players
+	if bot_level != "":
+		settings["bot_level"] = bot_level
+	var base := GameData.get_entry("rulesets", ruleset_id)
+	if int(base.get("best_of", 0)) > 0:
+		settings["mode"] = "teams"
+		settings["best_of"] = int(base["best_of"])
+	elif not base.is_empty():
+		settings["mode"] = "ffa"
+		settings["rules"] = ruleset_id
+	if map != "":
+		settings["maps"] = [map]
+	settings.merge(_host_args, true)
+	return HostSettings.clean(settings)
 
 
 ## The TCP port browser players join on: --browser-port, or the game port's number.

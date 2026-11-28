@@ -9,6 +9,7 @@ static var pending_message: String = ""
 
 var _name_edit: LineEdit
 var _address_edit: LineEdit
+var _password_edit: LineEdit
 var _ruleset_pick: OptionButton
 var _level_pick: OptionButton
 var _map_pick: OptionButton
@@ -170,17 +171,11 @@ func _build_multiplayer_card(parent: Control) -> void:
 		_build_web_multiplayer(box)
 		return
 	UiKit.rule(box)
-	box.add_child(UiKit.label("Host a match", 18))
-	box.add_child(UiKit.mono("Ruleset", UiKit.DIM, 10))
 	var host_row := UiKit.hbox(box, 10)
-	_ruleset_pick = OptionButton.new()
-	_ruleset_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for id in GameData.ids("rulesets"):
-		_ruleset_pick.add_item(str(GameData.get_entry("rulesets", id).get("display_name", id.capitalize())))
-		_ruleset_pick.set_item_metadata(_ruleset_pick.item_count - 1, id)
-	_ruleset_pick.select(maxi(0, GameData.ids("rulesets").find("standard_match")))
-	UiKit.style_input(_ruleset_pick)
-	host_row.add_child(_ruleset_pick)
+	var host_text := UiKit.vbox(host_row, 2)
+	host_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host_text.add_child(UiKit.label("Host a match", 18))
+	host_text.add_child(UiKit.label(_host_summary(), 13, UiKit.DIM))
 	var host := UiKit.primary_button("Host", _on_host)
 	host.custom_minimum_size = Vector2(150, 44)
 	host_row.add_child(host)
@@ -195,6 +190,14 @@ func _build_multiplayer_card(parent: Control) -> void:
 	_address_edit.add_theme_font_override("font", UiKit.mono_font())
 	UiKit.style_input(_address_edit)
 	join_row.add_child(_address_edit)
+	_password_edit = LineEdit.new()
+	_password_edit.placeholder_text = "Password"
+	_password_edit.tooltip_text = "Only for games that need one"
+	_password_edit.secret = true
+	_password_edit.max_length = 32
+	_password_edit.custom_minimum_size = Vector2(140, 0)
+	UiKit.style_input(_password_edit)
+	join_row.add_child(_password_edit)
 	var join := UiKit.outline_button("Join", _on_join)
 	join.custom_minimum_size = Vector2(150, 44)
 	join_row.add_child(join)
@@ -298,8 +301,7 @@ func _read_choices() -> void:
 	var cleaned := _name_edit.text.strip_edges()
 	LaunchConfig.player_name = cleaned if cleaned != "" else "Pilot"
 	LaunchConfig.loadout = LoadoutStore.active_loadout(LaunchConfig.mech_id)
-	LaunchConfig.ruleset_id = _ruleset_pick.get_item_metadata(_ruleset_pick.selected)
-	LaunchConfig.server_name = "%s's match" % LaunchConfig.player_name
+	LaunchConfig.join_password = _password_edit.text.strip_edges() if _password_edit != null else ""
 
 
 func _on_test_range() -> void:
@@ -317,13 +319,18 @@ func _on_practice(size: int) -> void:
 	_start_match()
 
 
+## The host screen (HostMenu) sets the match up and starts it.
 func _on_host() -> void:
 	_read_choices()
-	LaunchConfig.mode = LaunchConfig.HOST
-	# A hosted match is played on the map chosen in the menu (every ruleset, not just rounds).
-	if _map_pick != null and _map_pick.item_count > 0:
-		LaunchConfig.map = str(_map_pick.get_item_metadata(_map_pick.selected))
-	_start_match()
+	get_tree().change_scene_to_file("res://scenes/host_menu.tscn")
+
+
+## A line about the last hosting settings, under Host.
+func _host_summary() -> String:
+	var last := HostSettings.last()
+	var mode := "Teams, best of %d" % int(last["best_of"]) if last["mode"] == "teams" else "Free-for-all"
+	var maps := HostSettings.rotation_maps(last)
+	return "%s, %d players, %s%s." % [mode, int(last["max_players"]), "%d maps" % maps.size() if maps.size() > 1 else HostSettings.map_name(maps[0]), ", password" if str(last["password"]) != "" else ""]
 
 
 func _on_join() -> void:
@@ -365,11 +372,16 @@ func _on_scan() -> void:
 
 func _on_found(info: Dictionary) -> void:
 	_set_status("")
-	var text := "%s  (%s, %d/%d)" % [info.get("name", "?"), info.get("mode", "?"), int(info.get("players", 0)), int(info.get("max_players", 0))]
+	var locked := bool(info.get("locked", false))
+	var text := "%s%s  (%s, %s, %d/%d)" % ["[LOCKED]  " if locked else "", info.get("name", "?"), info.get("mode", "?"), info.get("map", "?"), int(info.get("players", 0)), int(info.get("max_players", 0))]
 	var address := str(info["address"])
 	var port := int(info.get("port", NetProtocol.DEFAULT_PORT))
 	_list.add_child(UiKit.outline_button(text, func() -> void:
 		_address_edit.text = "%s:%d" % [address, port]
+		if locked and _password_edit.text.strip_edges() == "":
+			_set_status("That game needs a password: type it, then pick the game again")
+			_password_edit.grab_focus()
+			return
 		_on_join()))
 
 

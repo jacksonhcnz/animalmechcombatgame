@@ -28,17 +28,30 @@ Edit `server.cfg`:
 | `SERVER_NAME` | The name players see when they find it on their network | Animal Mech Combat server |
 | `PORT` | The UDP port the desktop game connects to | 7777 |
 | `BROWSER_PORT` | The TCP port the game in a browser connects to (empty: the same number as `PORT`) | (same as `PORT`) |
-| `MAX_PLAYERS` | How many can join, 2 to 8 | 8 |
-| `MAP` | `mesa_basin`, `crater_town` or `cliff_falls` | crater_town |
-| `RULESET` | `standard`, `standard_match` (rounds), `arcade`, `hardcore` or `practice` | standard_match |
-
+| `PASSWORD` | A password players type to join (empty: an open server) | (empty) |
+| `MAX_PLAYERS` | How many can play at once, 2 to 8, computer pilots included | 8 |
+| `MODE` | `teams` (two teams play rounds) or `ffa` (free-for-all, one timed match per map) | teams |
+| `RULES` | `standard`, `hardcore` (no HUD, cockpit only, tougher damage) or `arcade` (no part damage or ammo limits) | standard |
+| `MAPS` | The maps to rotate through, comma-separated (`mesa_basin,crater_town,cliff_falls`), or `all` | all |
+| `ROTATION` | `in_order`, `shuffle`, or `vote` (pilots vote between 3 other maps at the end of each match) | in_order |
+| `BEST_OF` | Team mode: rounds per map, 1, 3, 5, 7 or 9 | 5 |
+| `ROUND_TIME` | Seconds per round (teams) or per match (free-for-all): 120, 180, 300, 480, 600 or 900 | 300 |
+| `LIVES` | Team mode: `one` per round, or `respawn` (the round goes to the team with more kills on time) | one |
+| `TEAMS` | Team mode: `auto` (kept level) or `choose` (pilots pick a team between rounds) | auto |
+| `FRIENDLY_FIRE` | `on` or `off` | off |
+| `BOTS` | `on`: computer pilots fill empty seats while at least one person plays, and leave as people join | off |
+| `BOT_LEVEL` | `easy`, `normal` or `hard` | normal |
+| `LAN` | `on`: answers LAN scans. `off`: found by address only | on |
+| `IDLE_KICK` | Kicks a pilot who does nothing for this many seconds while their mech is in play: 0 (never), 120, 300 or 600 | 300 |
 | `WEB_PORT` | The TCP port of the web site: the browser game and the status page (0 turns it off) | 7878 |
 | `WEB_BIND` | Which network the web page listens on: `*` for all, `127.0.0.1` for this machine only | * |
 | `ADMIN_PASSWORD` | Password for the web page's admin controls (empty turns them off) | (empty) |
 | `WEAPON_UPGRADES` | `on`: pilots fight with the weapon upgrades they've earned on this server. `off`: everyone uses plain weapons (XP still counts) | on |
 | `DATA_DIR` | Where the weapon XP is kept (empty: the `data` folder next to `run_server.sh`) | (empty) |
 
-You can also give any of these as options, which win over `server.cfg`: `./run_server.sh --port=7800 --map=mesa_basin`. The server program takes the same options on its own too (`--server-name=`, `--port=`, `--max-players=`, `--map=`, `--ruleset=`, `--web-port=`, `--web-bind=`, `--browser-port=`, `--weapon-upgrades=on|off`, `--data-dir=`, and `--web-root=` for a browser game kept somewhere other than `play/`; the admin password comes from the `AMC_ADMIN_PASSWORD` environment variable, which `run_server.sh` sets, so it never shows in the process list).
+An older `server.cfg` with `MAP` and `RULESET` (and none of the settings above) still works as before: one map, that ruleset.
+
+You can also give any of these as options, which win over `server.cfg`: `./run_server.sh --port=7800 --maps=mesa_basin`. The server program takes the same options on its own too (`--server-name=`, `--port=`, `--max-players=`, `--mode=`, `--rules=`, `--maps=`, `--rotation=`, `--best-of=`, `--round-time=`, `--lives=`, `--teams=`, `--friendly-fire=`, `--bots=`, `--bot-level=`, `--lan=`, `--idle-kick=`, the older `--map=` and `--ruleset=`, `--web-port=`, `--web-bind=`, `--browser-port=`, `--weapon-upgrades=on|off`, `--data-dir=`, and `--web-root=` for a browser game kept somewhere other than `play/`; the admin password comes from the `AMC_ADMIN_PASSWORD` environment variable and the game password from `AMC_GAME_PASSWORD`, which `run_server.sh` sets, so they never show in the process list).
 
 ## Play in a web browser
 

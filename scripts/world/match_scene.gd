@@ -14,6 +14,9 @@ var _pause: PauseMenu
 var _stats_board: StatsBoard
 var _choice: ChoicePanel
 var _world_built: bool = false
+## The map and everything built for it, swapped for a new one when the map rotates.
+var _world: Node3D
+var _vote: VotePanel
 
 
 func _ready() -> void:
@@ -23,7 +26,10 @@ func _ready() -> void:
 	# The map comes from the ruleset: a server knows it now, a client is told when it joins.
 	session = NetSession.new()
 	session.world_ready.connect(_build_world)
-	if LaunchConfig.mode != LaunchConfig.CLIENT:
+	session.map_changed.connect(_rebuild_world)
+	if LaunchConfig.mode != LaunchConfig.CLIENT and not LaunchConfig.host.is_empty():
+		_build_world(HostSettings.ruleset(LaunchConfig.host))
+	elif LaunchConfig.mode != LaunchConfig.CLIENT:
 		var world_rules := Ruleset.load_id(LaunchConfig.ruleset_id)
 		# A practice match or a server can be played on another map than its ruleset's own.
 		if LaunchConfig.map != "" and GameData.get_entry("maps", LaunchConfig.map).size() > 0:
@@ -43,7 +49,11 @@ func _ready() -> void:
 	add_child(_stats_board)
 	_pause.stats_requested.connect(_stats_board.open)
 	_choice = ChoicePanel.new()
+	_choice.session = session
 	add_child(_choice)
+	_vote = VotePanel.new()
+	_vote.session = session
+	add_child(_vote)
 	controller = PlayerController.new()
 	controller.enabled = false
 	add_child(controller)
@@ -66,13 +76,13 @@ func _ready() -> void:
 			session.browser_port = LaunchConfig.browser_game_port()
 			if LaunchConfig.mode == LaunchConfig.SERVER:
 				session.upgrades_enabled = LaunchConfig.weapon_upgrades
-			var error := session.start_server(LaunchConfig.port, LaunchConfig.ruleset_id, LaunchConfig.server_name, LaunchConfig.max_players, local, LaunchConfig.map)
+			var error := session.start_server(LaunchConfig.port, LaunchConfig.ruleset_id, LaunchConfig.server_name, LaunchConfig.max_players, local, LaunchConfig.map, LaunchConfig.host)
 			if error == ERR_DOES_NOT_EXIST:
 				_leave("Could not start the server: unknown ruleset '%s' or map '%s'" % [LaunchConfig.ruleset_id, LaunchConfig.map])
 			elif error != OK:
 				_leave("Could not start the server (error %d). Is UDP port %d already in use?" % [error, LaunchConfig.port])
 			else:
-				session.log_event("Server '%s' (version %s) running on UDP port %d: ruleset %s, map %s, up to %d players" % [LaunchConfig.server_name, ProjectSettings.get_setting("application/config/version", "?"), LaunchConfig.port, LaunchConfig.ruleset_id, session.rules.map, session.max_players])
+				session.log_event("Server '%s' (version %s) running on UDP port %d: %s, map %s, up to %d players%s" % [session.server_name, ProjectSettings.get_setting("application/config/version", "?"), LaunchConfig.port, session.rules.display_name, session.rules.map, session.max_players, "" if session.rotation.size() <= 1 else ", rotating %s (%s)" % [", ".join(session.rotation), session.host.get("rotation", "")]])
 				if LaunchConfig.mode == LaunchConfig.SERVER:
 					var store := XpStore.shared()
 					session.log_event("Weapon XP for %d pilots kept in %s (weapon upgrades %s)" % [store.player_count(), ProjectSettings.globalize_path(store.path), "on" if session.upgrades_enabled else "off: everyone uses plain weapons"])
@@ -109,10 +119,24 @@ func _build_world(rules: Ruleset) -> void:
 	if _world_built:
 		return
 	_world_built = true
+	_world = Node3D.new()
+	_world.name = "World"
+	add_child(_world)
+	move_child(_world, 0)
 	if rules.map == "field":
-		Arena.build_match_arena(self)
+		Arena.build_match_arena(_world)
 	else:
-		Arena.build_canyon(self, rules.map)
+		Arena.build_canyon(_world, rules.map)
+
+
+## A new map (the rotation moved on): the old one goes at once, so nothing lands on it.
+func _rebuild_world(rules: Ruleset) -> void:
+	if _world != null:
+		remove_child(_world)
+		_world.queue_free()
+		_world = null
+	_world_built = false
+	_build_world(rules)
 
 
 func _unhandled_input(event: InputEvent) -> void:

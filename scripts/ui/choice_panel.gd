@@ -9,6 +9,9 @@ extends CanvasLayer
 signal chosen(mech_id: String, loadout: Dictionary)
 signal ready_pressed
 
+## The match, for picking a team when the host lets pilots choose (NetSession.team_choice).
+var session: NetSession
+
 var _root: Control
 var _body: VBoxContainer
 var _mech: String = ""
@@ -52,6 +55,8 @@ func open(mech_id: String, keep_loadout: bool = true) -> void:
 	_ready_sent = false
 	_build()
 	_root.visible = true
+	if session != null and not session.match_changed.is_connected(_on_match_changed):
+		session.match_changed.connect(_on_match_changed)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -63,11 +68,35 @@ func close() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+func _on_match_changed() -> void:
+	if is_open() and session != null and session.team_choice:
+		_build()
+
+
+## The team buttons, when the host lets pilots choose: each shows who is on it.
+func _build_teams() -> void:
+	_body.add_child(UiKit.mono("Team", UiKit.DIM, 10))
+	var row := UiKit.hbox(_body, 8)
+	var mine := int(session.teams.get(session.my_id, 0))
+	for team in [1, 2]:
+		var names: Array[String] = []
+		for entry: Variant in session.scores:
+			if entry is Array and int(session.teams.get(entry[0], 0)) == team:
+				names.append(str(entry[1]))
+		var text := "Team %d  (%d)\n%s" % [team, names.size(), ", ".join(names) if not names.is_empty() else "nobody yet"]
+		var pick := func() -> void: session.choose_team(team)
+		var button := UiKit.primary_button(text, pick) if team == mine else UiKit.outline_button(text, pick)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(button)
+
+
 func _build() -> void:
 	for child in _body.get_children():
 		child.queue_free()
 	_body.add_child(UiKit.mono("Next round", UiKit.LIME, 11))
 	_body.add_child(UiKit.label("Choose your mech and loadout", 22))
+	if session != null and session.team_choice:
+		_build_teams()
 	_body.add_child(UiKit.mono("Mech", UiKit.DIM, 10))
 	var mech_row := UiKit.hbox(_body, 8)
 	for id in GameData.ids("mechs"):
