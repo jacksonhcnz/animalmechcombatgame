@@ -60,7 +60,7 @@ The game opens on a menu: **Test range** (offline), **Host a match**, **Join by 
 
 - **Server name** (your pilot's name + "'s Game" unless you type one), **password** (none by default; joiners type it in the box next to Join, and locked games show [LOCKED] on the LAN list) and **max players** (6; computer pilots count).
 - **Mode**: **Teams** (rounds, the default) or **Free-for-all** (one timed match per map); **rules**: Standard, Hardcore or Arcade.
-- **Rounds per map** (best of 5), **time per round** (5 min), **lives** (one per round, or respawn: then the round goes to the team with more kills when time runs out) and **teams** (auto-balanced, or players choose a team between rounds).
+- **Rounds per map** (best of 5), **time per round** (5 min), **lives** (one per round, or respawn: then the round goes to the team with more kills when time runs out) and **teams** (auto-balanced when each map's match starts, never between rounds; or players choose a team between rounds).
 - **Map rotation**: tick the maps to play (all of them by default, your editor maps included if you tick them), then **in order** (arrows set the order), **shuffle**, or **pilots vote** for the next map at the end of each match (between 3 others; click or press 1-3; a tie goes to the first). The result screen says which map is next, and everyone moves to it together.
 - **Fill with bots** (on, normal skill): computer pilots take the empty seats while at least one person plays, so you can start alone, and leave as people join (in team rounds, at the next round). **Friendly fire**, **show on LAN** (off: join by address only) and **idle kick** (5 min; never you).
 

@@ -75,6 +75,7 @@ static var _host_args: Dictionary = {}
 static func from_args(args: PackedStringArray) -> bool:
 	mode = ""
 	_host_args = {}
+	host = {}
 	for arg in args:
 		if _host_arg(arg):
 			continue
@@ -139,13 +140,14 @@ static func from_args(args: PackedStringArray) -> bool:
 			admin_password = arg.trim_prefix("--admin-password=")
 	if admin_password == "":
 		admin_password = OS.get_environment("AMC_ADMIN_PASSWORD")
+	# The dedicated server build has nothing else to be.
+	if mode == "" and OS.has_feature("dedicated_server"):
+		mode = SERVER
+	# Host settings once it's known this is a server (the server build only learns that just above).
 	if mode == SERVER and OS.get_environment("AMC_GAME_PASSWORD") != "" and not _host_args.has("password"):
 		_host_args["password"] = OS.get_environment("AMC_GAME_PASSWORD")
 	if (mode == SERVER or mode == HOST) and not _host_args.is_empty():
 		host = host_from_args()
-	# The dedicated server build has nothing else to be.
-	if mode == "" and OS.has_feature("dedicated_server"):
-		mode = SERVER
 	return mode != ""
 
 

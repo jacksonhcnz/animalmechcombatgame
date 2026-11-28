@@ -113,7 +113,7 @@ func _render_rows() -> void:
 	var name_edit := LineEdit.new()
 	UiKit.style_input(name_edit)
 	name_edit.custom_minimum_size = Vector2(260, 40)
-	name_edit.max_length = 32
+	name_edit.max_length = 48
 	name_edit.placeholder_text = HostSettings.server_name_for({}, LaunchConfig.player_name)
 	name_edit.text = str(settings["server_name"])
 	name_edit.text_changed.connect(func(t: String) -> void: settings["server_name"] = t.strip_edges())

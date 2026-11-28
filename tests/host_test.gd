@@ -87,6 +87,10 @@ func _command_line() -> void:
 	_check(h["bots"] and h["bot_level"] == "hard" and h["friendly_fire"] and not h["lan_visible"] and h["idle_kick"] == 0 and h["password"] == "s3cret", "bots, friendly fire, LAN, idle kick and password")
 	LaunchConfig.from_args(PackedStringArray(["--server", "--maps=all", "--best-of=3", "--teams=choose", "--lives=respawn"]))
 	_check(LaunchConfig.host["maps"] == [] and LaunchConfig.host["best_of"] == 3 and LaunchConfig.host["teams"] == "choose" and LaunchConfig.host["lives"] == "respawn", "all maps, best of 3, choose teams, respawns")
+	LaunchConfig.from_args(PackedStringArray(["--maps=mesa_basin", "--bots=on", "--server"]))
+	_check(LaunchConfig.host.get("maps", []) == ["mesa_basin"], "host settings given before --server still count")
+	LaunchConfig.from_args(PackedStringArray([]))
+	_check(LaunchConfig.host.is_empty(), "and don't linger into the next run")
 	LaunchConfig.from_args(PackedStringArray(["--join=10.0.0.5", "--password=letmein"]))
 	_check(LaunchConfig.join_password == "letmein", "a joining game takes a password")
 	LaunchConfig.host = {}
@@ -265,6 +269,30 @@ func _respawn_rounds() -> void:
 	s.time_left = 0.0
 	s._server_tick(0.1)
 	_check(s.team_wins == [1, 0] and s.phase == NetSession.Phase.ROUND_OVER, "on time the team with more kills (3 to 1) wins the round")
+	s.stop()
+	h.world.queue_free()
+	await process_frame
+	# Auto-balance only at the start of a match (after each map), never between rounds.
+	h = _host(root, {"bots": false, "maps": ["mesa_basin"], "best_of": 5})
+	s = h.session
+	var pilots: Array = []
+	for i in 3:
+		pilots.append(s._add_slot(2 + i, "P%d" % i, "lion"))
+	s._server_tick(0.1)
+	_check(s._team_size(1) == 2 and s._team_size(2) == 2, "four people: two a side")
+	s._server_tick(NetProtocol.PICK_TIME + 0.1)
+	for slot: NetSession.Slot in s._slots.values():
+		if slot.team == 2:
+			slot.team = 1
+			break
+	s._end_round(1)
+	s._server_tick(NetProtocol.ROUND_OVER_TIME + 0.1)
+	_check(s.round_number == 2 and s._team_size(1) == 3 and s._team_size(2) == 1, "uneven teams are left alone between rounds (%d v %d)" % [s._team_size(1), s._team_size(2)])
+	s.team_wins = [s.rules.rounds_to_win() - 1, 0]
+	s._server_tick(NetProtocol.COUNTDOWN_TIME + 0.1)
+	s._end_round(1)
+	s._server_tick(NetProtocol.RESULT_TIME + 0.1)
+	_check(s.round_number == 1 and s._team_size(1) == 2 and s._team_size(2) == 2, "and evened up when the next match (map) starts (%d v %d)" % [s._team_size(1), s._team_size(2)])
 	s.stop()
 	h.world.queue_free()
 	await process_frame

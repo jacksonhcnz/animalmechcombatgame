@@ -97,7 +97,7 @@ static func clean(raw: Variant) -> Dictionary:
 	var settings := defaults()
 	if not raw is Dictionary:
 		return settings
-	settings["server_name"] = str(raw.get("server_name", "")).strip_edges().strip_escapes().left(32)
+	settings["server_name"] = str(raw.get("server_name", "")).strip_edges().strip_escapes().left(48)
 	settings["password"] = str(raw.get("password", "")).strip_edges().left(32)
 	var players: Variant = raw.get("max_players", 6)
 	settings["max_players"] = clampi(int(players) if (players is int or players is float) else 6, MIN_PLAYERS, NetProtocol.MAX_PLAYERS)

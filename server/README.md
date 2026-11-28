@@ -49,6 +49,8 @@ Edit `server.cfg`:
 | `WEAPON_UPGRADES` | `on`: pilots fight with the weapon upgrades they've earned on this server. `off`: everyone uses plain weapons (XP still counts) | on |
 | `DATA_DIR` | Where the weapon XP is kept (empty: the `data` folder next to `run_server.sh`) | (empty) |
 
+`official.cfg` holds the settings the official server runs with: copy it over `server.cfg` to run the same.
+
 An older `server.cfg` with `MAP` and `RULESET` (and none of the settings above) still works as before: one map, that ruleset.
 
 You can also give any of these as options, which win over `server.cfg`: `./run_server.sh --port=7800 --maps=mesa_basin`. The server program takes the same options on its own too (`--server-name=`, `--port=`, `--max-players=`, `--mode=`, `--rules=`, `--maps=`, `--rotation=`, `--best-of=`, `--round-time=`, `--lives=`, `--teams=`, `--friendly-fire=`, `--bots=`, `--bot-level=`, `--lan=`, `--idle-kick=`, the older `--map=` and `--ruleset=`, `--web-port=`, `--web-bind=`, `--browser-port=`, `--weapon-upgrades=on|off`, `--data-dir=`, and `--web-root=` for a browser game kept somewhere other than `play/`; the admin password comes from the `AMC_ADMIN_PASSWORD` environment variable and the game password from `AMC_GAME_PASSWORD`, which `run_server.sh` sets, so they never show in the process list).

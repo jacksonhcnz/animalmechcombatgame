@@ -1304,7 +1304,8 @@ func _send_snapshots() -> void:
 	if not guided.is_empty():
 		s_guided.rpc(guided)
 	for slot: Slot in _slots.values():
-		if slot.is_local or slot.mech == null or not is_instance_valid(slot.mech):
+		# (Computer pilots have no game to send to.)
+		if slot.is_local or slot.pilot != null or slot.mech == null or not is_instance_valid(slot.mech):
 			continue
 		var ammo := {}
 		for weapon in slot.mech.weapons:

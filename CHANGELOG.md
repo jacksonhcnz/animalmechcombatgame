@@ -2,6 +2,14 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.25.2
+
+- **Fixed: dedicated servers ignored the new `server.cfg` settings.** A server set up with 0.25.0's `server.cfg` started a free-for-all on the test field, whatever it said. It now runs with the settings in the file.
+- **Fixed: a dedicated server with bots** logged an error for each bot many times a second.
+- Server names can be up to 48 characters (was 32), so "Official Animal Mech Combat Server" fits.
+- Auto-balance only happens when a match starts on a map, never between rounds. Bots joining at the next round still go to the smaller team.
+- `server/official.cfg`: the settings for the official server.
+
 ## 0.25.1
 
 - **Browser game: Download button.** The game in a web browser has a **Desktop version** section under Join, with a **Download** button. It opens the latest release on GitHub in a new tab.
