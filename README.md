@@ -110,6 +110,16 @@ The main menu and loadout screen share one look (`scripts/ui/ui_kit.gd`): a dark
 
 A map needs a north and a south spawn pad with nothing standing on them before it can be played. Maps are saved as JSON in the `maps` folder of the game's user folder (on Windows `%APPDATA%\Godot\app_userdata\Animal Mech Combat Game\maps`; the editor shows the full path when it saves), with ids starting `custom_`, and show up in the main menu's map list for practice and hosting. A server playing one of your maps sends it to everyone who joins, so they do not need it themselves. Computer pilots walk the floor and go round anything in the way; they do not climb ramps onto decks yet.
 
+### HOTAS
+
+Flight sticks, throttles and rudder pedals work alongside the keyboard, mouse and gamepad (`scripts/core/hotas.gd`), including a stick and throttle that are separate devices. A device whose name sounds like one (Thrustmaster, Logitech/Saitek X52/X56, VKB, Virpil, WinWing...) or that SDL doesn't know as a gamepad counts as HOTAS; **Options > HOTAS** lists every plugged-in controller and lets you mark each as HOTAS or gamepad. While a HOTAS is plugged in, gamepad bindings only listen to gamepads, so the stick doesn't also drive as a gamepad would.
+
+- **Throttle** sets the speed and stays where you leave it. *Forward only* (the default): lever back stops, forward is full speed, and reversing is a button. *Centre stop*: the middle stops and pulling back reverses. Flying as a jet it sets the speed from idle (back) to full (forward).
+- **Stick** aims the guns (pull back to aim up); **twist** or rudder pedals turn the legs (with Halo handling they strafe, as A and D do). Flying as a jet the stick banks and pitches instead. In VR the headset aims, so the stick turns.
+- Optional axes: strafe, climb, and a second aim axis (a mini-stick on the throttle, which also aims while flying as a jet).
+- **Buttons** default to: 1 trigger, primary; 2 secondary; 3 melee; 4 equipment; 5 jump/climb; 6 descend; 7 sprint; 8 Air Bomb; 9 toggle view; 10 centre aim. Reverse and free look have no default.
+- To rebind, select an axis or button on the HOTAS tab and move or press it. The way the prompt asks you to move an axis reads as positive, so inversion is set for you. Live bars show where each axis sits. The tab also has a dead zone (5% by default) and aim speed.
+
 ### VR
 
 The game can be played in a PC VR headset through OpenXR (`scripts/vr/`): SteamVR, Oculus/Meta Link, Windows Mixed Reality or any other OpenXR runtime. Flat play is unchanged; VR only starts when asked for.
@@ -126,4 +136,4 @@ The game can be played in a PC VR headset through OpenXR (`scripts/vr/`): SteamV
 
 ### Options
 
-**Options** on the main menu opens Visuals, Controls, Audio, Gameplay and VR tabs (`scripts/ui/options_menu.gd`). Changes wait in a draft until **Apply settings** (Cancel throws them away, **Reset tab to defaults** restores one tab). Display changes ask you to keep them and go back on their own after 10 seconds. Settings are saved to `settings.json` in the game's user folder (`scripts/core/settings.gd`). Working today: display mode, resolution, V-sync, frame rate limit, FPS counter, graphics quality (Low: no shadows, Medium: two shadow cascades, High: four, plus 2x anti-aliasing), mouse sensitivity, invert Y, key and mouse rebinding, volume buses, output device, mute when unfocused, HUD scale, HUD as plain text (health and weapons as text lists instead of pictures), sprint hold/toggle, ground and flying mech handling. Saved but not used yet: motion blur, subtitles, camera shake, damage numbers and colour vision.
+**Options** on the main menu opens Visuals, Controls, HOTAS, Audio, Gameplay and VR tabs (`scripts/ui/options_menu.gd`). Changes wait in a draft until **Apply settings** (Cancel throws them away, **Reset tab to defaults** restores one tab). Display changes ask you to keep them and go back on their own after 10 seconds. Settings are saved to `settings.json` in the game's user folder (`scripts/core/settings.gd`). Working today: display mode, resolution, V-sync, frame rate limit, FPS counter, graphics quality (Low: no shadows, Medium: two shadow cascades, High: four, plus 2x anti-aliasing), mouse sensitivity, invert Y, key and mouse rebinding, volume buses, output device, mute when unfocused, HUD scale, HUD as plain text (health and weapons as text lists instead of pictures), sprint hold/toggle, ground and flying mech handling. Saved but not used yet: motion blur, subtitles, camera shake, damage numbers and colour vision.

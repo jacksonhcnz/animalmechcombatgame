@@ -70,9 +70,11 @@ func _physics_process(delta: float) -> void:
 	var flight: String = Settings.get_value("flight_handling")
 	c.banshee = flight == "halo"
 	c.vtol = flight == "vtol"
+	var how := "walk"
 	if c.vtol and mech.is_flying() and not mech.landed and mech.vtol_hover:
 		# VTOL hovering on its jets: W and S rise and sink, A and D yaw, Q and E strafe, Shift pushes
 		# it forward (fast enough and it becomes a jet) and Ctrl brakes.
+		how = "hover"
 		c.vertical = Input.get_axis("move_back", "move_forward")
 		c.throttle = Input.get_action_strength("sprint") - Input.get_action_strength("descend")
 		c.sprint = false
@@ -80,6 +82,7 @@ func _physics_process(delta: float) -> void:
 	elif c.banshee and mech.is_flying() and not mech.landed:
 		# Banshee flying: the mech noses round to where you look by itself. W and S fly forward and
 		# back, A and D (and Q and E) strafe, Space rises, Ctrl sinks and Shift boosts.
+		how = "banshee"
 		c.strafe = clampf(c.strafe + c.turn, -1.0, 1.0)
 		c.turn = 0.0
 		c.vertical = Input.get_axis("descend", "ascend")
@@ -88,6 +91,7 @@ func _physics_process(delta: float) -> void:
 		# Flying as a jet (VTOL handling, and how the computer pilots fly): W pushes the nose down and
 		# S pulls it up, A and D bank, Shift and Ctrl set the speed and Space is the boost. Slowing
 		# right down drops a VTOL back into a hover.
+		how = "jet"
 		c.vertical = Input.get_axis("move_forward", "move_back")
 		c.throttle = Input.get_action_strength("sprint") - Input.get_action_strength("descend")
 		c.sprint = Input.is_action_pressed("jump")
@@ -99,6 +103,9 @@ func _physics_process(delta: float) -> void:
 	mech.free_look = Input.is_action_pressed("free_look") and not mech.sniping and not mech.is_dead() and not in_vr
 	var stick_yaw := -Input.get_axis("aim_left", "aim_right") * stick_aim_rate * delta
 	var stick_pitch := Input.get_axis("aim_down", "aim_up") * stick_aim_rate * delta
+	var hotas_aim := _apply_hotas(c, how, in_vr)
+	stick_yaw += hotas_aim.x * delta
+	stick_pitch += hotas_aim.y * delta
 	if mech.free_look:
 		mech.add_look(stick_yaw, stick_pitch)
 		stick_yaw = 0.0
@@ -125,6 +132,42 @@ func _physics_process(delta: float) -> void:
 	c.fire_melee = Input.is_action_pressed("fire_melee")
 	c.use_equipment = Input.is_action_pressed("use_equipment")
 	c.fire_bomb = Input.is_action_pressed("fire_bomb")
+
+
+## Adds the HOTAS (if one is plugged in) to the controls for how the mech is moving now ("walk",
+## "hover", "banshee" or "jet"); returns how fast it aims, in radians a second (yaw, pitch).
+## Walking, hovering and flying the Banshee: the throttle drives, the stick aims, the twist turns
+## (Halo handling turns that into a strafe, as with A and D). Flying as a jet: the stick banks and
+## pitches, the throttle sets the speed from idle (back) to full (forward), and a second aim axis aims.
+func _apply_hotas(c: MechControls, how: String, in_vr: bool) -> Vector2:
+	var h := Hotas.read()
+	if h.is_empty():
+		return Vector2.ZERO
+	var rate := stick_aim_rate * float(Settings.get_value("hotas_aim_speed"))
+	var stick := Vector2(h["stick_x"], h["stick_y"])
+	var second := Vector2(h["aim_x"], h["aim_y"])
+	# Right aims right (a negative yaw); up aims up.
+	var aim := Vector2(-second.x, second.y) * rate
+	if h["throttle_bound"]:
+		var speed: float = h["lever"] if how == "jet" else h["drive"]
+		c.throttle = clampf(c.throttle + speed, -1.0, 1.0)
+	c.strafe = clampf(c.strafe + h["strafe"], -1.0, 1.0)
+	if how == "jet":
+		# Pull back to climb (as S does), push to dive; sideways banks.
+		c.vertical = clampf(c.vertical + stick.y, -1.0, 1.0)
+		c.turn = clampf(c.turn + stick.x + h["twist"], -1.0, 1.0)
+		return aim
+	c.vertical = clampf(c.vertical + h["climb"], -1.0, 1.0)
+	if how == "banshee":
+		c.strafe = clampf(c.strafe + h["twist"], -1.0, 1.0)
+	else:
+		c.turn = clampf(c.turn + h["twist"], -1.0, 1.0)
+	if in_vr:
+		# The headset aims; the stick turns instead.
+		c.turn = clampf(c.turn + stick.x, -1.0, 1.0)
+		return Vector2.ZERO
+	# Stick right aims right (a negative yaw); pulled back aims up.
+	return aim + Vector2(-stick.x, stick.y) * rate
 
 
 ## Ghost handling: the turn keys strafe instead, and the legs turn toward the aim, harder the

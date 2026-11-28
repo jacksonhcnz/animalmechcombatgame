@@ -35,6 +35,8 @@ const DEFAULTS := {
 	"hud_scale": 100, "subtitles": true, "camera_shake": "reduced", "damage_numbers": true,
 	"color_vision": "off", "sprint_mode": "hold", "ground_handling": "halo", "flight_handling": "halo",
 	"vr_controls": "motion", "vr_aim": "head", "vr_vignette": true,
+	"hotas_enabled": true, "hotas_throttle": "forward", "hotas_deadzone": 0.05, "hotas_aim_speed": 1.0,
+	"hotas_axes": {}, "hotas_buttons": {}, "hotas_devices": {},
 }
 
 static var values: Dictionary = {}
@@ -67,6 +69,13 @@ static func reload() -> void:
 		if typeof(wanted) == typeof(fallback) or (fallback is float and wanted is int) or (fallback is int and wanted is float):
 			values[key] = int(wanted) if fallback is int else wanted
 	values["bindings"] = _clean_bindings(values["bindings"])
+	values["hotas_axes"] = Hotas.clean_axes(values["hotas_axes"])
+	values["hotas_buttons"] = Hotas.clean_buttons(values["hotas_buttons"])
+	values["hotas_devices"] = Hotas.clean_devices(values["hotas_devices"])
+	if not Hotas.THROTTLE_MODES.has(values["hotas_throttle"]):
+		values["hotas_throttle"] = DEFAULTS["hotas_throttle"]
+	values["hotas_deadzone"] = clampf(float(values["hotas_deadzone"]), 0.0, 0.3)
+	values["hotas_aim_speed"] = clampf(float(values["hotas_aim_speed"]), 0.2, 3.0)
 	for key in ["display_mode", "quality", "camera_shake", "color_vision", "sprint_mode", "ground_handling", "flight_handling", "vr_controls", "vr_aim"]:
 		var list: Array = {"display_mode": DISPLAY_MODES, "quality": QUALITIES, "camera_shake": SHAKE_LEVELS, "color_vision": COLOR_MODES, "sprint_mode": SPRINT_MODES, "ground_handling": GROUND_HANDLINGS, "flight_handling": FLIGHT_HANDLINGS, "vr_controls": VR_CONTROLS, "vr_aim": VR_AIMS}[key]
 		if not list.has(values[key]):
@@ -170,6 +179,7 @@ static func apply_bindings(bindings: Dictionary = {}) -> void:
 			if event is InputEventKey or event is InputEventMouseButton:
 				InputMap.action_erase_event(action, event)
 		InputMap.action_add_event(action, InputSetup.event_for(binding))
+	InputSetup.refresh_joypads()
 
 
 # ----------------------------------------------------------------- applying

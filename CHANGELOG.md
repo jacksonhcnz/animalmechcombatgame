@@ -2,6 +2,15 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.22.0
+
+- **HOTAS support.** Flight sticks, throttles and rudder pedals now work, including a stick and throttle that are separate devices.
+  - The throttle stays where you leave it. Pick *Forward only* (lever back stops) or *Centre stop* (the middle stops, back reverses).
+  - The stick aims the guns and the twist or pedals turn the legs. Flying as a jet, the stick banks and pitches and the throttle sets the speed.
+  - The new **Options > HOTAS** tab lists your controllers and lets you mark each as HOTAS or gamepad. To bind an axis or button, select it and move or press it on the HOTAS; live bars show every axis. It also sets the dead zone and aim speed.
+  - With a HOTAS plugged in, gamepad bindings only listen to gamepads, so the stick no longer drives as a gamepad would.
+  - Works in VR with the *Usual controls* setting; the headset aims and the stick turns.
+
 ## 0.21.0
 
 - **VR.** The game can be played in a PC VR headset (SteamVR, Meta Link, Windows Mixed Reality or any OpenXR headset). Start it from the new **(VR)** shortcut, or **Options > VR > Restart in VR**, with the headset's software running. Playing on a monitor is unchanged.

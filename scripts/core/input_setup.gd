@@ -5,8 +5,15 @@ extends RefCounted
 ## so bindings can be remapped later (and other devices added) without touching it.
 ##
 ## Mouse movement is handled by PlayerController (it is not an action).
+##
+## Joypad bindings: gamepads get the default gamepad bindings and HOTAS devices get their own button
+## bindings (see Hotas). While a HOTAS is plugged in, the gamepad bindings are made for each gamepad
+## by its device number, so the stick's axes and buttons don't also drive as a gamepad's would.
+## They are rebuilt whenever a joypad is plugged in or out, and when settings are applied.
 
 const DEADZONE := 0.2
+
+static var _watching: bool = false
 
 
 static func ensure_actions() -> void:
@@ -15,8 +22,45 @@ static func ensure_actions() -> void:
 			continue
 		InputMap.add_action(action, DEADZONE)
 		for event in _defaults()[action]:
-			InputMap.action_add_event(action, event)
+			if not _is_joypad(event):
+				InputMap.action_add_event(action, event)
+	if not _watching:
+		_watching = true
+		Input.joy_connection_changed.connect(_joy_changed)
 	Settings.apply_bindings()
+
+
+static func _joy_changed(_device: int, _connected: bool) -> void:
+	refresh_joypads()
+
+
+static func _is_joypad(event: InputEvent) -> bool:
+	return event is InputEventJoypadButton or event is InputEventJoypadMotion
+
+
+## Rebuilds every joypad binding for the joypads plugged in now (see the class notes).
+static func refresh_joypads() -> void:
+	var gamepads := Hotas.gamepads()
+	var any_hotas := not Hotas.devices().is_empty()
+	var hotas_events := Hotas.button_events()
+	for action in _defaults():
+		if not InputMap.has_action(action):
+			continue
+		for event in InputMap.action_get_events(action):
+			if _is_joypad(event):
+				InputMap.action_erase_event(action, event)
+		for event in _defaults()[action]:
+			if not _is_joypad(event):
+				continue
+			if not any_hotas:
+				InputMap.action_add_event(action, event)  # every device, as before
+				continue
+			for pad in gamepads:
+				var copy: InputEvent = event.duplicate()
+				copy.device = int(pad["id"])
+				InputMap.action_add_event(action, copy)
+		for event in hotas_events.get(action, []):
+			InputMap.action_add_event(action, event)
 
 
 static func action_names() -> Array:
