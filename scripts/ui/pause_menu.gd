@@ -5,9 +5,12 @@ extends CanvasLayer
 
 signal leave_requested
 signal loadouts_requested
+signal stats_requested
 
 ## The test range adds a Loadouts button.
 var loadouts_button: bool = false
+## Matches add a Pilot stats button (the stats of everyone on the server).
+var stats_button: bool = false
 
 var _panel: Control
 
@@ -34,6 +37,8 @@ func _ready() -> void:
 	_button(box, "Resume", close)
 	if loadouts_button:
 		_button(box, "Loadouts", func() -> void: loadouts_requested.emit())
+	if stats_button:
+		_button(box, "Pilot stats", func() -> void: stats_requested.emit())
 	_button(box, "Main menu", func() -> void: leave_requested.emit())
 	var help := Label.new()
 	help.text = "Sprint: Shift   Melee: F (gamepad X)   Jump: Space   View: C"

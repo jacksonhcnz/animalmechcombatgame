@@ -46,6 +46,10 @@ class Slot extends RefCounted:
 	## The hash of the pilot's key (PlayerKey), which their weapon XP is filed under; "" for none
 	## (computer pilots, or a key that was replaced by a newer one).
 	var key_hash: String = ""
+	## The pilot's stats as their game sent them on joining, plus what has happened since (shown to
+	## everyone here; kept only while they're connected), and the changes not yet sent to them.
+	var stats: Dictionary = {}
+	var stats_pending: Dictionary = {}
 
 var is_server: bool = false
 var rules: Ruleset
@@ -65,6 +69,9 @@ var phase: Phase = Phase.WAITING
 var time_left: float = 0.0
 ## [[peer, name, kills, deaths], ...]
 var scores: Array = []
+## The stats of every pilot here, as their games sent them, for the stats board in the pause menu:
+## [[peer, name, stats], ...] (StatsStore records; computer pilots have none).
+var pilot_stats: Array = []
 var result_text: String = ""
 ## Round matches: which round it is (1 for the first) and how many rounds each team has won.
 var round_number: int = 0
@@ -150,6 +157,7 @@ func start_server(port: int, ruleset_id: String, name_text: String, players: int
 		_set_loadout(slot, XpProgress.with_upgrades(_as_dict(local_player.get("loadout", {}))))
 		slot.paint = str(local_player.get("paint", ""))
 		slot.is_local = true
+		slot.stats = StatsStore.mine()
 		_spawn_mech(slot, slot.spawn_index)
 	connected = true
 	_set_phase(Phase.WAITING)
@@ -182,6 +190,7 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 	_set_loadout(me, XpProgress.with_upgrades(_as_dict(local_player.get("loadout", {}))))
 	me.paint = str(local_player.get("paint", ""))
 	me.is_local = true
+	me.stats = StatsStore.mine()
 	var names := ["Ash", "Briar", "Cinder", "Dusk", "Ember"]
 	var mechs := GameData.ids("mechs")
 	var rng := RandomNumberGenerator.new()
@@ -248,6 +257,9 @@ func player_count() -> int:
 
 ## Stops networking. The session node should be freed afterwards.
 func stop() -> void:
+	if _local_stats_changed:
+		_local_stats_changed = false
+		StatsStore.save()
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
@@ -286,6 +298,10 @@ func _controls_open() -> bool:
 
 func _server_tick(delta: float) -> void:
 	_clock += delta
+	_stats_send_left -= delta
+	if _stats_send_left <= 0.0:
+		_stats_send_left = STATS_SEND_EVERY
+		_send_stats()
 	_rescue_fallen()
 	_check_bounds(delta)
 	if phase == Phase.ACTIVE:
@@ -834,29 +850,60 @@ func _on_mech_destroyed(slot: Slot, dead: Mech) -> void:
 	if phase == Phase.ACTIVE:
 		slot.deaths += 1
 		var killer := dead.last_attacker
-		var stats := StatsStore.shared()
-		if _keeps_stats(slot):
-			stats.add(slot.key_hash, "deaths", slot.pilot_name)
+		_stat(slot, {"deaths": 1})
 		for other: Slot in _slots.values():
 			if other != slot and other.mech == killer and killer != null:
 				other.kills += 1
-				if _keeps_stats(other) and (other.team != slot.team or not _round_mode()):
-					stats.add(other.key_hash, "kills", other.pilot_name)
+				if other.team != slot.team or not _round_mode():
+					_stat(other, {"kills": 1})
 		_award_xp(slot, dead)
 		_broadcast_match()
 	if slot.is_local:
 		_refresh_local_controller()
 
 
-## Whether a pilot's stats are kept: people with a key, not computer pilots.
+## Whether a pilot has stats: people, not computer pilots.
 func _keeps_stats(slot: Slot) -> bool:
-	return slot != null and slot.pilot == null and slot.key_hash != ""
+	return slot != null and slot.pilot == null
+
+
+## Counts something for a pilot's stats (see StatsStore): straight into this PC's stats for the
+## pilot playing here, otherwise saved up to send to their game. Either way it goes on the copy
+## everyone here sees.
+func _stat(slot: Slot, change: Dictionary) -> void:
+	if not _keeps_stats(slot):
+		return
+	StatsStore.merge(slot.stats, change)
+	if slot.is_local:
+		StatsStore.apply(change)
+		_local_stats_changed = true
+	else:
+		StatsStore.merge(slot.stats_pending, change)
 
 
 ## A shot fired (or one that hit an enemy), for the pilot's accuracy; only while a match is on.
 func _count_shot(slot: Slot, hit: bool) -> void:
-	if phase == Phase.ACTIVE and _keeps_stats(slot):
-		StatsStore.shared().add(slot.key_hash, "hits" if hit else "shots", slot.pilot_name)
+	if phase == Phase.ACTIVE:
+		_stat(slot, {"hits": 1} if hit else {"shots": 1})
+
+
+var _local_stats_changed := false
+var _stats_send_left := 0.0
+## How often the changes to pilots' stats are sent to their games (seconds).
+const STATS_SEND_EVERY := 2.0
+
+
+## Sends each pilot's game the changes to their stats, and saves this PC's.
+func _send_stats() -> void:
+	for slot: Slot in _slots.values():
+		if slot.is_local or slot.stats_pending.is_empty():
+			continue
+		if multiplayer.get_peers().has(slot.peer):
+			s_stats.rpc_id(slot.peer, slot.stats_pending)
+		slot.stats_pending = {}
+	if _local_stats_changed:
+		_local_stats_changed = false
+		StatsStore.save()
 
 
 ## The format of the match now: "1v1", "2v2", "3v3" (larger side first if uneven, "2v1") for a
@@ -870,14 +917,12 @@ func match_format() -> String:
 
 
 ## At the end of a match: a game for everyone still here, and a win for the winners (the winning
-## team, or in a free-for-all the one pilot with the most kills). Then the stats are saved.
+## team, or in a free-for-all the one pilot with the most kills). Sent to their games at once.
 func _record_games() -> void:
-	var stats := StatsStore.shared()
 	var format := match_format()
 	var winning_team := 0
-	if _round_mode():
-		if int(team_wins[0]) != int(team_wins[1]):
-			winning_team = 1 if int(team_wins[0]) > int(team_wins[1]) else 2
+	if _round_mode() and int(team_wins[0]) != int(team_wins[1]):
+		winning_team = 1 if int(team_wins[0]) > int(team_wins[1]) else 2
 	var best := -1
 	var leaders: Array[Slot] = []
 	for slot: Slot in _slots.values():
@@ -887,20 +932,18 @@ func _record_games() -> void:
 		elif slot.kills == best:
 			leaders.append(slot)
 	for slot: Slot in _slots.values():
-		if not _keeps_stats(slot):
-			continue
 		var won := slot.team == winning_team if _round_mode() else (leaders.size() == 1 and leaders[0] == slot)
-		stats.add_game(slot.key_hash, format, won, slot.pilot_name)
-	_save_stats()
+		_stat(slot, {"games": {format: 1}, "wins": {format: 1} if won else {}})
+	_send_stats()
 
 
-var _stats_save_warned := false
-
-
-func _save_stats() -> void:
-	if not StatsStore.shared().save() and not _stats_save_warned:
-		_stats_save_warned = true
-		log_event("Could not save player stats to %s: check the server may write to that folder" % StatsStore.shared().path)
+## Every pilot's stats here, for everyone's stats board: [[peer, name, stats], ...].
+func _pilot_stats() -> Array:
+	var table: Array = []
+	for slot: Slot in _slots.values():
+		if _keeps_stats(slot):
+			table.append([slot.peer, slot.pilot_name, slot.stats])
+	return table
 
 
 func _on_mech_hit(slot: Slot, result: Dictionary) -> void:
@@ -914,8 +957,6 @@ func _on_peer_left(peer: int) -> void:
 	var slot: Slot = _slots[peer]
 	_remove_mech(slot)
 	_slots.erase(peer)
-	if _keeps_stats(slot):
-		_save_stats()
 	_broadcast_match()
 	log_event("%s left (%d of %d players)" % [slot.pilot_name, _slots.size(), max_players])
 
@@ -930,7 +971,7 @@ func _match_state() -> Dictionary:
 	var table: Array = []
 	for slot: Slot in _slots.values():
 		table.append([slot.peer, slot.pilot_name, slot.kills, slot.deaths, slot.team])
-	return {"phase": int(phase), "time_left": time_left, "scores": table, "result": result_text, "round": round_number, "wins": team_wins}
+	return {"phase": int(phase), "time_left": time_left, "scores": table, "result": result_text, "round": round_number, "wins": team_wins, "pilot_stats": _pilot_stats()}
 
 
 func _send_snapshots() -> void:
@@ -1061,8 +1102,6 @@ func _identify(slot: Slot, info: Dictionary) -> void:
 			var cleaned := PlayerKey.normalize(str(old))
 			if cleaned != "":
 				old_hashes.append(PlayerKey.hash_of(cleaned))
-	if StatsStore.shared().migrate(key_hash, old_hashes):
-		_save_stats()
 	if store.migrate(key_hash, old_hashes):
 		_save_xp(store)
 		log_event("%s's weapon XP moved to their new key" % slot.pilot_name)
@@ -1221,6 +1260,7 @@ func c_hello(info: Dictionary) -> void:
 		"match": _match_state(),
 	})
 	var slot := _add_slot(peer, _clean_name(str(info["name"])), str(info["mech"]))
+	slot.stats = StatsStore.clean_record(info.get("stats", {}))
 	_identify(slot, info)
 	_set_loadout(slot, info.get("loadout", {}))
 	slot.paint = str(info.get("paint", "")).left(7)
@@ -1287,7 +1327,12 @@ func c_input(data: Array) -> void:
 
 func _on_connected() -> void:
 	my_id = multiplayer.get_unique_id()
-	c_hello.rpc_id(1, {
+	c_hello.rpc_id(1, hello_info())
+
+
+## What this game tells a server on joining: who it is, the versions, the pilot and their stats.
+func hello_info() -> Dictionary:
+	return {
 		"key": PlayerKey.key(),
 		"old_keys": PlayerKey.old_keys(),
 		"protocol": NetProtocol.VERSION,
@@ -1296,7 +1341,8 @@ func _on_connected() -> void:
 		"mech": _mech_choice,
 		"loadout": _loadout_choice,
 		"paint": LoadoutStore.paint(),
-	})
+		"stats": StatsStore.mine(),
+	}
 
 
 func _client_tick(delta: float) -> void:
@@ -1425,6 +1471,13 @@ func s_welcome(info: Dictionary) -> void:
 		_client_spawn(mech_info)
 	connected = true
 	joined.emit()
+
+
+## Changes to this pilot's stats from the match server (see StatsStore).
+@rpc("authority", "call_remote", "reliable")
+func s_stats(change: Dictionary) -> void:
+	StatsStore.apply(change)
+	StatsStore.save()
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1594,6 +1647,7 @@ func _apply_match(state: Dictionary) -> void:
 	result_text = str(state["result"])
 	round_number = int(state.get("round", 0))
 	team_wins = state.get("wins", [0, 0])
+	pilot_stats = state.get("pilot_stats", []) if state.get("pilot_stats") is Array else []
 	_refresh_local_controller()
 	match_changed.emit()
 

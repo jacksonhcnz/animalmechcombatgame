@@ -11,6 +11,7 @@ var status_text: String = ""
 
 var _mechs_root: Node3D
 var _pause: PauseMenu
+var _stats_board: StatsBoard
 var _choice: ChoicePanel
 var _world_built: bool = false
 
@@ -34,8 +35,13 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	_pause = PauseMenu.new()
+	_pause.stats_button = true
 	add_child(_pause)
 	_pause.leave_requested.connect(func() -> void: _leave(""))
+	_stats_board = StatsBoard.new()
+	_stats_board.session = session
+	add_child(_stats_board)
+	_pause.stats_requested.connect(_stats_board.open)
 	_choice = ChoicePanel.new()
 	add_child(_choice)
 	controller = PlayerController.new()
@@ -114,7 +120,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
-			_pause.toggle()
+			if _stats_board.is_open():
+				_stats_board.close()  # back to the pause menu
+			else:
+				_pause.toggle()
 		elif event.keycode == KEY_F3:
 			hud.toggle_debug()
 		elif event.keycode == KEY_F10:

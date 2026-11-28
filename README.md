@@ -101,9 +101,11 @@ The main menu and loadout screen share one look (`scripts/ui/ui_kit.gd`): a dark
 
 ### Player stats
 
-**Player stats** on the main menu ranks pilots by K/D, accuracy, kills, win rate or games, and shows each pilot's games in 1v1, 2v2 and 3v3 (free-for-all and uneven teams go under Other). Your own numbers are shown above the table and your row is picked out. **This PC** shows the stats this PC keeps (your offline practice and the matches you host); **A server** fetches a dedicated server's from its web page (address and web port, 7878 unless changed). Servers also show them in a browser at `http://<server>:7878/stats`.
+Your stats are yours: they are kept on your own PC (`stats.json` in the game's user folder), and no server stores them. **Player stats** on the main menu shows your K/D, accuracy, win rate and games, and your games, wins and win rate in 1v1, 2v2 and 3v3 (free-for-all and uneven teams go under Other). **Reset my stats** there clears them (it asks twice).
 
-Stats are kept by whoever runs the match, next to weapon XP (`stats.json`), filed under your player key, so they follow your recovery code. Kills on enemies and your deaths count while a match is on; a shot is one trigger pull of a ranged weapon (however many pellets), and it counts as a hit once if it hurts any enemy; melee isn't counted. A game, and a win if your team or you won, counts when you're still there at the end of the match. Computer pilots have no stats. K/D, accuracy and win rate only rank pilots with at least 3 games (accuracy also needs 20 shots); others are listed below, unranked.
+The match server still decides what counts, and sends your game the changes as you play (when your own PC runs the match, for offline practice or hosting, they go straight in). Kills of enemies and your deaths count while a match is on. A shot is one trigger pull of a ranged weapon however many pellets it fires, and it counts as one hit if it hurts any enemy; melee isn't counted. A game, and a win if your team or you won, counts when you're still there at the end of the match. Computer pilots have no stats.
+
+**Sharing:** when you join a server your game sends your stats along, and the server shows everyone's to everyone playing there: in a match, open the pause menu (**Esc**) and pick **Pilot stats** for a table of the pilots on the server, ranked by K/D, accuracy, kills, win rate or games, with your row picked out. The server only holds them in memory while you're connected (plus what happens in this session) and never saves them. Because each pilot's game reports its own stats, they're for fun rather than proof. K/D, accuracy and win rate only rank pilots with at least 3 games (accuracy also needs 20 shots).
 
 ### Map editor
 

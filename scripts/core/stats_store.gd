@@ -1,153 +1,144 @@
 class_name StatsStore
 extends RefCounted
-## Player stats, kept by whoever runs the match, next to weapon XP (see XpStore): a dedicated
-## server keeps everyone's in data/stats.json; a game hosting or playing offline practice keeps its
-## own in user://stats.json. Pilots are filed under the hash of their key, like their XP, and only
-## people are counted (not computer pilots).
+## Your player stats, kept on your own PC in user://stats.json. No server stores them.
 ##
-## {"players": {hash: {"name", "kills", "deaths", "shots", "hits",
-##   "games": {"1v1": 4, "2v2": 1, "ffa": 2}, "wins": {"1v1": 3}, "updated": unix}}}
+## {"kills", "deaths", "shots", "hits", "games": {"1v1": 4, "2v2": 1, "ffa": 2}, "wins": {"1v1": 3}}
 ##
-## Kills and deaths count in the timed part of a match. A shot is one trigger pull of a ranged
-## weapon, and a hit is a shot that hurt an enemy (Mech.shot_counted). A game counts for everyone
-## still there when the match ends; its format is the team sizes then ("2v2", or "2v1" if someone
-## left), or "ffa" for a free-for-all.
+## The match server decides what happened and tells your game (NetSession sends the changes, or
+## adds them straight here when this PC runs the match: offline practice and hosting):
+## - kills of enemies and your deaths, while a match is on;
+## - shots: one per trigger pull of a ranged weapon, and a hit when that shot hurts an enemy
+##   (Mech.shot_counted), so pellets and blasts count once;
+## - a game in its format ("1v1", "2v2", "3v3", "2v1" if teams were uneven, "ffa"), and a win, for
+##   everyone still there when the match ends.
+##
+## Joining a server, your game sends your stats with it, and the server shows everyone's to everyone
+## playing there (kept in memory while you're connected, never saved). They are your own count, so
+## a modified game could send anything: they are for fun, not proof.
 
-## The formats the stats page has columns for; anything else is shown under "Other".
+## The formats with their own columns; anything else is shown under "Other".
 const FORMATS: Array[String] = ["1v1", "2v2", "3v3"]
-## Players need this many games before they are ranked by a ratio (K/D, accuracy, win rate)...
+const COUNTERS: Array[String] = ["kills", "deaths", "shots", "hits"]
+## Pilots need this many games before they are ranked by a ratio (K/D, accuracy, win rate)...
 const MIN_GAMES := 3
 ## ...and this many shots before they are ranked by accuracy.
 const MIN_SHOTS := 20
-## How many players the stats page lists at most (the most played first).
-const PAGE_LIMIT := 500
 
-var path: String = ""
-var _data: Dictionary = {}
-
-static var _shared: StatsStore
+static var path: String = "user://stats.json"
+static var _mine: Dictionary = {}
+static var _loaded: bool = false
 
 
-## The store next to the weapon XP in use (so a test or --data-dir moving the XP moves this too).
-static func shared() -> StatsStore:
-	if _shared == null or _shared.path.get_base_dir() != XpStore.shared().path.get_base_dir():
-		_shared = StatsStore.new(XpStore.shared().path.get_base_dir().path_join("stats.json"))
-	return _shared
+## Forgets what was read, so the next call reads the file again (tests, or a new path).
+static func reset() -> void:
+	_mine = {}
+	_loaded = false
 
 
-## Uses another file from now on (tests, or --data-dir).
-static func use_path(file: String) -> void:
-	_shared = StatsStore.new(file)
-
-
-func _init(file: String) -> void:
-	path = file
-	_data = {"players": {}}
+static func _ensure() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	_mine = blank()
 	if FileAccess.file_exists(path):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-		if parsed is Dictionary and parsed.get("players") is Dictionary:
-			_data["players"] = parsed["players"]
+		_mine = clean_record(JSON.parse_string(FileAccess.get_file_as_string(path)))
 
 
-func save() -> bool:
-	var dir := path.get_base_dir()
-	if not DirAccess.dir_exists_absolute(dir):
-		DirAccess.make_dir_recursive_absolute(dir)
+static func blank() -> Dictionary:
+	return {"kills": 0, "deaths": 0, "shots": 0, "hits": 0, "games": {}, "wins": {}}
+
+
+## Your stats (a copy).
+static func mine() -> Dictionary:
+	_ensure()
+	return _mine.duplicate(true)
+
+
+static func add(counter: String, amount: int = 1) -> void:
+	apply({counter: amount})
+
+
+static func add_game(format: String, won: bool) -> void:
+	apply({"games": {format: 1}, "wins": {format: 1} if won else {}})
+
+
+## Adds a change from the match server ({"kills": 1, "shots": 12, "games": {"2v2": 1}, ...}).
+static func apply(change: Variant) -> void:
+	_ensure()
+	merge(_mine, change)
+
+
+## Adds a change to any stats record (made whole first if it isn't).
+static func merge(into: Dictionary, change: Variant) -> void:
+	var delta := clean(change)
+	for counter in COUNTERS:
+		into[counter] = int(into.get(counter, 0)) + int(delta[counter])
+	for table in ["games", "wins"]:
+		if not into.get(table) is Dictionary:
+			into[table] = {}
+		for format in delta[table]:
+			into[table][format] = int(into[table].get(format, 0)) + int(delta[table][format])
+
+
+## Whether a change has nothing in it.
+static func is_empty_change(change: Dictionary) -> bool:
+	var delta := clean(change)
+	return COUNTERS.all(func(c: String) -> bool: return delta[c] == 0) and delta["games"].is_empty() and delta["wins"].is_empty()
+
+
+static func save() -> bool:
+	_ensure()
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
-		push_warning("Could not save player stats to %s" % path)
+		push_warning("Could not save your stats to %s" % path)
 		return false
-	file.store_string(JSON.stringify(_data))
+	file.store_string(JSON.stringify(_mine))
 	file.close()
 	return true
 
 
-func _record(key_hash: String, pilot_name: String) -> Dictionary:
-	var record: Variant = _data["players"].get(key_hash)
-	if not record is Dictionary:
-		record = {}
-	for counter in ["kills", "deaths", "shots", "hits"]:
-		record[counter] = int(record.get(counter, 0))
+## Clears your stats.
+static func wipe() -> void:
+	_mine = blank()
+	_loaded = true
+	save()
+
+
+## A stats record (or a change to one) with every field the right type and nothing else, from
+## anything. Counts are whole and not below 0; at most 12 formats are kept.
+static func clean(raw: Variant) -> Dictionary:
+	var record := blank()
+	if not raw is Dictionary:
+		return record
+	for counter in COUNTERS:
+		var value: Variant = raw.get(counter, 0)
+		record[counter] = maxi(0, int(value)) if (value is int or value is float) else 0
 	for table in ["games", "wins"]:
-		if not record.get(table) is Dictionary:
-			record[table] = {}
-	if pilot_name != "":
-		record["name"] = pilot_name
-	elif not record.has("name"):
-		record["name"] = "Pilot"
-	record["updated"] = int(Time.get_unix_time_from_system())
-	_data["players"][key_hash] = record
+		var counts: Variant = raw.get(table, {})
+		if counts is Dictionary:
+			for format in counts:
+				var value: Variant = counts[format]
+				if record[table].size() < 12 and (value is int or value is float) and int(value) > 0:
+					record[table][str(format).left(8)] = int(value)
 	return record
 
 
-## Adds to one of a pilot's counters ("kills", "deaths", "shots" or "hits").
-func add(key_hash: String, counter: String, pilot_name: String = "", amount: int = 1) -> void:
-	if key_hash == "":
-		return
-	var record := _record(key_hash, pilot_name)
-	record[counter] = int(record.get(counter, 0)) + amount
-
-
-## Counts a finished game in `format` ("1v1"...), and a win if `won`.
-func add_game(key_hash: String, format: String, won: bool, pilot_name: String = "") -> void:
-	if key_hash == "":
-		return
-	var record := _record(key_hash, pilot_name)
-	record["games"][format] = int(record["games"].get(format, 0)) + 1
-	if won:
-		record["wins"][format] = int(record["wins"].get(format, 0)) + 1
-
-
-## A pilot's stats (a copy), or {} if they have none.
-func player(key_hash: String) -> Dictionary:
-	var record: Variant = _data["players"].get(key_hash)
-	return (record as Dictionary).duplicate(true) if record is Dictionary else {}
-
-
-func player_count() -> int:
-	return _data["players"].size()
-
-
-## Adds the stats of a pilot's old keys to their current one ("Make new key").
-func migrate(key_hash: String, old_hashes: Array) -> bool:
-	var moved := false
-	for old in old_hashes:
-		var old_hash := str(old)
-		if old_hash == key_hash or not _data["players"].has(old_hash):
-			continue
-		var old_record: Dictionary = _data["players"][old_hash]
-		var record := _record(key_hash, "")
-		if str(record.get("name", "Pilot")) == "Pilot":
-			record["name"] = old_record.get("name", "Pilot")
-		for counter in ["kills", "deaths", "shots", "hits"]:
-			record[counter] = int(record[counter]) + int(old_record.get(counter, 0))
-		for table in ["games", "wins"]:
-			var theirs: Variant = old_record.get(table, {})
-			if theirs is Dictionary:
-				for format in theirs:
-					record[table][format] = int(record[table].get(format, 0)) + int(theirs[format])
-		_data["players"].erase(old_hash)
-		moved = true
-	return moved
-
-
-## The stats page's list: each player's stats with a short id (the start of their key's hash, so
-## a pilot can find their own row, which gives nothing of the key away), the most played first.
-func page() -> Array:
-	var rows := []
-	for key_hash in _data["players"]:
-		var record: Dictionary = _data["players"][key_hash]
-		var row := record.duplicate(true)
-		row.erase("updated")
-		row["id"] = str(key_hash).left(12)
-		row["updated"] = int(record.get("updated", 0))
-		rows.append(row)
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return total_games(a) > total_games(b))
-	return rows.slice(0, PAGE_LIMIT)
+## A whole stats record that also makes sense: no more hits than shots, and no more wins in a
+## format than games in it (for stats another pilot's game sent, or a file).
+static func clean_record(raw: Variant) -> Dictionary:
+	var record := clean(raw)
+	record["hits"] = mini(int(record["hits"]), int(record["shots"]))
+	for format in record["wins"].keys():
+		var cap := int(record["games"].get(format, 0))
+		if cap <= 0:
+			record["wins"].erase(format)
+		else:
+			record["wins"][format] = mini(int(record["wins"][format]), cap)
+	return record
 
 
 # ------------------------------------------------------------------ working out the columns
-# Static, so the stats screen can use them on a page fetched from a server.
+# Static, for any record: yours, or a row of the pilots on a server ({"name", "id", stats...}).
 
 static func total_games(row: Dictionary) -> int:
 	var count := 0
@@ -167,9 +158,9 @@ static func total_wins(row: Dictionary) -> int:
 	return count
 
 
-## Games in one of FORMATS, or "other" for every other format together.
-static func games_in(row: Dictionary, format: String) -> int:
-	var games: Variant = row.get("games", {})
+## Games (or with `table` "wins", wins) in one of FORMATS, or "other" for every other format.
+static func games_in(row: Dictionary, format: String, table: String = "games") -> int:
+	var games: Variant = row.get(table, {})
 	if not games is Dictionary:
 		return 0
 	if format != "other":
@@ -217,23 +208,22 @@ static func value(row: Dictionary, column: String) -> float:
 	return 0.0
 
 
-## Whether a player has played enough to be ranked by a column (ratios need MIN_GAMES games, and
+## Whether a pilot has played enough to be ranked by a column (ratios need MIN_GAMES games, and
 ## accuracy MIN_SHOTS shots, so one lucky game doesn't top the table).
-## (A server's page says which minimums it uses; `games` and `shots` take those.)
-static func qualifies(row: Dictionary, column: String, games: int = MIN_GAMES, shots: int = MIN_SHOTS) -> bool:
+static func qualifies(row: Dictionary, column: String) -> bool:
 	match column:
 		"kd", "win_rate":
-			return total_games(row) >= games
+			return total_games(row) >= MIN_GAMES
 		"accuracy":
-			return total_games(row) >= games and int(row.get("shots", 0)) >= shots
+			return total_games(row) >= MIN_GAMES and int(row.get("shots", 0)) >= MIN_SHOTS
 	return true
 
 
-## Ranks rows by a column, best first: [[rank or 0 for unranked, row], ...]. Players who don't yet
-## qualify are listed after everyone ranked, unranked. Ties share a rank.
-static func ranked(rows: Array, column: String, games: int = MIN_GAMES, shots: int = MIN_SHOTS) -> Array:
-	var ranked_rows := rows.filter(func(row: Dictionary) -> bool: return qualifies(row, column, games, shots))
-	var others := rows.filter(func(row: Dictionary) -> bool: return not qualifies(row, column, games, shots))
+## Ranks rows by a column, best first: [[rank, or 0 for not yet ranked, row], ...]. Pilots who
+## don't qualify yet come after everyone ranked. Ties share a rank.
+static func ranked(rows: Array, column: String) -> Array:
+	var ranked_rows := rows.filter(func(row: Dictionary) -> bool: return qualifies(row, column))
+	var others := rows.filter(func(row: Dictionary) -> bool: return not qualifies(row, column))
 	var better := func(a: Dictionary, b: Dictionary) -> bool:
 		var va := value(a, column)
 		var vb := value(b, column)
@@ -246,7 +236,7 @@ static func ranked(rows: Array, column: String, games: int = MIN_GAMES, shots: i
 	others.sort_custom(better)
 	var result := []
 	var rank := 0
-	var last := NAN
+	var last := 0.0
 	for i in ranked_rows.size():
 		var v := value(ranked_rows[i], column)
 		if i == 0 or not is_equal_approx(v, last):

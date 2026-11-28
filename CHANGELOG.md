@@ -2,6 +2,15 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.24.0
+
+- **Player stats are now yours, kept on your own PC.** Servers no longer store them, and the server's web stats page is gone.
+  - **Player stats** on the main menu shows your K/D, accuracy, win rate and games, and your games, wins and win rate in 1v1, 2v2 and 3v3. **Reset my stats** clears them (press twice).
+  - When you join a server your stats go with you. Everyone playing there can compare: in a match press **Esc** and pick **Pilot stats** for a ranked table of the pilots on the server. The server only holds them while you're connected and never saves them.
+  - The server still decides what counts (kills, deaths, shots, hits, games and wins) and sends it to your game as you play, so the rules are the same as before.
+  - Stats sent by another pilot's game are checked: no more hits than shots, or wins than games.
+- **Server**: the `data/stats.json` file from 0.23.0 is no longer used and can be deleted.
+
 ## 0.23.0
 
 - **Player stats.** A new **Player stats** page on the main menu ranks pilots by **K/D**, **accuracy**, kills, win rate or games, and counts each pilot's games in **1v1**, **2v2** and **3v3**.

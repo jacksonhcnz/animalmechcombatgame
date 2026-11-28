@@ -129,12 +129,6 @@ The server must be able to write to that folder. If the log says **"Could not sa
 
 To restore a backup, stop the server, copy the backup over `data/xp.json`, and start it again.
 
-## Player stats
-
-The server also keeps each pilot's stats in `data/stats.json` next to the XP, filed the same way: kills, deaths, shots and hits (for accuracy), and games and wins by format (1v1, 2v2, 3v3, and free-for-all or uneven teams). Anyone can see them ranked at `http://<server address>:7878/stats` (linked from the status page), or in the game under **Player stats** on the main menu by picking **A server** and typing this server's address. Kills and deaths count while a match is on; a game counts for everyone still there when the match ends. Computer pilots aren't counted. K/D, accuracy and win rate only rank pilots with at least 3 games (and 20 shots for accuracy).
-
-To reset the stats, stop the server, delete `data/stats.json`, and start it again.
-
 ## Troubleshooting
 
 - **"Is UDP port 7777 already in use?"**: another server (or another copy of this one) is using the port. Stop it or pick another `PORT`.
