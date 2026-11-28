@@ -2,6 +2,10 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.25.3
+
+- **Fixed: the VR tab in Options was wider than the screen**, pushing the VR and Account tabs off the edge. Setting descriptions now wrap onto more lines on every tab, and the VR descriptions are shorter.
+
 ## 0.25.2
 
 - **Fixed: dedicated servers ignored the new `server.cfg` settings.** A server set up with 0.25.0's `server.cfg` started a free-for-all on the test field, whatever it said. It now runs with the settings in the file.

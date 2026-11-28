@@ -485,7 +485,11 @@ func _row(parent: Control, title: String, desc: String, control: Control) -> voi
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	text.add_child(UiKit.label(title, 15))
-	text.add_child(UiKit.label(desc, 12, UiKit.DIM))
+	# Long help wraps onto more lines rather than pushing the page wider than the screen.
+	var help := UiKit.label(desc, 12, UiKit.DIM)
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.custom_minimum_size = Vector2(120, 0)
+	text.add_child(help)
 	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(control)
 
@@ -694,10 +698,10 @@ func _build_vr(box: Control) -> void:
 			Settings.save()
 		Vr.restart(not in_vr))
 	start.custom_minimum_size = Vector2(210, 40)
-	_row(box, "Play in VR" if not in_vr else "Playing in VR", "PC VR headsets through SteamVR or the Oculus app (a Quest over Link, Air Link or Virtual Desktop). Start the headset's software first; the game restarts in VR. The \"(VR)\" shortcut starts it in VR too." if not in_vr else "The game restarts on the monitor.", start)
-	_row(box, "VR controls", "Motion controllers: the sticks drive and turn, the triggers fire. Usual controls: keyboard and mouse, gamepad or HOTAS, with the headset only for looking. Cockpit levers: reach out and grab a throttle and a joystick.", _dropdown("vr_controls", ["Motion controllers", "Usual controls", "Cockpit levers"], Settings.VR_CONTROLS))
-	_row(box, "VR aiming", "Where you look: the guns follow your head. Where your hand points: they follow the right controller.", _dropdown("vr_aim", ["Where you look", "Where your hand points"], Settings.VR_AIMS))
-	_row(box, "Comfort vignette", "Darken the edges of the view while the mech turns fast or speeds up, to help with motion sickness.", _switch("vr_vignette"))
+	_row(box, "Play in VR" if not in_vr else "Playing in VR", "Start SteamVR or the Quest Link app first. The game restarts in your headset (the \"(VR)\" shortcut starts it that way too)." if not in_vr else "The game restarts on the monitor.", start)
+	_row(box, "VR controls", "Motion controllers: sticks drive, triggers fire. Usual: keyboard, gamepad or HOTAS. Cockpit levers: grab a throttle and joystick.", _dropdown("vr_controls", ["Motion controllers", "Usual controls", "Cockpit levers"], Settings.VR_CONTROLS))
+	_row(box, "VR aiming", "The guns follow your head, or your right controller.", _dropdown("vr_aim", ["Where you look", "Where your hand points"], Settings.VR_AIMS))
+	_row(box, "Comfort vignette", "Darkens the edges during fast turns and speed-ups, against motion sickness.", _switch("vr_vignette"))
 
 
 # ------------------------------------------------------------ side panel
