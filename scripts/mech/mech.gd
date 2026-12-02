@@ -88,6 +88,9 @@ var _sink: float = 0.0
 ## Sniper mode (the raptor's tail sniper): the mech has stopped and turned tail first to the aim,
 ## and the scope is up. `realigning` is the turn back round afterwards.
 var sniping: bool = false
+## Crouched: Ctrl held on the ground. The body sinks (its hitboxes with it), it moves slower and
+## can't sprint, and shots spread less (see the "crouch" block in data/points.json).
+var crouching: bool = false
 var _equip_was_down: bool = false
 var realigning: bool = false
 ## How far the scope is zoomed in (1 is the plain view). Only the local pilot's copy uses it.
@@ -487,7 +490,8 @@ func _animate(delta: float) -> void:
 		# Scoped, the pilot looks along the rifle from the tail, so the view and the shot start there.
 		_aim_pivot.global_position = eye
 	else:
-		var rest := Vector3(_aim_base.x, _aim_base_y + animator.bob_y * GameSettings.head_bob, _aim_base.z)
+		# The view sinks fully with the body's posture (crouching, landing); only a share of the bob.
+		var rest := Vector3(_aim_base.x, _aim_base_y + animator.bob_y * GameSettings.head_bob + animator.posture_y, _aim_base.z)
 		if rest != _aim_pivot.position:
 			_aim_pivot.position = rest
 
@@ -742,12 +746,16 @@ func _sniper_turn(delta: float) -> void:
 ## Speed multiplier while sprinting on the ground: Shift held, moving forward, ruleset allows it.
 ## Flying mechs boost instead (see _update_boost).
 func sprint_mult() -> float:
+	if crouching:
+		return float(Points.table().get("crouch", {}).get("speed_mult", 1.0))
 	if controls.sprint and rules.sprinting and controls.throttle > 0.0:
 		return float(Points.table().get("sprint", {}).get("speed_mult", 1.0))
 	return 1.0
 
 
 func _move(delta: float) -> void:
+	if is_flying() or sniping or realigning:
+		crouching = false
 	if is_flying():
 		if landed:
 			_walk_landed(delta)
@@ -759,6 +767,7 @@ func _move(delta: float) -> void:
 		return
 	var base: Dictionary = def["base"]
 	var c := controls
+	crouching = is_on_floor() and c.vertical < -0.5 and not c.jump and not _dead
 	# Turning right is a clockwise (negative) rotation about Y.
 	rotation.y -= c.turn * float(base["turn_rate"]) * damage.turn_mult() * _turn_scale() * delta
 
@@ -1402,6 +1411,8 @@ func _apply_spread(dir: Vector3, spread: float) -> Vector3:
 	var side := dir.cross(helper).normalized()
 	var up := side.cross(dir).normalized()
 	var angle := _rng.randf() * TAU
+	if crouching:
+		spread *= float(Points.table().get("crouch", {}).get("spread_mult", 1.0))
 	var amount := _rng.randf() * spread
 	return (dir + (side * cos(angle) + up * sin(angle)) * tan(amount)).normalized()
 

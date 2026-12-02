@@ -12,6 +12,7 @@
 		"armor": {"base": 0.5, "per_point": 0.1}
 	},
 	"sprint": {"speed_mult": 1.5},
+	"crouch": {"speed_mult": 0.55, "spread_mult": 0.65},
 	"vtol": {
 		"climb_speed": 10.0,
 		"strafe_speed": 8.0,

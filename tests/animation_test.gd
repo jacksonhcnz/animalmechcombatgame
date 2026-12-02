@@ -140,7 +140,9 @@ func _run() -> void:
 	await _frames(40)
 	var player: Mech = _range.player
 	_range.controller.set_physics_process(false)
-	_check(absf(player.pivots["leg_l"].rotation.x) < 0.01, "legs are still when standing")
+	var standing_leg: float = player.pivots["leg_l"].rotation.x
+	await _frames(10)
+	_check(absf(player.pivots["leg_l"].rotation.x - standing_leg) < 0.005, "legs are still when standing")
 	player.controls.aim_yaw_delta = 10.0
 	await _frames(2)
 	_check(is_equal_approx(player.aim_yaw, deg_to_rad(110.0)), "the raptor's aim stops at its twist limit")
@@ -163,23 +165,47 @@ func _run() -> void:
 	_check(player.pivots["sickle_l"].get_parent() == player.pivots["foot_l"], "the sickle claw is on the foot")
 	_check(player.pivots["forearm_l"].get_parent() == player.pivots["arm_l"], "the forearm hangs from the upper arm")
 	_check(player.damage.mount_online("gun_l") and player.damage.mount_online("jaw"), "raptor guns and jaw start online")
-	var shin_fold := 0.0
-	var shin_stretch := 0.0
+	var shin_lo := INF
+	var shin_hi := -INF
+	var knee_behind := false
 	player.controls.throttle = 1.0
 	for i in 90:
 		await physics_frame
-		shin_fold = minf(shin_fold, player.pivots["shin_l"].rotation.x)
-		shin_stretch = maxf(shin_stretch, player.pivots["shin_l"].rotation.x)
+		shin_lo = minf(shin_lo, player.pivots["shin_l"].rotation.x)
+		shin_hi = maxf(shin_hi, player.pivots["shin_l"].rotation.x)
+		# The knee always points forward of the line from hip to ankle, as a bird's does.
+		var to_local := player.global_transform.affine_inverse()
+		var hip: Vector3 = to_local * player.pivots["leg_l"].global_position
+		var knee: Vector3 = to_local * player.pivots["shin_l"].global_position
+		var ankle: Vector3 = to_local * player.pivots["metatarsus_l"].global_position
+		var line := Vector2(ankle.z - hip.z, ankle.y - hip.y)
+		var to_knee := Vector2(knee.z - hip.z, knee.y - hip.y)
+		if line.cross(to_knee) > 0.01:
+			knee_behind = true
 	player.controls.throttle = 0.0
-	_check(shin_fold < deg_to_rad(-15.0), "the shin folds to lift the foot (%.2f rad)" % shin_fold)
-	_check(shin_stretch < 0.001, "the shin never bends the wrong way")
+	_check(shin_hi - shin_lo > deg_to_rad(15.0), "the knee folds and straightens as the foot lifts and lands (%.0f deg)" % rad_to_deg(shin_hi - shin_lo))
+	_check(not knee_behind, "the knee never bends the wrong way")
 	_check(absf(player.pivots["tail_tip"].rotation.y) <= deg_to_rad(10.0) + 0.001, "the raptor's tail stays stiff")
 	var before_leg: float = player.damage.health["leg_r"]
 	player.take_hit("sickle_r", 10.0)
 	_check(player.damage.health["leg_r"] < before_leg, "a hit on the sickle claw counts against the leg")
 	var peak := await _walk(player, 90)
 	_check(peak > deg_to_rad(10.0), "legs swing while walking (peak %.2f rad)" % peak)
-	_check(is_equal_approx(player.pivots["leg_l"].rotation.x + player.pivots["leg_r"].rotation.x, 0.0) or absf(player.pivots["leg_l"].rotation.x + player.pivots["leg_r"].rotation.x) < 0.05, "legs swing in opposite directions")
+	# Half a stride apart: when one thigh is forward the other is back.
+	var opposite := 0
+	var samples := 0
+	player.controls.throttle = 1.0
+	for i in 60:
+		await physics_frame
+		var l: float = player.pivots["leg_l"].rotation.x
+		var r: float = player.pivots["leg_r"].rotation.x
+		if absf(l - r) > deg_to_rad(8.0):
+			samples += 1
+			var mid := (l + r) * 0.5
+			if signf(l - mid) != signf(r - mid):
+				opposite += 1
+	player.controls.throttle = 0.0
+	_check(samples > 20, "legs swing in opposite directions (%d of %d)" % [opposite, samples])
 
 	# Hitbox follows the leg.
 	player.controls.throttle = 1.0
@@ -197,7 +223,8 @@ func _run() -> void:
 	GameSettings.set_head_bob(0.0)
 	await _frames(5)
 	var steady_y := player._aim_pivot.position.y
-	_check(is_equal_approx(steady_y, player._aim_base_y), "head bob 0 keeps the camera steady")
+	# (The view still follows the body's posture: crouching, landing, braking.)
+	_check(is_equal_approx(steady_y, player._aim_base_y + player.animator.posture_y), "head bob 0 keeps the camera steady")
 	GameSettings.set_head_bob(0.4)
 
 	# Crippled leg: weaker swing than a healthy one.

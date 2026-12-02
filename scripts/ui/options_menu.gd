@@ -23,7 +23,7 @@ const BINDING_ROWS := [
 	{"title": "Strafe", "desc": "Sidestep left and right.", "caps": [["strafe_left"], ["strafe_right"]]},
 	{"title": "Jump / climb", "desc": "Jump, climb and boost.", "caps": [["jump", "ascend"]]},
 	{"title": "Sprint", "desc": "Run faster, or throttle up when flying.", "caps": [["sprint"]]},
-	{"title": "Crouch / descend", "desc": "Descend, or slow down when flying.", "caps": [["descend"]]},
+	{"title": "Crouch / descend", "desc": "Hold to crouch on the ground (lower, slower, steadier aim). Descend, or slow down, when flying.", "caps": [["descend"]]},
 	{"title": "Primary weapon", "desc": "Fire your primary weapon.", "caps": [["fire_primary"]]},
 	{"title": "Secondary weapon", "desc": "Fire your secondary weapon.", "caps": [["fire_secondary"]]},
 	{"title": "Melee", "desc": "Bite, claw or strike.", "caps": [["fire_melee"]]},

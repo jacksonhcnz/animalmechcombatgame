@@ -32,6 +32,7 @@ Open the project in Godot 4.7 and press Play. Click the window to capture the mo
 | Steer: the mech turns toward where you aim | Mouse | Right stick |
 | Strafe | A / D or Q / E | Left stick left / right or shoulder buttons |
 | Boost (hold, moving forward); turns less sharply; ground mechs only | Shift | Left stick click |
+| Crouch (hold): lower, about half speed, no boost, shots spread less; ground mechs only | Ctrl | B |
 | Flying mech, jet (VTOL at speed): speed up / slow down / boost | Shift / Ctrl / Space | Left stick click / B / A |
 | Flying mech, jet (VTOL at speed): nose down / up, bank, rudder | W / S, A / D, Q / E | Left stick |
 | Use equipment: sniper scope on / off (raptor), drop the Air Bomb (pterodactyl), flares, smoke, Thruster charge | F | X |

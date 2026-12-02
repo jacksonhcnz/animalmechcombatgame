@@ -57,11 +57,15 @@
 		"collapse_m": 0.0,
 		"death_pitch_deg": -35.0,
 		"death_roll_deg": 20.0,
-		"stride_length": 2.6,
-		"bob_m": 0.08,
+		"stride_length": 1.5,
+		"bob_m": 0.12,
 		"idle_bob_m": 0.02,
-		"sway_roll_deg": 7.0,
-		"perch_lift_m": 0.55
+		"sway_roll_deg": 4.0,
+		"perch_lift_m": 0.55,
+		"lean_accel_deg": 0.15,
+		"bank_share": 0.4,
+		"strike_lunge_m": 0.35,
+		"strike_pitch_deg": -5.0
 	},
 	"fall_parts": [
 		"talon_l",
@@ -611,6 +615,12 @@
 				"look": {
 					"turn_deg": 120.0,
 					"share": 0.35
+				},
+				"follow": {
+					"turn": 8.0,
+					"rise": -0.8,
+					"hz": 2.2,
+					"damping": 0.45
 				}
 			},
 			"visual": [
@@ -1512,6 +1522,12 @@
 					"axis": "x",
 					"deg": 6.0,
 					"phase": 0.25
+				},
+				"follow": {
+					"turn": -10.0,
+					"rise": 1.0,
+					"hz": 1.6,
+					"damping": 0.3
 				}
 			},
 			"visual": [
@@ -1799,8 +1815,10 @@
 				],
 				"walk": {
 					"axis": "x",
-					"deg": 20.0,
-					"phase": 0.0
+					"deg": 0.0,
+					"phase": 0.0,
+					"plant_length": 0.7,
+					"duty": 0.6
 				},
 				"strike": {
 					"mount": "talon",
@@ -2004,8 +2022,10 @@
 				],
 				"walk": {
 					"axis": "x",
-					"deg": 20.0,
-					"phase": 0.5
+					"deg": 0.0,
+					"phase": 0.5,
+					"plant_length": 0.7,
+					"duty": 0.6
 				},
 				"strike": {
 					"mount": "talon",
@@ -2483,6 +2503,11 @@
 					"offset_deg": -4.0,
 					"phase": 0.0,
 					"droop_deg": 35.0
+				},
+				"walk": {
+					"axis": "x",
+					"deg": 9.0,
+					"phase": 0.5
 				}
 			},
 			"visual": [
@@ -3164,6 +3189,11 @@
 					"offset_deg": 4.0,
 					"phase": 0.0,
 					"droop_deg": -35.0
+				},
+				"walk": {
+					"axis": "x",
+					"deg": 9.0,
+					"phase": 0.0
 				}
 			},
 			"visual": [

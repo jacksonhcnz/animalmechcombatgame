@@ -1294,7 +1294,7 @@ func _send_snapshots() -> void:
 		var mech := slot.mech
 		if mech == null or not is_instance_valid(mech):
 			continue
-		entries.append([slot.peer, mech.global_position, mech.rotation.y, mech.velocity, mech.is_on_floor(), mech.aim_yaw, mech.aim_pitch, mech.rotation.x, mech.rotation.z, mech.shield_left, mech.blades_out])
+		entries.append([slot.peer, mech.global_position, mech.rotation.y, mech.velocity, mech.is_on_floor(), mech.aim_yaw, mech.aim_pitch, mech.rotation.x, mech.rotation.z, mech.shield_left, mech.blades_out, mech.crouching])
 	s_state.rpc(_clock, entries)
 	# Guided rockets change course in flight, so clients are told where they are as they go.
 	var guided: Array = []
@@ -1744,6 +1744,7 @@ func _place_display_mech(peer: int, mech: Mech) -> void:
 	mech.velocity = vel
 	mech.shield_left = float(last.get("sh", 0.0))
 	mech.blades_out = bool(last.get("bl", false))
+	mech.crouching = bool(last.get("cr", false))
 	mech.remote_grounded = grounded
 	if mech.is_flying():
 		mech.landed = grounded
@@ -1916,7 +1917,7 @@ func s_state(server_time: float, entries: Array) -> void:
 		if not _buffers.has(peer):
 			continue
 		var buffer: Array = _buffers[peer]
-		buffer.append({"t": server_time, "pos": entry[1], "yaw": entry[2], "vel": entry[3], "gr": entry[4], "ay": entry[5], "ap": entry[6], "rx": entry[7], "rz": entry[8], "sh": float(entry[9]) if entry.size() > 9 else 0.0, "bl": bool(entry[10]) if entry.size() > 10 else false})
+		buffer.append({"t": server_time, "pos": entry[1], "yaw": entry[2], "vel": entry[3], "gr": entry[4], "ay": entry[5], "ap": entry[6], "rx": entry[7], "rz": entry[8], "sh": float(entry[9]) if entry.size() > 9 else 0.0, "bl": bool(entry[10]) if entry.size() > 10 else false, "cr": bool(entry[11]) if entry.size() > 11 else false})
 		while buffer.size() > 12:
 			buffer.pop_front()
 

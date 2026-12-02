@@ -2,6 +2,24 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.26.0
+
+- **Crouch.** Hold **Ctrl** (gamepad **B**) on the ground.
+  - The mech sinks low, with its hitboxes, view and guns, so cover hides more of it.
+  - It moves at about half speed and can't boost.
+  - Its shots spread about a third less. Jumping stands it up.
+  - Other players see you crouch. Flying mechs don't crouch.
+- **Animation pass on all three mechs:**
+  - **Weight.** The body leans forward to speed up, sits back and lifts its nose to brake, and banks into turns. These motions carry through and settle rather than snapping.
+  - **Tails and heads** swing out of turns and flick on jumps and landings. The head looks a little into a turn.
+  - **Jumps:** the mech pushes off and tucks its legs, then reaches for the ground as it falls. It absorbs the landing, sinking and springing back. A harder fall means a deeper landing.
+  - **Melee:** the limb gathers, snaps through a little past the hit, and settles. The body lunges in behind the blow.
+  - **Velociraptor:** new walk, run and sprint gaits with planted feet, so they no longer slide. The knees bend, the toes fold as each foot lifts, and the arms, head and tail move with the stride. Its bite no longer throws the head clear of the body.
+  - **Lion:** crouches into a low stalk.
+  - **Pterodactyl (landed):** shorter, quicker steps with its feet planted, and its folded wings push alternately like crutches.
+- `tools/anim_preview.sh` films each mech walking, running, jumping, crouching and striking, for checking animation by eye.
+- Balance version 22 and network version 11, so everyone needs this update to play together.
+
 ## 0.25.3
 
 - **Fixed: the VR tab in Options was wider than the screen**, pushing the VR and Account tabs off the edge. Setting descriptions now wrap onto more lines on every tab, and the VR descriptions are shorter.

@@ -359,7 +359,7 @@ static func _validate_animation(tag: String, mech: Dictionary, parts: Array, par
 		var ptag := "%s part '%s'" % [tag, part.get("id", "?")]
 		var anim: Dictionary = part.get("anim", {})
 		for key in anim:
-			if not ["pivot", "walk", "gait", "ik", "flap", "aim", "stabilize", "look", "strike"].has(key):
+			if not ["pivot", "walk", "gait", "ik", "flap", "aim", "stabilize", "look", "strike", "follow"].has(key):
 				p.append("%s: unknown anim entry '%s'" % [ptag, key])
 		if anim.has("aim") and not ["yaw", "pitch"].has(anim["aim"]):
 			p.append("%s: anim.aim must be 'yaw' or 'pitch'" % ptag)
@@ -387,8 +387,21 @@ static func _validate_animation(tag: String, mech: Dictionary, parts: Array, par
 			if not (motion.get("deg") is float or motion.get("deg") is int):
 				p.append("%s: %s.deg must be a number" % [ptag, motion_name])
 			for key in motion:
-				if not ["axis", "deg", "phase", "offset_deg", "droop_deg", "rectify"].has(key):
+				if not ["axis", "deg", "phase", "offset_deg", "droop_deg", "rectify", "plant_length", "duty"].has(key):
 					p.append("%s: unknown %s setting '%s'" % [ptag, motion_name, key])
+
+		if anim.has("follow"):
+			var follow: Variant = anim["follow"]
+			if not follow is Dictionary:
+				p.append("%s: anim.follow must be an object" % ptag)
+			else:
+				for key in follow:
+					if not ["turn", "rise", "crouch", "hz", "damping"].has(key):
+						p.append("%s: unknown follow setting '%s'" % [ptag, key])
+					elif not (follow[key] is float or follow[key] is int):
+						p.append("%s: follow.%s must be a number" % [ptag, key])
+				if float(follow.get("hz", 1.0)) <= 0.0 or float(follow.get("damping", 0.5)) <= 0.0:
+					p.append("%s: follow.hz and follow.damping must be greater than 0" % ptag)
 
 		if anim.has("strike"):
 			var strike: Dictionary = anim["strike"]

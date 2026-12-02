@@ -11,6 +11,34 @@ extends RefCounted
 ## speed; see _update_gaits. Damage changes the
 ## motion: a crippled limb moves weakly (a limp), a destroyed leg hangs, a destroyed wing droops,
 ## and a destroyed mech collapses.
+##
+## Weight (_update_weight): springs carry the slow body motions, so they overshoot a little and
+## settle instead of snapping. The body leans forward to speed up and sits back to brake, banks
+## into turns, sinks when crouching, pushes off and tucks its legs in a jump, reaches for the
+## ground as it falls, and absorbs the landing. Parts with a "follow" block (tails, necks) swing
+## out in turns and flick on jumps and landings, then settle. A melee strike puts the body
+## behind it. The numbers are in the mech's "animation" block; WEIGHT_DEFAULTS has the rest.
+
+## Tuning for the weight motions, used where a mech's "animation" block doesn't set its own.
+const WEIGHT_DEFAULTS := {
+	# Lean: degrees of nose-down per m/s² of forward acceleration (nose up when braking), at most.
+	"lean_accel_deg": 0.22, "lean_max_deg": 6.0,
+	# Bank into turns: a share of the angle a bike would lean at, at most.
+	"bank_share": 0.55, "bank_max_deg": 8.0,
+	# Braking sits the body back down this far at the hardest stop.
+	"brake_sit_m": 0.2,
+	# Crouching: how far the body sinks, how it pitches (degrees, nose up positive), and how high
+	# the feet lift when crouch-walking (a share of normal).
+	"crouch_drop_m": 0.8, "crouch_pitch_deg": -3.0, "crouch_lift": 0.55,
+	# Jumping: how high the feet tuck up, how far the nose lifts as it pushes off.
+	"jump_tuck_m": 0.9, "jump_pitch_deg": 6.0,
+	# Landing: metres of dip per m/s of fall speed (land_dip_m is the most), and nose-down kick.
+	"land_dip_per_ms": 0.05, "land_pitch_deg": 4.0,
+	# Melee: the body lunges this far forward (metres) and pitches this much (degrees) as it hits.
+	"strike_lunge_m": 0.45, "strike_pitch_deg": -4.0,
+	# The springs: how quickly (Hz) and how bouncily (damping, 1 = no overshoot) the body settles.
+	"lean_hz": 2.0, "lean_damping": 0.55, "posture_hz": 2.6, "posture_damping": 0.42,
+}
 
 const DEATH_TIME := 0.9
 const STAND_TIME := 1.2
@@ -23,6 +51,9 @@ const LOOK_PITCH_DEG := 40.0
 
 ## Vertical body bob in metres this frame. The cockpit camera follows a share of it.
 var bob_y: float = 0.0
+## How far the body has sunk (negative) or risen from its posture: crouching, landing, braking.
+## The cockpit camera and the aim follow all of it.
+var posture_y: float = 0.0
 var stride_phase: float = 0.0
 var flap_phase: float = 0.0
 
@@ -73,6 +104,51 @@ var _ik: Array = []
 ## This frame's worked-out angles for the lower leg and paw of each IK leg, by part id.
 var _ik_angle: Dictionary = {}
 
+## A spring that follows a target: it lags, overshoots a little and settles, giving motion weight.
+class Spring:
+	var x: float = 0.0
+	var v: float = 0.0
+	var hz: float
+	var damping: float
+
+	func _init(frequency: float, damping_ratio: float) -> void:
+		hz = frequency
+		damping = damping_ratio
+
+	func step(target: float, delta: float) -> float:
+		var w := TAU * hz
+		# Small steps, so a long frame can't make it blow up.
+		var steps := maxi(1, ceili(delta / 0.01))
+		var dt := delta / float(steps)
+		for i in steps:
+			v += (w * w * (target - x) - 2.0 * damping * w * v) * dt
+			x += v * dt
+		return x
+
+## The weight springs and what drives them.
+var _lean_pitch: Spring
+var _lean_roll: Spring
+var _posture: Spring
+var _posture_pitch: Spring
+var _lunge: Spring
+var _speed_prev: float = 0.0
+var _yaw_prev: float = INF
+var _accel: float = 0.0
+var _turn_rate: float = 0.0
+var _vy_prev: float = 0.0
+## 0 standing up, 1 fully crouched.
+var _crouch_amount: float = 0.0
+## Jumping: how far into the airborne pose (0 to 1), how long since leaving the ground, and the
+## height the ground was at.
+var _air: float = 0.0
+var _air_time: float = 0.0
+var _ground_y: float = 0.0
+var _was_grounded: bool = true
+## Each part with a "follow" block: its yaw and pitch springs, by part id.
+var _follow_yaw: Dictionary = {}
+var _follow_pitch: Dictionary = {}
+var _strike_kicked: Dictionary = {}
+
 
 func _init(mech: Mech) -> void:
 	_mech = mech
@@ -95,7 +171,7 @@ func _init(mech: Mech) -> void:
 		if part.has("parent"):
 			_parent_of[id] = part["parent"]
 		var anim: Dictionary = part.get("anim", {})
-		if ik_parts.has(id) or anim.has("walk") or anim.has("gait") or anim.has("ik") or anim.has("flap") or anim.has("aim") or anim.has("stabilize") or anim.has("look") or anim.has("strike"):
+		if ik_parts.has(id) or anim.has("walk") or anim.has("gait") or anim.has("ik") or anim.has("flap") or anim.has("aim") or anim.has("stabilize") or anim.has("look") or anim.has("strike") or anim.has("follow"):
 			_entries.append({
 				"id": id,
 				"pivot": mech.pivots[id],
@@ -107,6 +183,7 @@ func _init(mech: Mech) -> void:
 				"stabilize": float(anim.get("stabilize", 0.0)),
 				"look": anim.get("look", {}),
 				"strike": anim.get("strike", {}),
+				"follow": anim.get("follow", {}),
 				"base_pos": mech.pivots[id].position,
 				"last_pos": mech.pivots[id].position,
 				"last": Vector3(INF, INF, INF),
@@ -115,28 +192,54 @@ func _init(mech: Mech) -> void:
 			_look_pitch[id] = 0.0
 			_factor[id] = 1.0
 			_droop[id] = 0.0
+		var follow: Dictionary = anim.get("follow", {})
+		if not follow.is_empty():
+			var hz := float(follow.get("hz", 1.6))
+			var damping := float(follow.get("damping", 0.35))
+			_follow_yaw[id] = Spring.new(hz, damping)
+			_follow_pitch[id] = Spring.new(hz, damping)
 		if (anim.has("walk") or anim.has("gait") or anim.has("ik")) and part.get("kind", "") == "leg":
 			_leg_ids.append(id)
 	_setup_ik()
+	_lean_pitch = Spring.new(weight("lean_hz"), weight("lean_damping"))
+	_lean_roll = Spring.new(weight("lean_hz"), weight("lean_damping"))
+	_posture = Spring.new(weight("posture_hz"), weight("posture_damping"))
+	_posture_pitch = Spring.new(weight("posture_hz"), weight("posture_damping"))
+	_lunge = Spring.new(3.0, 0.5)
+
+
+## A weight tuning number: the mech's own, or the default.
+func weight(key: String) -> float:
+	return float(_cfg.get(key, WEIGHT_DEFAULTS[key]))
 
 
 ## Starts the strike animation of a melee mount (a claw swipe, a bite, a talon strike).
 func start_strike(mount_id: String) -> void:
 	_strikes[mount_id] = 0.0
+	_strike_kicked.erase(mount_id)
 
 
 ## The pose of a strike `t` (0 to 1) of the way through: [rotation in degrees, how far forward it lunges 0..1].
 ## The limb draws back, snaps forward and eases home.
+## It gathers slowly (easing in and out), snaps through fast and a little past the hit, holds a
+## beat, then recovers with a small settle past rest.
 static func strike_pose(strike: Dictionary, t: float) -> Vector2:
 	var windup := float(strike.get("windup_deg", 0.0))
 	var hit := float(strike.get("deg", 0.0))
-	if t < 0.3:
-		return Vector2(lerpf(0.0, windup, _ease(t / 0.3)), 0.0)
-	if t < 0.5:
-		var u := _ease((t - 0.3) / 0.2)
-		return Vector2(lerpf(windup, hit, u), u)
-	var back := _ease((t - 0.5) / 0.5)
-	return Vector2(lerpf(hit, 0.0, back), 1.0 - back)
+	if t < 0.32:
+		return Vector2(lerpf(0.0, windup, _ease(t / 0.32)), 0.0)
+	if t < 0.44:
+		# The snap: fast out of the wind-up, overshooting the hit by a tenth.
+		var u := (t - 0.32) / 0.12
+		var out := 1.0 - pow(1.0 - u, 3.0)
+		return Vector2(lerpf(windup, hit + (hit - windup) * 0.1, out), out)
+	if t < 0.52:
+		var u := (t - 0.44) / 0.08
+		return Vector2(lerpf(hit + (hit - windup) * 0.1, hit, _ease(u)), 1.0)
+	var back := (t - 0.52) / 0.48
+	# Recovery: home, a touch past it, and settle.
+	var settle := sin(back * PI) * 0.06 * (1.0 - back)
+	return Vector2(lerpf(hit, 0.0, _ease(back)) - hit * settle, 1.0 - _ease(back))
 
 
 static func _ease(x: float) -> float:
@@ -150,6 +253,7 @@ func update(delta: float) -> void:
 		_strikes[mount_id] = float(_strikes[mount_id]) + delta / length
 		if float(_strikes[mount_id]) >= 1.0:
 			_strikes.erase(mount_id)
+			_strike_kicked.erase(mount_id)
 	_idle_time += delta
 	if _mech.is_dead():
 		_death = minf(1.0, _death + delta / DEATH_TIME)
@@ -160,6 +264,7 @@ func update(delta: float) -> void:
 		_update_walk(delta)
 	# A landed flyer stands up on its feet, a little higher than it flew.
 	_perch = move_toward(_perch, 1.0 if _mech.landed else 0.0, 2.5 * delta)
+	_update_weight(delta)
 	_update_stand(delta)
 	# The body first: the legs reach for the ground from wherever it has put their hips.
 	_apply_rig()
@@ -251,14 +356,79 @@ func _update_walk(delta: float) -> void:
 	_roll += deg_to_rad(float(_cfg.get("sway_roll_deg", 0.0))) * _walk_amp * sin(stride_phase * TAU + 1.6)
 	_pitch = deg_to_rad(float(_cfg.get("sway_pitch_deg", 0.0))) * _walk_amp * sin(stride_phase * TAU * 2.0 + 0.8)
 	_crouch = float(_cfg.get("stalk_drop_m", 0.0)) * _walk_amp
-	# Landing from a jump or fall: the body dips, more the harder the landing, then recovers.
-	if not _mech.grounded():
-		_fall_peak = maxf(_fall_peak, -_mech.velocity.y)
-	elif _fall_peak > 0.0:
-		_land = clampf(_fall_peak / 15.0, 0.0, 1.0)
-		_fall_peak = 0.0
-	_land = move_toward(_land, 0.0, 3.0 * delta)
-	_crouch += float(_cfg.get("land_dip_m", 0.0)) * _land
+
+
+## The weight motions (see the class notes), each through its spring.
+func _update_weight(delta: float) -> void:
+	var on_ground := not _mech.is_flying() or _mech.landed
+	var alive := not _mech.is_dead()
+	var grounded := _mech.grounded()
+	# Forward speed and how fast it is changing, and how fast the mech is turning, smoothed.
+	var forward := -_mech.global_transform.basis.z
+	var speed := Vector3(_mech.velocity.x, 0.0, _mech.velocity.z).dot(Vector3(forward.x, 0.0, forward.z).normalized())
+	var yaw := _mech.global_rotation.y
+	if delta > 0.0:
+		var accel := (speed - _speed_prev) / delta if grounded else 0.0
+		_accel = lerpf(_accel, clampf(accel, -60.0, 60.0), clampf(delta * 8.0, 0.0, 1.0))
+		var turn := wrapf(yaw - _yaw_prev, -PI, PI) / delta if _yaw_prev != INF else 0.0
+		_turn_rate = lerpf(_turn_rate, clampf(turn, -6.0, 6.0), clampf(delta * 8.0, 0.0, 1.0))
+	_speed_prev = speed
+	_yaw_prev = yaw
+	# Leaning: nose down to speed up, up to brake; banked into turns like a runner.
+	var lean_max := deg_to_rad(weight("lean_max_deg"))
+	var pitch_target := clampf(-deg_to_rad(weight("lean_accel_deg")) * _accel, -lean_max, lean_max)
+	var bank_max := deg_to_rad(weight("bank_max_deg"))
+	var bank_target := clampf(atan(_turn_rate * speed / 9.8) * weight("bank_share"), -bank_max, bank_max)
+	# Scoped, the pilot holds still (the scope may ride on the tail), so the body and tail settle.
+	var calm := _mech.sniping
+	if not (on_ground and alive and grounded) or calm:
+		pitch_target = 0.0
+		bank_target = 0.0
+	_lean_pitch.step(pitch_target, delta)
+	_lean_roll.step(bank_target, delta)
+	# Crouching, braking and landing set how low the body carries itself.
+	var crouched := _mech.crouching and on_ground and alive
+	_crouch_amount = move_toward(_crouch_amount, 1.0 if crouched else 0.0, 4.0 * delta)
+	var crouch_ease := _ease(_crouch_amount)
+	var braking := clampf(-_accel / 25.0, 0.0, 1.0) if grounded else 0.0
+	var posture_target := -weight("crouch_drop_m") * crouch_ease - weight("brake_sit_m") * braking
+	var posture_pitch_target := deg_to_rad(weight("crouch_pitch_deg")) * crouch_ease
+	# Jumping and landing: a push off the ground, and a dip that absorbs the landing.
+	if grounded:
+		if not _was_grounded:
+			var fall := maxf(0.0, -_vy_prev)
+			var dip := minf(fall * weight("land_dip_per_ms"), float(_cfg.get("land_dip_m", 0.6)))
+			_posture.v -= dip * TAU * weight("posture_hz") * 1.2
+			_posture_pitch.v -= deg_to_rad(weight("land_pitch_deg")) * clampf(fall / 12.0, 0.0, 1.0) * TAU * 1.5
+			for id in _follow_pitch:
+				(_follow_pitch[id] as Spring).v += fall * 0.06
+		_ground_y = _mech.global_position.y
+		_air_time = 0.0
+	else:
+		if _was_grounded and _mech.velocity.y > 1.0:
+			_posture_pitch.v += deg_to_rad(weight("jump_pitch_deg")) * TAU * 1.2
+			for id in _follow_pitch:
+				(_follow_pitch[id] as Spring).v -= _mech.velocity.y * 0.05
+		_air_time += delta
+	_was_grounded = grounded
+	_vy_prev = _mech.velocity.y
+	var airborne := on_ground and not grounded and not _mech.landed and alive and _air_time > 0.06
+	_air = move_toward(_air, 1.0 if airborne else 0.0, (7.0 if airborne else 12.0) * delta)
+	_posture.step(posture_target if on_ground else 0.0, delta)
+	_posture_pitch.step(posture_pitch_target if on_ground else 0.0, delta)
+	_lunge.step(0.0, delta)
+	posture_y = _posture.x
+	# Followers (tails, necks): swing out of turns, flick with jumps and landings.
+	for entry in _entries:
+		var follow: Dictionary = entry["follow"]
+		if follow.is_empty():
+			continue
+		var id: String = entry["id"]
+		var yaw_target := 0.0 if calm else deg_to_rad(float(follow.get("turn", 0.0))) * _turn_rate * clampf(absf(speed) / 6.0 + 0.4, 0.0, 1.5)
+		var pitch_target_part := deg_to_rad(float(follow.get("rise", 0.0))) * clampf(_mech.velocity.y, -20.0, 20.0) if not grounded else 0.0
+		pitch_target_part += deg_to_rad(float(follow.get("crouch", 0.0))) * crouch_ease
+		(_follow_yaw[id] as Spring).step(yaw_target, delta)
+		(_follow_pitch[id] as Spring).step(pitch_target_part, delta)
 
 
 ## Picks the gaits for this speed (a share of the mech's top speed: 1.5 when sprinting) and
@@ -321,13 +491,6 @@ func _gait_body(delta: float) -> void:
 	_yaw = deg_to_rad(body["yaw"]) * _gait_amp
 	_roll = deg_to_rad(body["roll"]) * _gait_amp + deg_to_rad(float(_cfg.get("limp_roll_deg", 0.0))) * _limp * _gait_amp * sin(stride_phase * TAU)
 	_crouch = body["drop"] * _gait_amp
-	if not _mech.grounded():
-		_fall_peak = maxf(_fall_peak, -_mech.velocity.y)
-	elif _fall_peak > 0.0:
-		_land = clampf(_fall_peak / 15.0, 0.0, 1.0)
-		_fall_peak = 0.0
-	_land = move_toward(_land, 0.0, 3.0 * delta)
-	_crouch += float(_cfg.get("land_dip_m", 0.0)) * _land
 
 
 ## The value of a looping keyframed curve at `t` (0 to 1): [[time, value], ...] in time order,
@@ -430,8 +593,8 @@ func _setup_ik() -> void:
 		_ik.append({
 			"upper": part["id"], "lower": ik["lower"], "end": ik["end"], "leg": str(ik.get("leg", "")),
 			"hip": _pivot_of(part), "knee": _pivot_of(by_id[ik["lower"]]), "wrist": end_pos,
-			# How high the wrist sits above the ground when the paw is flat on it.
-			"height": end_pos.y - (float(end["pos"][1]) - float(size[1]) * 0.5),
+			# How high the wrist sits above the ground when the paw is flat on it (or as the leg says).
+			"height": float(ik["height"]) if ik.has("height") else end_pos.y - (float(end["pos"][1]) - float(size[1]) * 0.5),
 		})
 
 
@@ -462,6 +625,7 @@ func _foot_target(leg: Dictionary) -> Array:
 		var t := fposmod(stride_phase - float(cfg.get("touchdown", {}).get(leg["leg"], 0.0)), 1.0)
 		var shift := float(cfg.get("reach_front" if front else "reach_hind", 0.0))
 		var lift := float(cfg.get("lift_front" if front else "lift_hind", cfg.get("lift", 0.4)))
+		lift *= lerpf(1.0, weight("crouch_lift"), _ease(_crouch_amount))
 		var z := 0.0
 		var y := 0.0
 		var c := 0.0
@@ -478,7 +642,18 @@ func _foot_target(leg: Dictionary) -> Array:
 		curl += c * w
 	offset *= _gait_amp
 	curl *= _gait_amp
-	return [Vector3(rest.x, ground_y + offset.y, rest.z + offset.z), curl]
+	var target := Vector3(rest.x, ground_y + offset.y, rest.z + offset.z)
+	if _air > 0.0:
+		# In the air: feet tucked up under the body, reaching down for the ground as it comes back.
+		var height := maxf(0.0, _mech.global_position.y - _ground_y)
+		var reach := clampf(1.0 - height / 3.0, 0.0, 1.0) if _mech.velocity.y < 0.0 else 0.0
+		var tucked := Vector3(rest.x, ground_y + weight("jump_tuck_m"), rest.z + (0.35 if front else -0.25))
+		var reaching := Vector3(rest.x, ground_y - height, rest.z + (-0.4 if front else 0.2))
+		var air_target := tucked.lerp(reaching, _ease(reach))
+		var a := _ease(_air)
+		target = target.lerp(air_target, a)
+		curl = lerpf(curl, -25.0 * (1.0 - reach), a)
+	return [target, curl]
 
 
 ## Works out a leg's joint angles (about x) so its wrist reaches the foot target: a two-bone
@@ -586,6 +761,8 @@ func _apply_parts(delta: float) -> void:
 			var motion := _gait_motion(entry, factor)
 			rotation += motion[0] * alive
 			gait_offset = motion[1] * alive
+		elif walk.has("plant_length"):
+			rotation[_axis_index(walk)] += _planted_angle(walk) * _walk_amp * factor * alive
 		elif not walk.is_empty():
 			rotation[_axis_index(walk)] += _motion_angle(walk, stride_phase, _walk_amp, factor) * alive
 
@@ -602,7 +779,13 @@ func _apply_parts(delta: float) -> void:
 		var strike: Dictionary = entry["strike"]
 		var lunge := Vector3.ZERO
 		if not strike.is_empty() and _strikes.has(strike["mount"]):
-			var pose := strike_pose(strike, float(_strikes[strike["mount"]]))
+			var strike_t := float(_strikes[strike["mount"]])
+			var pose := strike_pose(strike, strike_t)
+			# The body goes in behind the blow, once per strike, as it snaps through.
+			if strike_t >= 0.32 and not _strike_kicked.has(strike["mount"]):
+				_strike_kicked[strike["mount"]] = true
+				_lunge.v -= weight("strike_lunge_m") * TAU * 3.0
+				_posture_pitch.v += deg_to_rad(weight("strike_pitch_deg")) * TAU * 2.0
 			rotation[_axis_index(strike)] += deg_to_rad(pose.x) * alive * factor
 			if strike.has("lunge"):
 				var v: Array = strike["lunge"]
@@ -626,10 +809,15 @@ func _apply_parts(delta: float) -> void:
 			rotation.y += _look_yaw[id] * alive
 			rotation.x += _look_pitch[id] * alive
 
+		# Followers lag behind turns and jumps (see _update_weight).
+		if _follow_yaw.has(id):
+			rotation.y += (_follow_yaw[id] as Spring).x * alive * factor
+			rotation.x += (_follow_pitch[id] as Spring).x * alive * factor
+
 		# A stabilised part (a bird's neck) turns against the body's pitch, so the head stays level.
 		# The neck keeps the head level against the body pitching, whether that is the rig or a plane's whole body.
 		var body_pitch := _mech.flight_pitch if _mech.is_flying() else 0.0
-		rotation.x -= (_pitch + body_pitch + stand_pitch()) * float(entry["stabilize"]) * alive
+		rotation.x -= (_pitch + body_pitch + stand_pitch() + _lean_pitch.x + _posture_pitch.x) * float(entry["stabilize"]) * alive
 
 		# Gimbal parts follow where the pilot is aiming, and freeze when destroyed.
 		match entry["aim"]:
@@ -647,7 +835,7 @@ func _apply_parts(delta: float) -> void:
 ## Upright mechs straighten up when they stop and lean forward again to move.
 func _update_stand(delta: float) -> void:
 	var standing := not _mech.is_dead() and not _mech.is_flying() and _mech.grounded() \
-		and Vector2(_mech.velocity.x, _mech.velocity.z).length() < 0.5
+		and Vector2(_mech.velocity.x, _mech.velocity.z).length() < 0.5 and not _mech.crouching
 	_stand = move_toward(_stand, 1.0 if standing else 0.0, delta / STAND_TIME)
 	if _mech.body_rig != null:
 		_mech.body_rig.rotation.x = stand_pitch()
@@ -662,16 +850,38 @@ func stand_pitch() -> float:
 func _apply_rig() -> void:
 	var collapse := _death * _death * (3.0 - 2.0 * _death)
 	bob_y *= 1.0 - collapse
-	var rig_y := bob_y - _crouch * (1.0 - collapse) - float(_cfg.get("collapse_m", 0.0)) * collapse + float(_cfg.get("perch_lift_m", 0.0)) * _perch
+	var living := 1.0 - collapse
+	posture_y = _posture.x * living
+	var rig_y := bob_y - _crouch * living + posture_y - float(_cfg.get("collapse_m", 0.0)) * collapse + float(_cfg.get("perch_lift_m", 0.0)) * _perch
 	var rig_rotation := Vector3(
-		_pitch + deg_to_rad(float(_cfg.get("death_pitch_deg", 0.0))) * collapse,
-		_yaw * (1.0 - collapse),
-		_roll + deg_to_rad(float(_cfg.get("death_roll_deg", 0.0))) * collapse
+		_pitch + (_lean_pitch.x + _posture_pitch.x) * living + deg_to_rad(float(_cfg.get("death_pitch_deg", 0.0))) * collapse,
+		_yaw * living,
+		_roll + _lean_roll.x * living + deg_to_rad(float(_cfg.get("death_roll_deg", 0.0))) * collapse
 	)
 	if rig_y != _mech.rig.position.y:
 		_mech.rig.position.y = rig_y
+	var rig_z := _lunge.x * living
+	if rig_z != _mech.rig.position.z:
+		_mech.rig.position.z = rig_z
 	if rig_rotation != _mech.rig.rotation:
 		_mech.rig.rotation = rig_rotation
+
+
+## A one-piece leg that keeps its foot put (a "walk" with "plant_length", the leg's length): on
+## the ground the foot slides back exactly as fast as the body moves, so the leg's angle follows
+## from where the foot is; in the air it swings forward to the next footfall.
+func _planted_angle(walk: Dictionary) -> float:
+	var length := maxf(0.1, float(walk["plant_length"]))
+	var duty := clampf(float(walk.get("duty", 0.6)), 0.1, 0.9)
+	var reach := duty * float(_cfg.get("stride_length", 1.0))
+	var t := fposmod(stride_phase + float(walk.get("phase", 0.0)), 1.0)
+	var ahead := 0.0
+	if t < duty:
+		ahead = reach * (0.5 - t / duty)
+	else:
+		ahead = reach * (_ease((t - duty) / (1.0 - duty)) - 0.5)
+	# Forward of the hip is a positive angle about x for a leg hanging down.
+	return asin(clampf(ahead / length, -0.95, 0.95))
 
 
 ## Angle in radians of one motion at a point in the cycle.
