@@ -1638,21 +1638,27 @@ func _build_guns(palette: Dictionary) -> void:
 
 
 ## Builds the shaped pieces of a part (see data/README.md, "visual").
+##
+## The pieces never move against each other, so they are joined into one mesh, coloured per
+## vertex, and drawn in one call a part instead of one per piece. That matters most in a web
+## browser, where every draw call is expensive (a 3v3 match had about 1,650 of them).
 func _build_visual(part_id: String, holder: Node3D, pieces: Array, palette: Dictionary) -> void:
-	var materials: Array = _piece_materials.get(part_id, [])
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
 	for piece in pieces:
-		var mesh_piece := MeshInstance3D.new()
 		var size := _vec3(piece["size"]) if piece.has("size") else Vector3.ONE
+		var mesh: Mesh
 		match piece.get("shape", "box"):
 			"plate":
-				mesh_piece.mesh = _plate_mesh(piece["points"], float(piece["thickness"]), float(piece.get("round", 0.0)), piece.get("holes", []))
+				mesh = _plate_mesh(piece["points"], float(piece["thickness"]), float(piece.get("round", 0.0)), piece.get("holes", []))
 			"sphere":
 				var sphere := SphereMesh.new()
 				sphere.radius = size.x * 0.5
 				sphere.height = size.x
 				sphere.radial_segments = 16
 				sphere.rings = 8
-				mesh_piece.mesh = sphere
+				mesh = sphere
 			"cylinder", "hex":
 				var cylinder := CylinderMesh.new()
 				cylinder.top_radius = size.x * 0.5
@@ -1660,22 +1666,83 @@ func _build_visual(part_id: String, holder: Node3D, pieces: Array, palette: Dict
 				cylinder.height = size.y
 				cylinder.radial_segments = 6 if piece["shape"] == "hex" else 16
 				cylinder.rings = 1
-				mesh_piece.mesh = cylinder
+				mesh = cylinder
 			_:
 				var box := BoxMesh.new()
 				box.size = size
-				mesh_piece.mesh = box
+				mesh = box
 		var tone: String = piece["tone"]
 		var color: Color = FIXED_TONES[tone] if FIXED_TONES.has(tone) else Color.html(palette[tone])
-		var material := StandardMaterial3D.new()
-		material.albedo_color = color
-		material.roughness = 1.0
-		mesh_piece.material_override = material
-		mesh_piece.position = _vec3(piece.get("pos", [0.0, 0.0, 0.0]))
-		mesh_piece.rotation_degrees = _vec3(piece.get("rot_deg", [0.0, 0.0, 0.0]))
-		holder.add_child(mesh_piece)
-		materials.append([material, color])
+		var rot := _vec3(piece.get("rot_deg", [0.0, 0.0, 0.0]))
+		var place := Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))), _vec3(piece.get("pos", [0.0, 0.0, 0.0])))
+		var before := vertices.size()
+		_append_triangles(mesh, place, vertices, normals)
+		for k in vertices.size() - before:
+			colors.append(color)
+	if vertices.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var joined := ArrayMesh.new()
+	joined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := ShaderMaterial.new()
+	material.shader = _pieces_shader()
+	material.set_shader_parameter("dead_color", Vector3(DEAD_COLOR.r, DEAD_COLOR.g, DEAD_COLOR.b))
+	material.set_shader_parameter("tint", 0.0)
+	var mesh_node := MeshInstance3D.new()
+	mesh_node.name = "Pieces"
+	mesh_node.mesh = joined
+	mesh_node.material_override = material
+	holder.add_child(mesh_node)
+	var materials: Array = _piece_materials.get(part_id, [])
+	materials.append(material)
 	_piece_materials[part_id] = materials
+
+
+static var _shader: Shader
+
+
+## Pieces take their colour from the vertices (sRGB, like the palette) and darken toward
+## DEAD_COLOR by `tint` (0 to 1), as damage does. The blend is in sRGB and the result is turned
+## linear where the renderer works in linear light, as a StandardMaterial3D does with its colour,
+## so pieces look the same in every renderer (Forward+ on desktop, Compatibility in a browser).
+static func _pieces_shader() -> Shader:
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = """shader_type spatial;
+uniform vec3 dead_color;
+uniform float tint = 0.0;
+varying vec3 color;
+void vertex() {
+	color = mix(COLOR.rgb, dead_color, tint);
+	if (!OUTPUT_IS_SRGB) {
+		color = mix(pow((color + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), color * (1.0 / 12.92), lessThan(color, vec3(0.04045)));
+	}
+}
+void fragment() {
+	ALBEDO = color;
+	ROUGHNESS = 1.0;
+}
+"""
+	return _shader
+
+
+## Adds every triangle of `mesh`, moved by `place`, to `vertices` and `normals` (unindexed).
+static func _append_triangles(mesh: Mesh, place: Transform3D, vertices: PackedVector3Array, normals: PackedVector3Array) -> void:
+	var turn := place.basis.inverse().transposed()
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var faces: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if arrays[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		var count := order.size() if not order.is_empty() else points.size()
+		for k in count:
+			var i := order[k] if not order.is_empty() else k
+			vertices.append(place * points[i])
+			normals.append((turn * faces[i]).normalized() if i < faces.size() else Vector3.UP)
 
 
 ## A flat plate: the outline `points` ([x, y] pairs, drawn in the piece's own XY plane) pushed out
@@ -1880,9 +1947,8 @@ func _refresh_colors() -> void:
 			color = color.lerp(DEAD_COLOR, (1.0 - ratio) * 0.6)
 		_part_meshes[part_id].material_override.albedo_color = color
 		var tint := 1.0 if (_dead or (rules.location_damage and damage.is_part_disabled(part_id))) else (1.0 - ratio) * 0.6
-		for piece in _piece_materials.get(part_id, []):
-			var base: Color = piece[1]
-			piece[0].albedo_color = base.lerp(DEAD_COLOR, tint)
+		for material: ShaderMaterial in _piece_materials.get(part_id, []):
+			material.set_shader_parameter("tint", tint)
 
 
 func _on_part_disabled(part_id: String) -> void:

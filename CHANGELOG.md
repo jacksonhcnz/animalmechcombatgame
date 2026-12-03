@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.26.1
+
+- **Faster in a web browser.** Each mech was drawn as 200 to 300 separate shapes, so a 3v3 match asked the browser to draw about 1,650 pieces a frame (and again for shadows). Each body part is now drawn in one go, so a 3v3 match draws about 300 pieces a frame. In a test in Chrome, the frame rate roughly doubled and the match used half as many objects. The desktop game gets the same saving. The mechs look the same.
+- `tools/soak_probe.gd` plays a long 3v3 bot match and reports anything that builds up over time (objects, memory, sounds, draw calls, frame cost).
+- Plays with 0.26.0: balance and network versions are unchanged.
+
 ## 0.26.0
 
 - **Crouch.** Hold **Ctrl** (gamepad **B**) on the ground.
