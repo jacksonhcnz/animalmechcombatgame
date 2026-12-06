@@ -36,6 +36,11 @@ const WEIGHT_DEFAULTS := {
 	"land_dip_per_ms": 0.05, "land_pitch_deg": 4.0,
 	# Melee: the body lunges this far forward (metres) and pitches this much (degrees) as it hits.
 	"strike_lunge_m": 0.45, "strike_pitch_deg": -4.0,
+	# A driven melee lunge, on top of that kick: the body sinks (gather, metres) as the limb winds
+	# up, then carries forward (reach, metres) through the hit and back. It twists (yaw, degrees,
+	# left positive) to cock the blow and then into it, and rolls (degrees) into the hit.
+	"strike_gather_m": 0.0, "strike_reach_m": 0.0, "strike_twist_windup_deg": 0.0,
+	"strike_twist_hit_deg": 0.0, "strike_roll_deg": 0.0,
 	# The springs: how quickly (Hz) and how bouncily (damping, 1 = no overshoot) the body settles.
 	"lean_hz": 2.0, "lean_damping": 0.55, "posture_hz": 2.6, "posture_damping": 0.42,
 }
@@ -131,6 +136,7 @@ var _lean_roll: Spring
 var _posture: Spring
 var _posture_pitch: Spring
 var _lunge: Spring
+var _twist: Spring
 var _speed_prev: float = 0.0
 var _yaw_prev: float = INF
 var _accel: float = 0.0
@@ -148,6 +154,7 @@ var _was_grounded: bool = true
 var _follow_yaw: Dictionary = {}
 var _follow_pitch: Dictionary = {}
 var _strike_kicked: Dictionary = {}
+var _strike_roll: float = 0.0
 
 
 func _init(mech: Mech) -> void:
@@ -206,6 +213,7 @@ func _init(mech: Mech) -> void:
 	_posture = Spring.new(weight("posture_hz"), weight("posture_damping"))
 	_posture_pitch = Spring.new(weight("posture_hz"), weight("posture_damping"))
 	_lunge = Spring.new(3.0, 0.5)
+	_twist = Spring.new(weight("posture_hz"), 0.5)
 
 
 ## A weight tuning number: the mech's own, or the default.
@@ -224,22 +232,59 @@ func start_strike(mount_id: String) -> void:
 ## It gathers slowly (easing in and out), snaps through fast and a little past the hit, holds a
 ## beat, then recovers with a small settle past rest.
 static func strike_pose(strike: Dictionary, t: float) -> Vector2:
-	var windup := float(strike.get("windup_deg", 0.0))
-	var hit := float(strike.get("deg", 0.0))
+	var w := strike_weights(t)
+	return Vector2(float(strike.get("windup_deg", 0.0)) * w.x + float(strike.get("deg", 0.0)) * w.y, w.z)
+
+
+## How much of the wind-up pose and of the hit pose a strike `t` (0 to 1) of the way through
+## shows, and how far it lunges (0 to 1): [wind-up share, hit share, lunge]. A pose is
+## wind-up * x + hit * y, whether the poses are one angle or a rotation on every axis.
+static func strike_weights(t: float) -> Vector3:
 	if t < 0.32:
-		return Vector2(lerpf(0.0, windup, _ease(t / 0.32)), 0.0)
+		return Vector3(_ease(t / 0.32), 0.0, 0.0)
 	if t < 0.44:
 		# The snap: fast out of the wind-up, overshooting the hit by a tenth.
-		var u := (t - 0.32) / 0.12
-		var out := 1.0 - pow(1.0 - u, 3.0)
-		return Vector2(lerpf(windup, hit + (hit - windup) * 0.1, out), out)
+		var out := 1.0 - pow(1.0 - (t - 0.32) / 0.12, 3.0)
+		return Vector3(1.0 - 1.1 * out, 1.1 * out, out)
 	if t < 0.52:
-		var u := (t - 0.44) / 0.08
-		return Vector2(lerpf(hit + (hit - windup) * 0.1, hit, _ease(u)), 1.0)
+		var e := _ease((t - 0.44) / 0.08)
+		return Vector3(-0.1 * (1.0 - e), 1.1 * (1.0 - e) + e, 1.0)
 	var back := (t - 0.52) / 0.48
 	# Recovery: home, a touch past it, and settle.
 	var settle := sin(back * PI) * 0.06 * (1.0 - back)
-	return Vector2(lerpf(hit, 0.0, _ease(back)) - hit * settle, 1.0 - _ease(back))
+	return Vector3(0.0, 1.0 - _ease(back) - settle, 1.0 - _ease(back))
+
+
+## A strike pose as a rotation in degrees: "windup_deg" and "deg" are one angle (about "axis")
+## or [x, y, z].
+static func strike_rotation(strike: Dictionary, t: float) -> Vector3:
+	var w := strike_weights(t)
+	return _strike_vector(strike, "windup_deg") * w.x + _strike_vector(strike, "deg") * w.y
+
+
+static func _strike_vector(strike: Dictionary, key: String) -> Vector3:
+	var value: Variant = strike.get(key, 0.0)
+	if value is Array:
+		return Vector3(float(value[0]), float(value[1]), float(value[2]))
+	var v := Vector3.ZERO
+	v[["x", "y", "z"].find(str(strike.get("axis", "x")))] = float(value)
+	return v
+
+
+## How far a leg's foot planting is let go (0 to 1) while that leg strikes: the leg lifts off
+## the ground for the blow and settles back as it recovers. Only for strikes with "lift_leg".
+func _strike_lift(upper_id: String) -> float:
+	for entry in _entries:
+		if entry["id"] != upper_id:
+			continue
+		var strike: Dictionary = entry["strike"]
+		if strike.is_empty() or not bool(strike.get("lift_leg", false)) or not _strikes.has(strike["mount"]):
+			return 0.0
+		var t := float(_strikes[strike["mount"]])
+		if t < 0.52:
+			return _ease(t / 0.2)
+		return 1.0 - _ease((t - 0.52) / 0.48)
+	return 0.0
 
 
 static func _ease(x: float) -> float:
@@ -414,9 +459,21 @@ func _update_weight(delta: float) -> void:
 	_vy_prev = _mech.velocity.y
 	var airborne := on_ground and not grounded and not _mech.landed and alive and _air_time > 0.06
 	_air = move_toward(_air, 1.0 if airborne else 0.0, (7.0 if airborne else 12.0) * delta)
+	# A driven melee lunge: gather, carry forward through the hit, twist and roll into it.
+	var reach := 0.0
+	var twist := 0.0
+	var strike_roll := 0.0
+	if alive and on_ground and not _strikes.is_empty():
+		var w := strike_weights(float(_strikes.values()[0]))
+		posture_target -= weight("strike_gather_m") * maxf(w.x, 0.0)
+		reach = -weight("strike_reach_m") * w.z
+		twist = deg_to_rad(weight("strike_twist_windup_deg") * w.x + weight("strike_twist_hit_deg") * w.y)
+		strike_roll = deg_to_rad(weight("strike_roll_deg")) * w.y
 	_posture.step(posture_target if on_ground else 0.0, delta)
 	_posture_pitch.step(posture_pitch_target if on_ground else 0.0, delta)
-	_lunge.step(0.0, delta)
+	_lunge.step(reach, delta)
+	_twist.step(twist, delta)
+	_strike_roll = strike_roll
 	posture_y = _posture.x
 	# Followers (tails, necks): swing out of turns, flick with jumps and landings.
 	for entry in _entries:
@@ -690,9 +747,11 @@ func _solve_leg(leg: Dictionary, upper: Node3D, factor: float) -> float:
 	# The paw: flat on the ground (against the tilt of everything above it) or curled in the swing.
 	var tilt := (_mech.global_transform.basis.inverse() * parent.global_transform.basis).get_euler().x
 	var t3 := deg_to_rad(float(target_info[1])) - tilt - t1 - t2
-	_ik_angle[leg["lower"]] = t2 * factor
-	_ik_angle[leg["end"]] = wrapf(t3, -PI, PI) * factor
-	return t1 * factor
+	# A leg that strikes lets go of the ground and swings from its built pose.
+	var held := 1.0 - _strike_lift(leg["upper"])
+	_ik_angle[leg["lower"]] = t2 * factor * held
+	_ik_angle[leg["end"]] = wrapf(t3, -PI, PI) * factor * held
+	return t1 * factor * held
 
 
 ## The angle of a side-plane vector (z, y) as a rotation about x.
@@ -780,16 +839,17 @@ func _apply_parts(delta: float) -> void:
 		var lunge := Vector3.ZERO
 		if not strike.is_empty() and _strikes.has(strike["mount"]):
 			var strike_t := float(_strikes[strike["mount"]])
-			var pose := strike_pose(strike, strike_t)
+			var reach := strike_weights(strike_t).z
 			# The body goes in behind the blow, once per strike, as it snaps through.
 			if strike_t >= 0.32 and not _strike_kicked.has(strike["mount"]):
 				_strike_kicked[strike["mount"]] = true
 				_lunge.v -= weight("strike_lunge_m") * TAU * 3.0
 				_posture_pitch.v += deg_to_rad(weight("strike_pitch_deg")) * TAU * 2.0
-			rotation[_axis_index(strike)] += deg_to_rad(pose.x) * alive * factor
+			var turn := strike_rotation(strike, strike_t)
+			rotation += Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z)) * alive * factor
 			if strike.has("lunge"):
 				var v: Array = strike["lunge"]
-				lunge = Vector3(float(v[0]), float(v[1]), float(v[2])) * pose.y * alive * factor
+				lunge = Vector3(float(v[0]), float(v[1]), float(v[2])) * reach * alive * factor
 		lunge += gait_offset
 		if entry["base_pos"] + lunge != entry["last_pos"]:
 			entry["last_pos"] = entry["base_pos"] + lunge
@@ -855,8 +915,8 @@ func _apply_rig() -> void:
 	var rig_y := bob_y - _crouch * living + posture_y - float(_cfg.get("collapse_m", 0.0)) * collapse + float(_cfg.get("perch_lift_m", 0.0)) * _perch
 	var rig_rotation := Vector3(
 		_pitch + (_lean_pitch.x + _posture_pitch.x) * living + deg_to_rad(float(_cfg.get("death_pitch_deg", 0.0))) * collapse,
-		_yaw * living,
-		_roll + _lean_roll.x * living + deg_to_rad(float(_cfg.get("death_roll_deg", 0.0))) * collapse
+		_yaw * living + _twist.x * living,
+		_roll + (_lean_roll.x + _strike_roll) * living + deg_to_rad(float(_cfg.get("death_roll_deg", 0.0))) * collapse
 	)
 	if rig_y != _mech.rig.position.y:
 		_mech.rig.position.y = rig_y

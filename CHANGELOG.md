@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.26.2
+
+- **New Lion melee: a lunging claw swipe.** The Lion lifts its right foreleg off the ground, cocks it out to the right with the elbow bent, and rakes it right to left across its chest. Its body sinks as it gathers, then lunges about 1.8 m forward and twists into the blow. Damage, range and timing of the Claw Strike are unchanged.
+- Strike animations can now turn a limb on every axis, bend more than one joint, and lift a planted leg off the ground (see `data/README.md`).
+- `tools/anim_preview.sh` now films at a fixed 60 steps a second, so quick moves like a melee strike no longer fall between saved frames.
+- Plays with 0.26.0 and 0.26.1.
+
 ## 0.26.1
 
 - **Faster in a web browser.** Each mech was drawn as 200 to 300 separate shapes, so a 3v3 match asked the browser to draw about 1,650 pieces a frame (and again for shadows). Each body part is now drawn in one go, so a 3v3 match draws about 300 pieces a frame. In a test in Chrome, the frame rate roughly doubled and the match used half as many objects. The desktop game gets the same saving. The mechs look the same.

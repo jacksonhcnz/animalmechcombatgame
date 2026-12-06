@@ -3,9 +3,11 @@ extends SceneTree
 ## scripted run (stand, walk, run, stop, jump, crouch, crouch-walk, melee, turn) on the flat test
 ## field, saving numbered frames. tools/anim_preview.sh turns them into a strip and a GIF.
 ##
-##   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 960x540 \
+##   xvfb-run -a godot --path . --fixed-fps 60 --rendering-driver opengl3 --resolution 960x540 \
 ##     --script tools/anim_preview.gd -- --mech=velociraptor --out=/tmp/anim/velociraptor
 ##
+## --fixed-fps 60 matters: without it a slow render lets several physics steps run between saved
+## frames, and quick moves (a melee strike) fall between them.
 ## Options: --mech=ID, --out=FOLDER, --every=N (save every Nth physics frame, default 3),
 ## --only=walk,run,... (just those parts of the run), --view=side|front|three_quarter.
 

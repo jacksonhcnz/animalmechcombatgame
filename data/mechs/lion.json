@@ -439,8 +439,13 @@
 		"jump_pitch_deg": 8.0,
 		"land_dip_per_ms": 0.06,
 		"land_pitch_deg": 5.0,
-		"strike_lunge_m": 0.55,
-		"strike_pitch_deg": -3.0
+		"strike_lunge_m": 0.5,
+		"strike_pitch_deg": -5.0,
+		"strike_gather_m": 0.35,
+		"strike_reach_m": 1.6,
+		"strike_twist_windup_deg": -14.0,
+		"strike_twist_hit_deg": 16.0,
+		"strike_roll_deg": 6.0
 	},
 	"parts": [
 		{
@@ -5079,15 +5084,23 @@
 				],
 				"strike": {
 					"mount": "claw",
-					"axis": "x",
-					"windup_deg": -30.0,
-					"deg": 70.0,
+					"windup_deg": [
+						115.0,
+						-45.0,
+						40.0
+					],
+					"deg": [
+						110.0,
+						62.0,
+						-5.0
+					],
 					"lunge": [
 						0.0,
-						0.0,
-						-0.5
+						0.3,
+						-0.7
 					],
-					"time": 0.5
+					"lift_leg": true,
+					"time": 0.6
 				},
 				"ik": {
 					"lower": "forearm_fr",
@@ -5265,7 +5278,21 @@
 					1.2,
 					1.6,
 					-1.2
-				]
+				],
+				"strike": {
+					"mount": "claw",
+					"windup_deg": [
+						-45.0,
+						0.0,
+						0.0
+					],
+					"deg": [
+						8.0,
+						0.0,
+						0.0
+					],
+					"time": 0.6
+				}
 			},
 			"visual": [
 				{

@@ -10,7 +10,7 @@ shift || true
 mechs=("$@")
 if [ ${#mechs[@]} -eq 0 ]; then mechs=(lion velociraptor pterodactyl); fi
 for mech in "${mechs[@]}"; do
-  xvfb-run -a -s "-screen 0 1920x1080x24" "$godot" --path "$here" --rendering-driver opengl3 \
+  xvfb-run -a -s "-screen 0 1920x1080x24" "$godot" --path "$here" --fixed-fps 60 --rendering-driver opengl3 \
     --resolution 960x540 --script tools/anim_preview.gd -- --mech="$mech" --out="$out/$mech" > "$out/$mech.log" 2>&1 || true
   python3 - "$out/$mech" "$out/$mech" <<'PY'
 import sys, os, glob

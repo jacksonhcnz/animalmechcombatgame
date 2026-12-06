@@ -410,14 +410,22 @@ static func _validate_animation(tag: String, mech: Dictionary, parts: Array, par
 				mounts.append(mount.get("id", ""))
 			if not mounts.has(strike.get("mount", "")):
 				p.append("%s: strike.mount must be one of the mech's mount ids" % ptag)
-			if not ["x", "y", "z"].has(strike.get("axis", "")):
+			# The poses are one angle about "axis", or a rotation [x, y, z] (then axis isn't needed).
+			var one_axis: bool = not (strike.get("deg", 0.0) is Array or strike.get("windup_deg", 0.0) is Array)
+			if one_axis and not ["x", "y", "z"].has(strike.get("axis", "")):
 				p.append("%s: strike.axis must be x, y or z" % ptag)
 			for key in strike:
-				if not ["mount", "axis", "windup_deg", "deg", "lunge", "time"].has(key):
+				if not ["mount", "axis", "windup_deg", "deg", "lunge", "time", "lift_leg"].has(key):
 					p.append("%s: unknown strike setting '%s'" % [ptag, key])
 				elif key == "lunge":
 					if not _is_vec3(strike[key]):
 						p.append("%s: strike.lunge must be [x, y, z]" % ptag)
+				elif key == "lift_leg":
+					if not strike[key] is bool:
+						p.append("%s: strike.lift_leg must be true or false" % ptag)
+				elif key == "deg" or key == "windup_deg":
+					if not (strike[key] is float or strike[key] is int or _is_vec3(strike[key])):
+						p.append("%s: strike.%s must be a number or [x, y, z]" % [ptag, key])
 				elif key != "mount" and key != "axis" and not (strike[key] is float or strike[key] is int):
 					p.append("%s: strike.%s must be a number" % [ptag, key])
 

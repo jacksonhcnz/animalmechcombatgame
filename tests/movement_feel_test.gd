@@ -259,17 +259,53 @@ func _strike() -> void:
 	_world.add_child(cat)
 	cat.set_physics_process(false)
 	cat.remote_grounded = true
+	for k in 30:
+		cat.animator.update(1.0 / 60.0)
+	var paw: Node3D = cat.get("_part_meshes")["paw_fr"]
+	var rest := cat.to_local(paw.global_position)
 	cat.animator.start_strike("claw")
 	var lunge := 0.0
+	var wound := Vector3.ZERO
+	var swept := Vector3.ZERO
+	var cocked := 0.0
+	var turned := 0.0
 	for k in 60:
 		cat.animator.update(1.0 / 60.0)
 		lunge = minf(lunge, cat.rig.position.z)
-	_check(lunge < -0.15, "a claw strike puts the body behind it (lunges %.2f m)" % lunge)
+		var t := float(cat.animator._strikes.get("claw", 1.0))
+		var at := cat.to_local(paw.global_position)
+		if t <= 0.32:
+			wound = at
+			cocked = minf(cocked, cat.rig.rotation.y)
+		elif t <= 0.56:
+			swept = at
+		turned = maxf(turned, cat.rig.rotation.y)
+	# The Lion's swipe: the paw lifts and cocks out to the right, then rakes across the front to
+	# the left at chest height, the body lunging forward and twisting into it.
+	_check(wound.x > rest.x + 1.5 and wound.y > rest.y + 1.5, "the lion's paw winds up out to the right and up (%s from %s)" % [wound.snapped(Vector3.ONE * 0.1), rest.snapped(Vector3.ONE * 0.1)])
+	_check(swept.x < 0.0 and swept.z < rest.z - 1.5, "then sweeps across in front to the left (%s)" % swept.snapped(Vector3.ONE * 0.1))
+	_check(absf(swept.y - wound.y) < 2.0 and swept.y > 2.5, "on a level line at chest height (%.1f m, wound up at %.1f m)" % [swept.y, wound.y])
+	_check(lunge < -1.0, "the lion lunges forward with the swipe (%.2f m)" % lunge)
+	_check(cocked < deg_to_rad(-4.0) and turned > deg_to_rad(8.0), "and twists away to cock it, then into it (%.0f to %.0f deg)" % [rad_to_deg(cocked), rad_to_deg(turned)])
 	for k in 90:
 		cat.animator.update(1.0 / 60.0)
 	_check(absf(cat.rig.position.z) < 0.02, "and comes back")
 	var pose := MechAnimator.strike_pose({"windup_deg": -30.0, "deg": 70.0}, 0.44)
 	_check(pose.x > 70.0, "the strike snaps a little past the hit (%.0f deg)" % pose.x)
+	var turn := MechAnimator.strike_rotation({"windup_deg": [10.0, -40.0, 0.0], "deg": [10.0, 60.0, 0.0]}, 0.44)
+	_check(turn.y > 60.0 and is_equal_approx(turn.x, 10.0), "a strike can turn on every axis (%s)" % turn)
+	var one := MechAnimator.strike_rotation({"axis": "z", "windup_deg": -30.0, "deg": 70.0}, 0.44)
+	_check(is_equal_approx(one.z, pose.x) and one.x == 0.0, "a one-axis strike turns as it always did")
+	var cat_leg: Dictionary = {}
+	for part in GameData.get_entry("mechs", "lion")["parts"]:
+		if part["id"] == "leg_fr":
+			cat_leg = part["anim"]
+	cat.animator.start_strike("claw")
+	cat.animator.update(0.3)
+	_check(cat.animator._strike_lift("leg_fr") > 0.9 and bool(cat_leg["strike"]["lift_leg"]), "the striking leg lets go of the ground")
+	for k in 60:
+		cat.animator.update(1.0 / 60.0)
+	_check(cat.animator._strike_lift("leg_fr") == 0.0, "and plants again after")
 	cat.queue_free()
 
 
