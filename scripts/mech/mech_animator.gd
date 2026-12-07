@@ -258,6 +258,8 @@ static func strike_weights(t: float) -> Vector3:
 ## A strike pose as a rotation in degrees: "windup_deg" and "deg" are one angle (about "axis")
 ## or [x, y, z].
 static func strike_rotation(strike: Dictionary, t: float) -> Vector3:
+	if strike.has("keys"):
+		return key_vector(strike["keys"], t, "deg")
 	var w := strike_weights(t)
 	return _strike_vector(strike, "windup_deg") * w.x + _strike_vector(strike, "deg") * w.y
 
@@ -271,6 +273,61 @@ static func _strike_vector(strike: Dictionary, key: String) -> Vector3:
 	return v
 
 
+## A keyed strike's value `field` at `t` (0 to 1). Keys are poses at set moments,
+## [{"t": 0.3, "deg": [x, y, z], ...}, ...] in order; the strike starts and ends at rest (every
+## value 0). Moving into a key eases in and out, or snaps (fast, then slowing) with "ease": "snap".
+static func key_vector(keys: Array, t: float, field: String) -> Vector3:
+	var span := _key_span(keys, t)
+	return _key_vec(span[0], field).lerp(_key_vec(span[1], field), span[2])
+
+
+static func key_number(keys: Array, t: float, field: String) -> float:
+	var span := _key_span(keys, t)
+	return lerpf(float(span[0].get(field, 0.0)), float(span[1].get(field, 0.0)), span[2])
+
+
+## [key before, key after, eased share between them] for `t`.
+static func _key_span(keys: Array, t: float) -> Array:
+	var before: Dictionary = {"t": 0.0}
+	for key: Dictionary in keys:
+		if t < float(key["t"]):
+			var u := (t - float(before["t"])) / maxf(float(key["t"]) - float(before["t"]), 0.001)
+			return [before, key, _key_ease(key, u)]
+		before = key
+	var rest := {"t": 1.0}
+	var u := (t - float(before["t"])) / maxf(1.0 - float(before["t"]), 0.001)
+	return [before, rest, _ease(clampf(u, 0.0, 1.0))]
+
+
+static func _key_ease(key: Dictionary, u: float) -> float:
+	u = clampf(u, 0.0, 1.0)
+	if key.get("ease", "") == "snap":
+		return 1.0 - pow(1.0 - u, 3.0)
+	return _ease(u)
+
+
+static func _key_vec(key: Dictionary, field: String) -> Vector3:
+	var v: Variant = key.get(field, null)
+	if v is Array:
+		return Vector3(float(v[0]), float(v[1]), float(v[2]))
+	return Vector3.ZERO
+
+
+## When a strike lands (0 to 1): the first key marked "hit", or the snap of a plain strike.
+static func strike_hit_time(strike: Dictionary) -> float:
+	for key: Dictionary in strike.get("keys", []):
+		if bool(key.get("hit", false)):
+			return float(key["t"])
+	return 0.32
+
+
+## How far a strike's pivot is lunged (0 to 1) at `t`: a key's "lunge" share, or the snap.
+static func strike_reach(strike: Dictionary, t: float) -> float:
+	if strike.has("keys"):
+		return key_number(strike["keys"], t, "lunge")
+	return strike_weights(t).z
+
+
 ## How far a leg's foot planting is let go (0 to 1) while that leg strikes: the leg lifts off
 ## the ground for the blow and settles back as it recovers. Only for strikes with "lift_leg".
 func _strike_lift(upper_id: String) -> float:
@@ -281,9 +338,14 @@ func _strike_lift(upper_id: String) -> float:
 		if strike.is_empty() or not bool(strike.get("lift_leg", false)) or not _strikes.has(strike["mount"]):
 			return 0.0
 		var t := float(_strikes[strike["mount"]])
-		if t < 0.52:
-			return _ease(t / 0.2)
-		return 1.0 - _ease((t - 0.52) / 0.48)
+		var up := 0.2
+		var down := 0.52
+		if strike.has("keys") and not strike["keys"].is_empty():
+			up = float(strike["keys"][0]["t"])
+			down = float(strike["keys"][-1]["t"])
+		if t < down:
+			return _ease(t / up)
+		return 1.0 - _ease((t - down) / (1.0 - down))
 	return 0.0
 
 
@@ -464,11 +526,21 @@ func _update_weight(delta: float) -> void:
 	var twist := 0.0
 	var strike_roll := 0.0
 	if alive and on_ground and not _strikes.is_empty():
-		var w := strike_weights(float(_strikes.values()[0]))
-		posture_target -= weight("strike_gather_m") * maxf(w.x, 0.0)
-		reach = -weight("strike_reach_m") * w.z
-		twist = deg_to_rad(weight("strike_twist_windup_deg") * w.x + weight("strike_twist_hit_deg") * w.y)
-		strike_roll = deg_to_rad(weight("strike_roll_deg")) * w.y
+		var st := float(_strikes.values()[0])
+		var body: Array = _cfg.get("strike_body", [])
+		if not body.is_empty():
+			# Keyed: the body's own poses through the strike.
+			posture_target -= key_number(body, st, "drop_m")
+			posture_pitch_target += deg_to_rad(key_number(body, st, "pitch_deg"))
+			reach = -key_number(body, st, "reach_m")
+			twist = deg_to_rad(key_number(body, st, "twist_deg"))
+			strike_roll = deg_to_rad(key_number(body, st, "roll_deg"))
+		else:
+			var w := strike_weights(st)
+			posture_target -= weight("strike_gather_m") * maxf(w.x, 0.0)
+			reach = -weight("strike_reach_m") * w.z
+			twist = deg_to_rad(weight("strike_twist_windup_deg") * w.x + weight("strike_twist_hit_deg") * w.y)
+			strike_roll = deg_to_rad(weight("strike_roll_deg")) * w.y
 	_posture.step(posture_target if on_ground else 0.0, delta)
 	_posture_pitch.step(posture_pitch_target if on_ground else 0.0, delta)
 	_lunge.step(reach, delta)
@@ -839,9 +911,9 @@ func _apply_parts(delta: float) -> void:
 		var lunge := Vector3.ZERO
 		if not strike.is_empty() and _strikes.has(strike["mount"]):
 			var strike_t := float(_strikes[strike["mount"]])
-			var reach := strike_weights(strike_t).z
+			var reach := strike_reach(strike, strike_t)
 			# The body goes in behind the blow, once per strike, as it snaps through.
-			if strike_t >= 0.32 and not _strike_kicked.has(strike["mount"]):
+			if strike_t >= strike_hit_time(strike) and not _strike_kicked.has(strike["mount"]):
 				_strike_kicked[strike["mount"]] = true
 				_lunge.v -= weight("strike_lunge_m") * TAU * 3.0
 				_posture_pitch.v += deg_to_rad(weight("strike_pitch_deg")) * TAU * 2.0

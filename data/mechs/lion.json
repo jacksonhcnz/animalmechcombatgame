@@ -441,11 +441,41 @@
 		"land_pitch_deg": 5.0,
 		"strike_lunge_m": 0.5,
 		"strike_pitch_deg": -5.0,
-		"strike_gather_m": 0.35,
-		"strike_reach_m": 1.6,
-		"strike_twist_windup_deg": -14.0,
-		"strike_twist_hit_deg": 16.0,
-		"strike_roll_deg": 6.0
+		"strike_body": [
+			{
+				"t": 0.22,
+				"drop_m": 0.35,
+				"twist_deg": -6.0,
+				"pitch_deg": 3.0
+			},
+			{
+				"t": 0.34,
+				"reach_m": 1.8,
+				"drop_m": 0.1,
+				"pitch_deg": -6.0,
+				"ease": "snap"
+			},
+			{
+				"t": 0.44,
+				"reach_m": 1.9,
+				"pitch_deg": -5.0
+			},
+			{
+				"t": 0.62,
+				"reach_m": 1.0,
+				"twist_deg": 18.0,
+				"roll_deg": 7.0,
+				"pitch_deg": -3.0,
+				"ease": "snap"
+			},
+			{
+				"t": 0.7,
+				"reach_m": 0.9,
+				"twist_deg": 18.0,
+				"roll_deg": 6.0,
+				"pitch_deg": -2.0
+			}
+		]
 	},
 	"parts": [
 		{
@@ -5084,15 +5114,55 @@
 				],
 				"strike": {
 					"mount": "claw",
-					"windup_deg": [
-						115.0,
-						-45.0,
-						40.0
-					],
-					"deg": [
-						110.0,
-						62.0,
-						-5.0
+					"keys": [
+						{
+							"t": 0.22,
+							"deg": [
+								10.0,
+								0.0,
+								10.0
+							],
+							"lunge": 0.0
+						},
+						{
+							"t": 0.34,
+							"deg": [
+								110.0,
+								5.0,
+								0.0
+							],
+							"lunge": 1.0,
+							"hit": true,
+							"ease": "snap"
+						},
+						{
+							"t": 0.44,
+							"deg": [
+								112.0,
+								5.0,
+								0.0
+							],
+							"lunge": 1.0
+						},
+						{
+							"t": 0.62,
+							"deg": [
+								50.0,
+								65.0,
+								-15.0
+							],
+							"lunge": 0.3,
+							"ease": "snap"
+						},
+						{
+							"t": 0.7,
+							"deg": [
+								48.0,
+								68.0,
+								-15.0
+							],
+							"lunge": 0.25
+						}
 					],
 					"lunge": [
 						0.0,
@@ -5100,7 +5170,7 @@
 						-0.7
 					],
 					"lift_leg": true,
-					"time": 0.6
+					"time": 0.85
 				},
 				"ik": {
 					"lower": "forearm_fr",
@@ -5281,17 +5351,51 @@
 				],
 				"strike": {
 					"mount": "claw",
-					"windup_deg": [
-						-45.0,
-						0.0,
-						0.0
+					"keys": [
+						{
+							"t": 0.22,
+							"deg": [
+								130.0,
+								0.0,
+								0.0
+							]
+						},
+						{
+							"t": 0.34,
+							"deg": [
+								10.0,
+								0.0,
+								0.0
+							],
+							"ease": "snap"
+						},
+						{
+							"t": 0.44,
+							"deg": [
+								12.0,
+								0.0,
+								0.0
+							]
+						},
+						{
+							"t": 0.62,
+							"deg": [
+								80.0,
+								0.0,
+								0.0
+							],
+							"ease": "snap"
+						},
+						{
+							"t": 0.7,
+							"deg": [
+								85.0,
+								0.0,
+								0.0
+							]
+						}
 					],
-					"deg": [
-						8.0,
-						0.0,
-						0.0
-					],
-					"time": 0.6
+					"time": 0.85
 				}
 			},
 			"visual": [

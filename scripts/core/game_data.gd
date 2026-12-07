@@ -335,6 +335,8 @@ static func _validate_animation(tag: String, mech: Dictionary, parts: Array, par
 	var cfg: Dictionary = mech.get("animation", {})
 	if cfg.is_empty():
 		p.append("%s: needs an animation block" % tag)
+	if cfg.has("strike_body"):
+		p.append_array(_validate_keys(tag + " strike_body", cfg["strike_body"], {"reach_m": "number", "drop_m": "number", "twist_deg": "number", "roll_deg": "number", "pitch_deg": "number"}))
 	var required: Array[String] = ["stride_length", "bob_m"]
 	if cfg.has("gaits"):
 		required = []
@@ -345,7 +347,7 @@ static func _validate_animation(tag: String, mech: Dictionary, parts: Array, par
 		if float(cfg.get(key, 0.0)) <= 0.0:
 			p.append("%s: animation.%s must be greater than 0" % [tag, key])
 	for key in cfg:
-		if key == "gaits":
+		if key == "gaits" or key == "strike_body":
 			continue
 		if key == "stand_pivot":
 			if not _is_vec3(cfg[key]):
@@ -411,12 +413,14 @@ static func _validate_animation(tag: String, mech: Dictionary, parts: Array, par
 			if not mounts.has(strike.get("mount", "")):
 				p.append("%s: strike.mount must be one of the mech's mount ids" % ptag)
 			# The poses are one angle about "axis", or a rotation [x, y, z] (then axis isn't needed).
-			var one_axis: bool = not (strike.get("deg", 0.0) is Array or strike.get("windup_deg", 0.0) is Array)
+			var one_axis: bool = not (strike.has("keys") or strike.get("deg", 0.0) is Array or strike.get("windup_deg", 0.0) is Array)
 			if one_axis and not ["x", "y", "z"].has(strike.get("axis", "")):
 				p.append("%s: strike.axis must be x, y or z" % ptag)
 			for key in strike:
-				if not ["mount", "axis", "windup_deg", "deg", "lunge", "time", "lift_leg"].has(key):
+				if not ["mount", "axis", "windup_deg", "deg", "lunge", "time", "lift_leg", "keys"].has(key):
 					p.append("%s: unknown strike setting '%s'" % [ptag, key])
+				elif key == "keys":
+					p.append_array(_validate_keys(ptag + " strike", strike[key], {"deg": "vec3", "lunge": "number", "hit": "bool"}))
 				elif key == "lunge":
 					if not _is_vec3(strike[key]):
 						p.append("%s: strike.lunge must be [x, y, z]" % ptag)
@@ -511,6 +515,44 @@ static func _validate_gaits(tag: String, gaits: Variant) -> Array[String]:
 
 
 ## Keyframes: [[time from 0 to 1, value], ...] in time order.
+## Strike keys: [{"t": 0..1 rising, "ease": "snap" or "smooth", and `fields` (name -> "vec3",
+## "number" or "bool")}, ...].
+static func _validate_keys(tag: String, keys: Variant, fields: Dictionary) -> Array[String]:
+	var p: Array[String] = []
+	if not keys is Array or (keys as Array).is_empty():
+		return ["%s: keys must be a list of poses" % tag]
+	var last := 0.0
+	for key: Variant in keys:
+		if not key is Dictionary:
+			p.append("%s: each key must be {\"t\": ...}" % tag)
+			continue
+		var t: Variant = key.get("t", null)
+		if not (t is float or t is int) or float(t) <= last or float(t) >= 1.0:
+			p.append("%s: key t must rise, between 0 and 1 (got %s)" % [tag, str(t)])
+		else:
+			last = float(t)
+		for field: String in key:
+			if field == "t":
+				continue
+			if field == "ease":
+				if not ["snap", "smooth"].has(key[field]):
+					p.append("%s: key ease must be snap or smooth" % tag)
+				continue
+			match fields.get(field, ""):
+				"vec3":
+					if not _is_vec3(key[field]):
+						p.append("%s: key %s must be [x, y, z]" % [tag, field])
+				"number":
+					if not (key[field] is float or key[field] is int):
+						p.append("%s: key %s must be a number" % [tag, field])
+				"bool":
+					if not key[field] is bool:
+						p.append("%s: key %s must be true or false" % [tag, field])
+				_:
+					p.append("%s: unknown key setting '%s'" % [tag, field])
+	return p
+
+
 static func _is_keys(value: Variant) -> bool:
 	if not value is Array or (value as Array).is_empty():
 		return false

@@ -9,7 +9,9 @@ extends SceneTree
 ## --fixed-fps 60 matters: without it a slow render lets several physics steps run between saved
 ## frames, and quick moves (a melee strike) fall between them.
 ## Options: --mech=ID, --out=FOLDER, --every=N (save every Nth physics frame, default 3),
-## --only=walk,run,... (just those parts of the run), --view=side|front|three_quarter.
+## --only=walk,run,... (just those parts of the run), --view=side|front|three_quarter,
+## --zoom=1.4 (further out, e.g. to keep a lunging strike in shot), --ahead=2 (aim the camera this
+## many metres in front of the mech).
 
 const STEPS := [
 	# [name, seconds, throttle, sprint, jump at (s, or -1), crouch, melee at (s, or -1), turn]
@@ -176,7 +178,8 @@ func _follow() -> void:
 	var at := Vector3(_mech.global_position.x, _mech.animator._ground_y, _mech.global_position.z)
 	if _mech.is_flying():
 		at.y = _mech.global_position.y - size.y * 0.5
-	var distance := size.x * (1.4 if _mech.is_flying() else 2.6)
+	var distance := size.x * (1.4 if _mech.is_flying() else 2.6) * float(_arg("zoom", "1"))
+	at += -_mech.global_transform.basis.z * float(_arg("ahead", "0"))
 	var side := _mech.global_transform.basis.x
 	var offset := side * distance + Vector3.UP * size.y * 0.5
 	match _view:

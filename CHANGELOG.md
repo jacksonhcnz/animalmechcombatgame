@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.26.3
+
+- **Lion melee reworked again: stab, then rake.** The Lion cocks its right paw up by its chest, stabs it straight out ahead at head height as its body lunges about 2 m forward, holds a beat, then claws back and across to the left as the body twists into it. It is still one attack with one damage hit: the Claw Strike's damage, range and timing are unchanged.
+- Strike animations can be keyframed: a list of poses at set moments for each joint, plus keyed poses for the whole body (`strike_body`), so a melee move can have several beats (see `data/README.md`).
+- `tools/anim_preview.gd` takes `--zoom` and `--ahead` to keep a lunging strike in shot.
+- Plays with 0.26.0 to 0.26.2.
+
 ## 0.26.2
 
 - **New Lion melee: a lunging claw swipe.** The Lion lifts its right foreleg off the ground, cocks it out to the right with the elbow bent, and rakes it right to left across its chest. Its body sinks as it gathers, then lunges about 1.8 m forward and twists into the blow. Damage, range and timing of the Claw Strike are unchanged.

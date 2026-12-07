@@ -265,28 +265,29 @@ func _strike() -> void:
 	var rest := cat.to_local(paw.global_position)
 	cat.animator.start_strike("claw")
 	var lunge := 0.0
-	var wound := Vector3.ZERO
-	var swept := Vector3.ZERO
-	var cocked := 0.0
+	var cocked := Vector3.ZERO
+	var stab := Vector3.ZERO
+	var raked := Vector3.ZERO
 	var turned := 0.0
 	for k in 60:
 		cat.animator.update(1.0 / 60.0)
 		lunge = minf(lunge, cat.rig.position.z)
 		var t := float(cat.animator._strikes.get("claw", 1.0))
 		var at := cat.to_local(paw.global_position)
-		if t <= 0.32:
-			wound = at
-			cocked = minf(cocked, cat.rig.rotation.y)
-		elif t <= 0.56:
-			swept = at
+		if t <= 0.22:
+			cocked = at
+		elif t <= 0.44:
+			stab = at
+		elif t <= 0.7:
+			raked = at
 		turned = maxf(turned, cat.rig.rotation.y)
-	# The Lion's swipe: the paw lifts and cocks out to the right, then rakes across the front to
-	# the left at chest height, the body lunging forward and twisting into it.
-	_check(wound.x > rest.x + 1.5 and wound.y > rest.y + 1.5, "the lion's paw winds up out to the right and up (%s from %s)" % [wound.snapped(Vector3.ONE * 0.1), rest.snapped(Vector3.ONE * 0.1)])
-	_check(swept.x < 0.0 and swept.z < rest.z - 1.5, "then sweeps across in front to the left (%s)" % swept.snapped(Vector3.ONE * 0.1))
-	_check(absf(swept.y - wound.y) < 2.0 and swept.y > 2.5, "on a level line at chest height (%.1f m, wound up at %.1f m)" % [swept.y, wound.y])
-	_check(lunge < -1.0, "the lion lunges forward with the swipe (%.2f m)" % lunge)
-	_check(cocked < deg_to_rad(-4.0) and turned > deg_to_rad(8.0), "and twists away to cock it, then into it (%.0f to %.0f deg)" % [rad_to_deg(cocked), rad_to_deg(turned)])
+	# The Lion's claw: the paw cocks up by its chest, stabs straight out in front of its face as
+	# the body lunges, then rakes back and across to the left, the body twisting into it.
+	_check(cocked.y > rest.y + 2.0 and absf(cocked.z - rest.z) < 0.8, "the lion's paw cocks up by its chest (%s from %s)" % [cocked.snapped(Vector3.ONE * 0.1), rest.snapped(Vector3.ONE * 0.1)])
+	_check(stab.z < rest.z - 5.0 and stab.y > 3.0 and absf(stab.x - rest.x) < 0.6, "then stabs straight out ahead at head height (%s)" % stab.snapped(Vector3.ONE * 0.1))
+	_check(raked.x < 0.0 and raked.z > stab.z + 3.0, "then claws back and across to the left (%s)" % raked.snapped(Vector3.ONE * 0.1))
+	_check(lunge < -1.5, "the lion lunges forward behind the stab (%.2f m)" % lunge)
+	_check(turned > deg_to_rad(12.0), "and twists into the rake (%.0f deg)" % rad_to_deg(turned))
 	for k in 90:
 		cat.animator.update(1.0 / 60.0)
 	_check(absf(cat.rig.position.z) < 0.02, "and comes back")
@@ -296,6 +297,9 @@ func _strike() -> void:
 	_check(turn.y > 60.0 and is_equal_approx(turn.x, 10.0), "a strike can turn on every axis (%s)" % turn)
 	var one := MechAnimator.strike_rotation({"axis": "z", "windup_deg": -30.0, "deg": 70.0}, 0.44)
 	_check(is_equal_approx(one.z, pose.x) and one.x == 0.0, "a one-axis strike turns as it always did")
+	var keys := [{"t": 0.2, "deg": [10.0, 0.0, 0.0]}, {"t": 0.4, "deg": [90.0, 0.0, 0.0], "ease": "snap"}]
+	_check(is_equal_approx(MechAnimator.key_vector(keys, 0.2, "deg").x, 10.0) and MechAnimator.key_vector(keys, 0.3, "deg").x > 50.0, "keyed strikes pass through their poses (a snap is past halfway at mid-move)")
+	_check(MechAnimator.key_vector(keys, 0.0, "deg") == Vector3.ZERO and MechAnimator.key_vector(keys, 1.0, "deg").is_zero_approx(), "and start and end at rest")
 	var cat_leg: Dictionary = {}
 	for part in GameData.get_entry("mechs", "lion")["parts"]:
 		if part["id"] == "leg_fr":
