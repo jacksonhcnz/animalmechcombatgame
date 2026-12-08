@@ -9,7 +9,12 @@ extends RefCounted
 ## the league table counts wins and losses. Every prize is split by your contract: the team takes
 ## its cut, the rest is yours.
 ##
-## {"version", "pilot", "mech", "loadout", "credits", "earned", "paid_to_team", "seed",
+## Credits buy guns, equipment and perks in the shop (`shop` in the data): each is sold from a
+## league on, so the shop grows as you climb, and sells back for part of its price. Your loadout
+## can only use what you own (the starter's gear is yours from the start).
+##
+## {"version", "pilot", "mech", "loadout", "owned": {"weapon", "equipment", "perk"}, "credits",
+##  "earned", "paid_to_team", "spent", "seed",
 ##  "contract": {"team", "seasons", "seasons_left", "team_cut", "signing_bonus", "services"},
 ##  "league", "season": {"number", "schedule": [{"opponent", "map"}], "played": [result...],
 ##  "standings": {team: {"w", "l"}}}, "seasons_done": [{"number", "position", "w", "l", "earned"}],
@@ -42,6 +47,11 @@ static func _ensure() -> void:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if parsed is Dictionary and int(parsed.get("version", 0)) == VERSION:
 			_data = parsed
+			# Careers from before the shop own just what their mech carries.
+			if not _data.has("owned"):
+				_data["owned"] = _gear_of(_data.get("loadout", {}))
+			if not _data.has("spent"):
+				_data["spent"] = 0
 
 
 static func has_career() -> bool:
@@ -87,7 +97,9 @@ static func start(pilot: String, mech_id: String, seed: int = -1) -> void:
 		"pilot": pilot.strip_edges() if pilot.strip_edges() != "" else "Pilot",
 		"mech": mech_id,
 		"loadout": Loadout.complete(starter.get("loadout", {}), mech_id),
+		"owned": _gear_of(starter.get("loadout", {})),
 		"credits": int(rookie.get("signing_bonus", 0)),
+		"spent": 0,
 		"earned": 0,
 		"paid_to_team": 0,
 		"seed": seed,
@@ -330,6 +342,160 @@ static func renew() -> void:
 	save()
 
 
+## --- The shop ---
+
+const KINDS: Array[String] = ["weapon", "equipment", "perk"]
+
+
+## The gear in a loadout, as owned items: {"weapon": [...], "equipment": [...], "perk": [...]}.
+static func _gear_of(loadout: Dictionary) -> Dictionary:
+	var gear := {"weapon": [], "equipment": [], "perk": []}
+	for slot in ["primary", "secondary"]:
+		var id := str(loadout.get(slot, ""))
+		if id != "" and not (gear["weapon"] as Array).has(id):
+			gear["weapon"].append(id)
+	for kind in ["equipment", "perk"]:
+		var id := str(loadout.get(kind, "none"))
+		if id != "none" and id != "":
+			gear[kind].append(id)
+	return gear
+
+
+static func owns(kind: String, id: String) -> bool:
+	_ensure()
+	if id == "none" and kind != "weapon":
+		return true
+	return (_data.get("owned", {}).get(kind, []) as Array).has(id)
+
+
+## The shop's entry for an item: {"kind", "id", "price", "league"}, or empty if it isn't sold.
+static func shop_entry(kind: String, id: String) -> Dictionary:
+	for entry: Dictionary in table()["shop"]["items"]:
+		if entry["kind"] == kind and entry["id"] == id:
+			return entry
+	return {}
+
+
+## Where a league comes in the shop's order (Scrap League first).
+static func league_rank(league_id: String) -> int:
+	return (table()["shop"]["leagues"] as Dictionary).keys().find(league_id)
+
+
+static func league_name(league_id: String) -> String:
+	return str(table()["shop"]["leagues"].get(league_id, league_id))
+
+
+static func _data_entry(kind: String, id: String) -> Dictionary:
+	match kind:
+		"weapon":
+			return GameData.get_entry("weapons", id)
+		"equipment":
+			return GameData.get_entry("equipment", id)
+		"perk":
+			return GameData.get_entry("perks", id)
+	return {}
+
+
+## Whether your mech can carry an item at all (some are for one mech only).
+static func usable(kind: String, id: String) -> bool:
+	_ensure()
+	var mech_id := str(_data.get("mech", ""))
+	match kind:
+		"weapon":
+			return Loadout.options("primary", mech_id).has(id)
+		"equipment":
+			return Loadout.options("equipment", mech_id).has(id)
+	return true
+
+
+static func equipped(kind: String, id: String) -> bool:
+	_ensure()
+	var loadout: Dictionary = _data.get("loadout", {})
+	if kind == "weapon":
+		return loadout.get("primary") == id or loadout.get("secondary") == id
+	return loadout.get(kind) == id
+
+
+static func sell_price(kind: String, id: String) -> int:
+	return int(floor(int(shop_entry(kind, id).get("price", 0)) * float(table()["shop"]["sell_back"])))
+
+
+## Every item in the shop with where it stands for you, in the shop's order:
+## [{"kind", "id", "name", "description", "weight", "price", "league", "league_name", "unlocked",
+##   "owned", "usable", "equipped", "sell_price"}, ...]
+static func shop_items() -> Array:
+	_ensure()
+	var here := league_rank(str(_data.get("league", "")))
+	var items: Array = []
+	for entry: Dictionary in table()["shop"]["items"]:
+		var info := _data_entry(entry["kind"], entry["id"])
+		items.append({
+			"kind": entry["kind"], "id": entry["id"],
+			"name": str(info.get("name", entry["id"])), "description": str(info.get("description", "")),
+			"weight": float(info.get("weight", 0.0)), "price": int(entry["price"]),
+			"league": entry["league"], "league_name": league_name(entry["league"]),
+			"unlocked": league_rank(entry["league"]) <= here,
+			"owned": owns(entry["kind"], entry["id"]), "usable": usable(entry["kind"], entry["id"]),
+			"equipped": equipped(entry["kind"], entry["id"]), "sell_price": sell_price(entry["kind"], entry["id"]),
+		})
+	return items
+
+
+## Buys an item. Returns why not ("" when bought): not sold, already owned, not unlocked in your
+## league yet, or not enough credits.
+static func buy(kind: String, id: String) -> String:
+	_ensure()
+	var entry := shop_entry(kind, id)
+	if entry.is_empty():
+		return "That isn't sold here."
+	if owns(kind, id):
+		return "You already own it."
+	if league_rank(entry["league"]) > league_rank(str(_data.get("league", ""))):
+		return "Unlocks in the %s." % league_name(entry["league"])
+	var price := int(entry["price"])
+	if int(_data["credits"]) < price:
+		return "You need %d more CR." % (price - int(_data["credits"]))
+	_data["credits"] = int(_data["credits"]) - price
+	_data["spent"] = int(_data.get("spent", 0)) + price
+	(_data["owned"][kind] as Array).append(id)
+	save()
+	return ""
+
+
+## Sells an item back for part of its price. Returns why not ("" when sold): not yours, not a shop
+## item, or still on your mech.
+static func sell(kind: String, id: String) -> String:
+	_ensure()
+	if not owns(kind, id) or id == "none":
+		return "You don't own it."
+	if shop_entry(kind, id).is_empty():
+		return "That can't be sold."
+	if equipped(kind, id):
+		return "Take it off your mech first."
+	_data["credits"] = int(_data["credits"]) + sell_price(kind, id)
+	(_data["owned"][kind] as Array).erase(id)
+	save()
+	return ""
+
+
+## Changes your mech's loadout. Returns why not ("" when changed): something you don't own or
+## your mech can't use, or too heavy to carry.
+static func set_loadout(choice: Dictionary) -> String:
+	_ensure()
+	var mech_id := str(_data["mech"])
+	var made := Loadout.complete(choice, mech_id)
+	for slot in Loadout.SLOTS:
+		var kind := "weapon" if slot == "primary" or slot == "secondary" else ("perk" if slot == "perk" else "equipment")
+		if made[slot] != choice.get(slot, made[slot]) or not owns(kind, str(made[slot])):
+			return "You don't own %s." % str(_data_entry(kind, str(choice.get(slot, ""))).get("name", choice.get(slot, "that")))
+	var mech := GameData.get_entry("mechs", mech_id)
+	if not Loadout.fits(mech, made):
+		return "Too heavy: %d of %d carried." % [roundi(Loadout.weight(mech, made)), roundi(Points.carry_capacity(mech))]
+	_data["loadout"] = made
+	save()
+	return ""
+
+
 ## Checks data/career.json. Returns a list of problems, empty if it's fine.
 static func validate() -> Array[String]:
 	var p: Array[String] = []
@@ -355,6 +521,27 @@ static func validate() -> Array[String]:
 				p.append("career.json: starter %s can't use %s '%s'" % [mech_id, slot, wanted.get(slot)])
 		if not Loadout.fits(mech, made):
 			p.append("career.json: starter %s's loadout is too heavy" % mech_id)
+	var shop: Dictionary = t.get("shop", {})
+	if not shop.has("items") or not shop.has("leagues") or not (shop.get("sell_back", -1.0) is float):
+		p.append("career.json: shop needs sell_back, leagues and items")
+	else:
+		var seen_items := {}
+		for entry: Dictionary in shop["items"]:
+			var key := "%s/%s" % [entry.get("kind", "?"), entry.get("id", "?")]
+			if seen_items.has(key):
+				p.append("career.json: shop sells %s twice" % key)
+			seen_items[key] = true
+			if not KINDS.has(str(entry.get("kind", ""))) or _data_entry(str(entry.get("kind", "")), str(entry.get("id", ""))).is_empty():
+				p.append("career.json: shop item %s doesn't exist" % key)
+			elif entry["kind"] == "weapon" and not Loadout.options("primary").has(entry["id"]):
+				p.append("career.json: shop weapon %s can't go in a gun slot" % key)
+			if not (shop["leagues"] as Dictionary).has(str(entry.get("league", ""))):
+				p.append("career.json: shop item %s has unknown league '%s'" % [key, entry.get("league", "")])
+			if int(entry.get("price", 0)) <= 0:
+				p.append("career.json: shop item %s needs a price" % key)
+		for entry: Dictionary in t.get("leagues", []):
+			if not (shop["leagues"] as Dictionary).has(str(entry.get("id", ""))):
+				p.append("career.json: league %s isn't in the shop's league order" % entry.get("id", "?"))
 	var teams: Array = [t.get("player_team", {})]
 	for entry: Dictionary in t.get("leagues", []):
 		teams.append_array(entry.get("teams", []))

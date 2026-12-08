@@ -2,13 +2,17 @@ class_name CareerHub
 extends Control
 ## Story mode's home screen, the team garage (see Career). With no career yet: pick a Mk I starter
 ## mech, then read and sign the rookie contract. With one: your credits, record, league place and
-## contract, the next match with what it pays, the league table, your mech and your teammates.
+## contract, the next match with what it pays, the league table, your mech's loadout (from the gear
+## you own) and your teammates. The shop sells guns, equipment and perks league by league.
 
 var _body: VBoxContainer
 var _title: Label
 var _subtitle: Label
 var _picked: String = ""
 var _retire_armed: bool = false
+var _shop_open: bool = false
+## A line about the last thing tried in the shop or garage (bought, sold, too heavy...).
+var _notice: String = ""
 
 
 func _ready() -> void:
@@ -41,6 +45,8 @@ func render() -> void:
 			_render_starters()
 		else:
 			_render_contract()
+	elif _shop_open:
+		_render_shop()
 	else:
 		_render_hub()
 
@@ -152,7 +158,7 @@ func _render_hub() -> void:
 	_league_table(row)
 	var right := UiKit.vbox(row, 16)
 	right.custom_minimum_size = Vector2(300, 0)
-	_mech_panel(right, data)
+	_loadout_panel(right, data)
 	_teammates_panel(right, team)
 
 	var footer := UiKit.hbox(_body, 0)
@@ -260,17 +266,172 @@ func _league_table(parent: Control) -> void:
 		grid.add_child(UiKit.label(str(rows[i]["l"]), 14, color))
 
 
-func _mech_panel(parent: Control, data: Dictionary) -> void:
+const SLOT_KINDS := {"primary": "weapon", "secondary": "weapon", "equipment": "equipment", "perk": "perk"}
+
+
+## Your mech's loadout, picked from the gear you own, and the way into the shop.
+func _loadout_panel(parent: Control, data: Dictionary) -> void:
+	var mech_id := str(data["mech"])
+	var mech := GameData.get_entry("mechs", mech_id)
+	var loadout: Dictionary = data["loadout"]
 	var panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 18)
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 6)
 	box.add_child(UiKit.mono("Your mech", UiKit.DIM, 11))
-	box.add_child(UiKit.heading("%s Mk I" % _mech_name(str(data["mech"])), 24))
-	for line in _loadout_lines(str(data["mech"]), data["loadout"]):
-		box.add_child(UiKit.label(line, 13))
-	var soon := UiKit.label("The shop for new guns and gear comes next.", 12, UiKit.DIM)
-	soon.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(soon)
+	box.add_child(UiKit.heading("%s Mk I" % _mech_name(mech_id), 24))
+	var grid := _grid(box, 2)
+	grid.add_theme_constant_override("h_separation", 12)
+	for slot in Loadout.SLOTS:
+		grid.add_child(UiKit.mono(slot.capitalize(), UiKit.DIM, 10))
+		var pick := OptionButton.new()
+		pick.name = "Pick_%s" % slot
+		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pick.fit_to_longest_item = false
+		var ids: Array[String] = []
+		if SLOT_KINDS[slot] != "weapon":
+			ids.append("none")
+		for id: String in data["owned"].get(SLOT_KINDS[slot], []):
+			if Career.usable(SLOT_KINDS[slot], id) and not ids.has(id):
+				ids.append(id)
+		for id in ids:
+			pick.add_item(_item_name(slot, id))
+			pick.set_item_metadata(pick.item_count - 1, id)
+			if loadout[slot] == id:
+				pick.select(pick.item_count - 1)
+		UiKit.style_input(pick)
+		pick.item_selected.connect(_pick_gear.bind(slot, pick))
+		grid.add_child(pick)
+	var melee := _loadout_lines(mech_id, loadout)
+	for line in melee:
+		if line.begins_with("Built in"):
+			box.add_child(UiKit.label(line, 13, UiKit.DIM))
+	box.add_child(UiKit.label("Weight %d of %d" % [roundi(Loadout.weight(mech, loadout)), roundi(Points.carry_capacity(mech))], 13, UiKit.DIM))
+	if _notice != "":
+		var notice := UiKit.label(_notice, 13, UiKit.LIME)
+		notice.name = "Notice"
+		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(notice)
+	var shop := UiKit.primary_button("Open shop", func() -> void:
+		_shop_open = true
+		_notice = ""
+		render())
+	shop.name = "OpenShop"
+	box.add_child(shop)
+
+
+func _pick_gear(index: int, slot: String, pick: OptionButton) -> void:
+	var choice: Dictionary = (Career.current()["loadout"] as Dictionary).duplicate()
+	var id := str(pick.get_item_metadata(index))
+	choice[slot] = id
+	# A two-slot weapon (the Ion Cannon) takes both gun slots; swapping away from one frees the other.
+	if SLOT_KINDS[slot] == "weapon":
+		var other := "secondary" if slot == "primary" else "primary"
+		if Loadout.is_two_slot(id):
+			choice[other] = id
+		elif Loadout.is_two_slot(str(choice[other])):
+			choice[other] = id
+	var problem := Career.set_loadout(choice)
+	_notice = problem if problem != "" else ""
+	render()
+
+
+## --- The shop ---
+
+func _render_shop() -> void:
+	var data := Career.current()
+	_title.text = "Shop"
+	_subtitle.text = "Credits: %s.  New gear unlocks league by league; anything you buy sells back for %d%%." % [_cr(int(data["credits"])), roundi(float(Career.table()["shop"]["sell_back"]) * 100.0)]
+	var top := UiKit.hbox(_body, 12)
+	var back := UiKit.outline_button("Back to the garage", func() -> void:
+		_shop_open = false
+		_notice = ""
+		render())
+	back.name = "CloseShop"
+	top.add_child(back)
+	var notice := UiKit.label(_notice, 14, UiKit.LIME)
+	notice.name = "Notice"
+	notice.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(notice)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Always shown: a scroll bar that came and went would change the width the wrapped text has,
+	# and with it the height, and so whether the bar is needed.
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	_body.add_child(scroll)
+	var list := UiKit.vbox(scroll, 14)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var by_league := {}
+	for item: Dictionary in Career.shop_items():
+		if not by_league.has(item["league"]):
+			by_league[item["league"]] = []
+		by_league[item["league"]].append(item)
+	for league_id: String in by_league:
+		var items: Array = by_league[league_id]
+		var open := bool(items[0]["unlocked"])
+		list.add_child(UiKit.mono("%s  /  %s" % [Career.league_name(league_id), "for sale" if open else "unlocks when your team reaches it"], UiKit.LIME if open else UiKit.DIM, 11))
+		var grid := GridContainer.new()
+		grid.columns = 4
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 12)
+		list.add_child(grid)
+		for item: Dictionary in items:
+			_shop_card(grid, item, int(data["credits"]))
+
+
+func _shop_card(parent: Control, item: Dictionary, credits: int) -> void:
+	var open := bool(item["unlocked"])
+	var panel := UiKit.panel(UiKit.PANEL if open else UiKit.INNER, UiKit.LIME if item["equipped"] else UiKit.BORDER, 14)
+	# Four cards a row fit the page with room for the scroll bar (UiKit.page is 1136 wide inside).
+	panel.custom_minimum_size = Vector2(266, 0)
+	parent.add_child(panel)
+	var box := UiKit.vbox(panel, 4)
+	var weight := "" if item["kind"] == "perk" else "  /  weight %d" % roundi(float(item["weight"]))
+	box.add_child(UiKit.mono("%s%s" % [str(item["kind"]).capitalize(), weight], UiKit.DIM, 10))
+	box.add_child(UiKit.heading(str(item["name"]), 18, UiKit.TEXT if open else UiKit.DIM))
+	var about := UiKit.label(_first_sentence(str(item["description"])), 12, UiKit.DIM)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size = Vector2(0, 34)
+	box.add_child(about)
+	var button: Button
+	var key := "%s_%s" % [item["kind"], item["id"]]
+	if item["equipped"]:
+		button = UiKit.outline_button("On your mech", func() -> void: pass)
+		button.disabled = true
+	elif item["owned"]:
+		button = UiKit.outline_button("Sell for %s" % _cr(int(item["sell_price"])), _sell.bind(item))
+		button.name = "Sell_" + key
+	elif not open:
+		button = UiKit.outline_button("%s  /  locked" % _cr(int(item["price"])), func() -> void: pass)
+		button.disabled = true
+	elif not item["usable"]:
+		button = UiKit.outline_button("Not for the %s" % _mech_name(str(Career.current()["mech"])), func() -> void: pass)
+		button.disabled = true
+	elif credits < int(item["price"]):
+		button = UiKit.outline_button("%s  /  need %s more" % [_cr(int(item["price"])), _cr(int(item["price"]) - credits)], func() -> void: pass)
+		button.name = "Buy_" + key
+		button.disabled = true
+	else:
+		button = UiKit.primary_button("Buy for %s" % _cr(int(item["price"])), _buy.bind(item))
+		button.name = "Buy_" + key
+	box.add_child(button)
+
+
+func _buy(item: Dictionary) -> void:
+	var problem := Career.buy(str(item["kind"]), str(item["id"]))
+	_notice = problem if problem != "" else "Bought the %s. Fit it on your mech in the garage." % item["name"]
+	render()
+
+
+func _sell(item: Dictionary) -> void:
+	var problem := Career.sell(str(item["kind"]), str(item["id"]))
+	_notice = problem if problem != "" else "Sold the %s for %s." % [item["name"], _cr(int(item["sell_price"]))]
+	render()
+
+
+static func _first_sentence(text: String) -> String:
+	var end := text.find(". ")
+	return text if end < 0 else text.left(end + 1)
 
 
 func _teammates_panel(parent: Control, team: Dictionary) -> void:

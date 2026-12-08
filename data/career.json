@@ -1,17 +1,196 @@
 {
 	"season_matches": 10,
-	"maps": ["cliff_falls", "crater_town", "mesa_basin"],
+	"maps": [
+		"cliff_falls",
+		"crater_town",
+		"mesa_basin"
+	],
 	"ruleset": "practice_match",
 	"starters": {
-		"lion": {"loadout": {"primary": "machine_gun", "secondary": "shotgun", "equipment": "none", "perk": "none"}, "role": "Tough brawler, forgiving for new pilots"},
-		"velociraptor": {"loadout": {"primary": "shotgun", "secondary": "machine_gun", "equipment": "none", "perk": "none"}, "role": "Fast flanker, high risk and high reward"},
-		"pterodactyl": {"loadout": {"primary": "machine_gun", "secondary": "machine_gun", "equipment": "none", "perk": "none"}, "role": "Flyer, hard to master and great once mastered"}
+		"lion": {
+			"loadout": {
+				"primary": "machine_gun",
+				"secondary": "shotgun",
+				"equipment": "none",
+				"perk": "none"
+			},
+			"role": "Tough brawler, forgiving for new pilots"
+		},
+		"velociraptor": {
+			"loadout": {
+				"primary": "shotgun",
+				"secondary": "machine_gun",
+				"equipment": "none",
+				"perk": "none"
+			},
+			"role": "Fast flanker, high risk and high reward"
+		},
+		"pterodactyl": {
+			"loadout": {
+				"primary": "machine_gun",
+				"secondary": "machine_gun",
+				"equipment": "none",
+				"perk": "none"
+			},
+			"role": "Flyer, hard to master and great once mastered"
+		}
 	},
 	"rookie_contract": {
 		"seasons": 3,
 		"team_cut": 0.4,
 		"signing_bonus": 0,
-		"services": ["Basic repairs"]
+		"services": [
+			"Basic repairs"
+		]
+	},
+	"shop": {
+		"sell_back": 0.5,
+		"leagues": {
+			"scrap": "Scrap League",
+			"regional": "Regional Circuit",
+			"pro": "Pro Division",
+			"championship": "Championship"
+		},
+		"items": [
+			{
+				"kind": "weapon",
+				"id": "machine_gun",
+				"price": 1000,
+				"league": "scrap"
+			},
+			{
+				"kind": "weapon",
+				"id": "shotgun",
+				"price": 1200,
+				"league": "scrap"
+			},
+			{
+				"kind": "weapon",
+				"id": "autocannon",
+				"price": 2500,
+				"league": "scrap"
+			},
+			{
+				"kind": "weapon",
+				"id": "rocket_pod",
+				"price": 3000,
+				"league": "scrap"
+			},
+			{
+				"kind": "weapon",
+				"id": "grenade_launcher",
+				"price": 3500,
+				"league": "scrap"
+			},
+			{
+				"kind": "equipment",
+				"id": "smoke_screen",
+				"price": 1500,
+				"league": "scrap"
+			},
+			{
+				"kind": "equipment",
+				"id": "armor_plating",
+				"price": 2000,
+				"league": "scrap"
+			},
+			{
+				"kind": "perk",
+				"id": "sprinter",
+				"price": 2000,
+				"league": "scrap"
+			},
+			{
+				"kind": "weapon",
+				"id": "aa_gun",
+				"price": 5000,
+				"league": "regional"
+			},
+			{
+				"kind": "weapon",
+				"id": "lockon_rockets",
+				"price": 7000,
+				"league": "regional"
+			},
+			{
+				"kind": "equipment",
+				"id": "sniper_rifle",
+				"price": 6000,
+				"league": "regional"
+			},
+			{
+				"kind": "equipment",
+				"id": "flares",
+				"price": 3000,
+				"league": "regional"
+			},
+			{
+				"kind": "equipment",
+				"id": "booster",
+				"price": 4000,
+				"league": "regional"
+			},
+			{
+				"kind": "equipment",
+				"id": "ammo_crate",
+				"price": 3000,
+				"league": "regional"
+			},
+			{
+				"kind": "perk",
+				"id": "hardened",
+				"price": 5000,
+				"league": "regional"
+			},
+			{
+				"kind": "weapon",
+				"id": "ion_cannon",
+				"price": 14000,
+				"league": "pro"
+			},
+			{
+				"kind": "weapon",
+				"id": "laser_rockets",
+				"price": 12000,
+				"league": "pro"
+			},
+			{
+				"kind": "weapon",
+				"id": "side_blades",
+				"price": 10000,
+				"league": "pro"
+			},
+			{
+				"kind": "equipment",
+				"id": "targeting_computer",
+				"price": 9000,
+				"league": "pro"
+			},
+			{
+				"kind": "perk",
+				"id": "sharpshooter",
+				"price": 10000,
+				"league": "pro"
+			},
+			{
+				"kind": "weapon",
+				"id": "energy_shield",
+				"price": 25000,
+				"league": "championship"
+			},
+			{
+				"kind": "equipment",
+				"id": "air_bomb",
+				"price": 20000,
+				"league": "championship"
+			},
+			{
+				"kind": "perk",
+				"id": "silent_stride",
+				"price": 20000,
+				"league": "championship"
+			}
+		]
 	},
 	"player_team": {
 		"id": "cinder_valley",
@@ -19,10 +198,23 @@
 		"color": "#e0a030",
 		"pitch": "A struggling Scrap League team one pilot short of a full roster.",
 		"level": "normal",
-		"loadout": {"primary": "machine_gun", "secondary": "rocket_pod", "equipment": "none", "perk": "none"},
+		"loadout": {
+			"primary": "machine_gun",
+			"secondary": "rocket_pod",
+			"equipment": "none",
+			"perk": "none"
+		},
 		"teammates": [
-			{"name": "Rook Hale", "mech": "lion", "about": "Steady veteran who covers you"},
-			{"name": "Pip Navarro", "mech": "velociraptor", "about": "Nervous rookie, quick on his feet"}
+			{
+				"name": "Rook Hale",
+				"mech": "lion",
+				"about": "Steady veteran who covers you"
+			},
+			{
+				"name": "Pip Navarro",
+				"mech": "velociraptor",
+				"about": "Nervous rookie, quick on his feet"
+			}
 		]
 	},
 	"leagues": [
@@ -32,13 +224,167 @@
 			"prize_win": 1000,
 			"prize_loss": 250,
 			"teams": [
-				{"id": "rustbucket", "name": "Rustbucket Raiders", "color": "#b5651d", "strength": 0.45, "level": "easy", "mechs": ["lion", "velociraptor", "lion"], "pilots": ["Grit", "Rivet", "Sprocket"], "loadout": {"primary": "machine_gun", "secondary": "shotgun", "equipment": "none", "perk": "none"}},
-				{"id": "ironhide", "name": "Ironhide Works", "color": "#8a8f98", "strength": 0.6, "level": "normal", "mechs": ["lion", "lion", "lion"], "pilots": ["Anvil", "Bastion", "Forge"], "loadout": {"primary": "autocannon", "secondary": "machine_gun", "equipment": "none", "perk": "none"}},
-				{"id": "skyline", "name": "Skyline Cartel", "color": "#4aa3df", "strength": 0.55, "level": "normal", "mechs": ["pterodactyl", "pterodactyl", "pterodactyl"], "pilots": ["Vesper", "Halo", "Cirrus"], "loadout": {"primary": "machine_gun", "secondary": "rocket_pod", "equipment": "none", "perk": "none"}},
-				{"id": "talon_pack", "name": "Talon Pack", "color": "#3fa34d", "strength": 0.5, "level": "easy", "mechs": ["velociraptor", "velociraptor", "velociraptor"], "pilots": ["Fang", "Shiv", "Quill"], "loadout": {"primary": "shotgun", "secondary": "machine_gun", "equipment": "none", "perk": "none"}},
-				{"id": "longshot", "name": "Longshot Collective", "color": "#c9b458", "strength": 0.4, "level": "easy", "mechs": ["velociraptor", "lion", "pterodactyl"], "pilots": ["Scope", "Ridge", "Hawk"], "loadout": {"primary": "autocannon", "secondary": "machine_gun", "equipment": "none", "perk": "none"}},
-				{"id": "mesa_wardens", "name": "Mesa Wardens", "color": "#a0522d", "strength": 0.35, "level": "easy", "mechs": ["lion", "lion", "pterodactyl"], "pilots": ["Warden", "Cairn", "Butte"], "loadout": {"primary": "machine_gun", "secondary": "machine_gun", "equipment": "none", "perk": "none"}},
-				{"id": "crimson_circus", "name": "Crimson Circus", "color": "#d7263d", "strength": 0.3, "level": "easy", "mechs": ["velociraptor", "pterodactyl", "lion"], "pilots": ["Jester", "Ringo", "Flip"], "loadout": {"primary": "shotgun", "secondary": "rocket_pod", "equipment": "none", "perk": "none"}}
+				{
+					"id": "rustbucket",
+					"name": "Rustbucket Raiders",
+					"color": "#b5651d",
+					"strength": 0.45,
+					"level": "easy",
+					"mechs": [
+						"lion",
+						"velociraptor",
+						"lion"
+					],
+					"pilots": [
+						"Grit",
+						"Rivet",
+						"Sprocket"
+					],
+					"loadout": {
+						"primary": "machine_gun",
+						"secondary": "shotgun",
+						"equipment": "none",
+						"perk": "none"
+					}
+				},
+				{
+					"id": "ironhide",
+					"name": "Ironhide Works",
+					"color": "#8a8f98",
+					"strength": 0.6,
+					"level": "normal",
+					"mechs": [
+						"lion",
+						"lion",
+						"lion"
+					],
+					"pilots": [
+						"Anvil",
+						"Bastion",
+						"Forge"
+					],
+					"loadout": {
+						"primary": "autocannon",
+						"secondary": "machine_gun",
+						"equipment": "none",
+						"perk": "none"
+					}
+				},
+				{
+					"id": "skyline",
+					"name": "Skyline Cartel",
+					"color": "#4aa3df",
+					"strength": 0.55,
+					"level": "normal",
+					"mechs": [
+						"pterodactyl",
+						"pterodactyl",
+						"pterodactyl"
+					],
+					"pilots": [
+						"Vesper",
+						"Halo",
+						"Cirrus"
+					],
+					"loadout": {
+						"primary": "machine_gun",
+						"secondary": "rocket_pod",
+						"equipment": "none",
+						"perk": "none"
+					}
+				},
+				{
+					"id": "talon_pack",
+					"name": "Talon Pack",
+					"color": "#3fa34d",
+					"strength": 0.5,
+					"level": "easy",
+					"mechs": [
+						"velociraptor",
+						"velociraptor",
+						"velociraptor"
+					],
+					"pilots": [
+						"Fang",
+						"Shiv",
+						"Quill"
+					],
+					"loadout": {
+						"primary": "shotgun",
+						"secondary": "machine_gun",
+						"equipment": "none",
+						"perk": "none"
+					}
+				},
+				{
+					"id": "longshot",
+					"name": "Longshot Collective",
+					"color": "#c9b458",
+					"strength": 0.4,
+					"level": "easy",
+					"mechs": [
+						"velociraptor",
+						"lion",
+						"pterodactyl"
+					],
+					"pilots": [
+						"Scope",
+						"Ridge",
+						"Hawk"
+					],
+					"loadout": {
+						"primary": "autocannon",
+						"secondary": "machine_gun",
+						"equipment": "none",
+						"perk": "none"
+					}
+				},
+				{
+					"id": "mesa_wardens",
+					"name": "Mesa Wardens",
+					"color": "#a0522d",
+					"strength": 0.35,
+					"level": "easy",
+					"mechs": [
+						"lion",
+						"lion",
+						"pterodactyl"
+					],
+					"pilots": [
+						"Warden",
+						"Cairn",
+						"Butte"
+					],
+					"loadout": {
+						"primary": "machine_gun",
+						"secondary": "machine_gun",
+						"equipment": "none",
+						"perk": "none"
+					}
+				},
+				{
+					"id": "crimson_circus",
+					"name": "Crimson Circus",
+					"color": "#d7263d",
+					"strength": 0.3,
+					"level": "easy",
+					"mechs": [
+						"velociraptor",
+						"pterodactyl",
+						"lion"
+					],
+					"pilots": [
+						"Jester",
+						"Ringo",
+						"Flip"
+					],
+					"loadout": {
+						"primary": "shotgun",
+						"secondary": "rocket_pod",
+						"equipment": "none",
+						"perk": "none"
+					}
+				}
 			]
 		}
 	]

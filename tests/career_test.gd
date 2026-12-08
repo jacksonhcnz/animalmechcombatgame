@@ -40,6 +40,10 @@ func _run() -> void:
 	_money_and_table()
 	_seasons()
 	_fresh()
+	_shop()
+	_fresh()
+	_old_save()
+	_fresh()
 	await _session()
 	_fresh()
 	await _match_scene()
@@ -141,6 +145,51 @@ func _seasons() -> void:
 	_check(int(Career.current()["contract"]["seasons_left"]) == 3, "re-signing gives 3 more seasons")
 	Career.retire()
 	_check(not Career.has_career() and not FileAccess.file_exists(_file), "retiring deletes the career")
+
+
+func _shop() -> void:
+	Career.start("Vex", "pterodactyl", 3)
+	_check(Career.owns("weapon", "machine_gun") and not Career.owns("weapon", "shotgun") and Career.owns("equipment", "none"), "your starter's gear is yours: the pterodactyl's machine guns")
+	var items := Career.shop_items()
+	_check(items.size() == (Career.table()["shop"]["items"] as Array).size(), "the shop lists everything it sells")
+	var by_id := {}
+	for item: Dictionary in items:
+		by_id["%s/%s" % [item["kind"], item["id"]]] = item
+	_check(by_id["weapon/autocannon"]["unlocked"] and not by_id["weapon/aa_gun"]["unlocked"], "Scrap League gear is for sale; Regional Circuit gear is locked")
+	_check(by_id["weapon/machine_gun"]["owned"] and by_id["weapon/machine_gun"]["equipped"], "it knows what you own and carry")
+	_check(not by_id["equipment/sniper_rifle"]["usable"] and by_id["equipment/air_bomb"]["usable"], "and what your mech can't use (the raptor's rifle)")
+	_check(Career.buy("weapon", "autocannon") == "You need 2500 more CR.", "no credits, no sale")
+	Career.current()["credits"] = 4000
+	_check(Career.buy("weapon", "aa_gun") == "Unlocks in the Regional Circuit.", "locked gear can't be bought yet")
+	_check(Career.buy("weapon", "machine_gun") == "You already own it.", "nor what you already own")
+	_check(Career.buy("weapon", "autocannon") == "" and int(Career.current()["credits"]) == 1500 and Career.owns("weapon", "autocannon") and int(Career.current()["spent"]) == 2500, "buying takes the price and the gun is yours")
+	Career.reset()
+	_check(Career.owns("weapon", "autocannon") and int(Career.current()["credits"]) == 1500, "and it's saved")
+	_check(Career.set_loadout({"primary": "autocannon", "secondary": "shotgun", "equipment": "none", "perk": "none"}).begins_with("You don't own"), "you can only fit gear you own")
+	_check(Career.set_loadout({"primary": "autocannon", "secondary": "machine_gun", "equipment": "none", "perk": "none"}) == "" and Career.current()["loadout"]["primary"] == "autocannon", "fitting the autocannon")
+	_check(Career.sell("weapon", "autocannon") == "Take it off your mech first.", "what's on your mech can't be sold")
+	Career.current()["credits"] = 50000
+	Career.current()["owned"]["weapon"].append("ion_cannon")
+	_check(Career.set_loadout({"primary": "ion_cannon", "secondary": "ion_cannon", "equipment": "none", "perk": "none"}) == "" and Career.current()["loadout"]["secondary"] == "ion_cannon", "a two-slot gun fills both gun slots")
+	Career.set_loadout({"primary": "machine_gun", "secondary": "machine_gun", "equipment": "none", "perk": "none"})
+	var before := int(Career.current()["credits"])
+	_check(Career.sell("weapon", "autocannon") == "" and int(Career.current()["credits"]) == before + 1250 and not Career.owns("weapon", "autocannon"), "selling gives back half the price")
+	_check(Career.sell("weapon", "autocannon") == "You don't own it.", "and it's gone")
+	Career.retire()
+
+
+## A career saved before the shop came in still loads, owning what its mech carries.
+func _old_save() -> void:
+	Career.start("Vex", "lion", 4)
+	var data := Career.current().duplicate(true)
+	data.erase("owned")
+	data.erase("spent")
+	var file := FileAccess.open(_file, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	Career.reset()
+	_check(Career.owns("weapon", "machine_gun") and Career.owns("weapon", "shotgun") and int(Career.current()["spent"]) == 0, "a 0.27 career loads, owning its mech's gear")
+	Career.retire()
 
 
 func _session() -> void:
@@ -248,6 +297,28 @@ func _hub() -> void:
 	await process_frame
 	await process_frame
 	_check(int(Career.season()["number"]) == 2 and hub.find_child("PlayMatch", true, false) != null, "which starts it")
+	(hub.find_child("OpenShop", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	_check(hub._title.text == "Shop" and hub.find_child("Buy_weapon_autocannon", true, false) != null, "the garage opens the shop")
+	(hub.find_child("Buy_weapon_autocannon", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	_check(Career.owns("weapon", "autocannon") and hub.find_child("Sell_weapon_autocannon", true, false) != null and "Bought" in (hub.find_child("Notice", true, false) as Label).text, "buying there: the card turns to Sell")
+	(hub.find_child("CloseShop", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	var pick := hub.find_child("Pick_primary", true, false) as OptionButton
+	var index := -1
+	for i in pick.item_count:
+		if pick.get_item_metadata(i) == "autocannon":
+			index = i
+	_check(index >= 0, "back in the garage the autocannon can be picked")
+	pick.select(index)
+	pick.item_selected.emit(index)
+	await process_frame
+	await process_frame
+	_check(Career.current()["loadout"]["primary"] == "autocannon", "and picking it fits it to your mech")
 	var retire := hub.find_child("Retire", true, false) as Button
 	retire.pressed.emit()
 	_check(Career.has_career(), "retiring asks twice")

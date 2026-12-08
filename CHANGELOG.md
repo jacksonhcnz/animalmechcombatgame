@@ -2,6 +2,15 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.28.0
+
+- **Story mode: the shop.** Open shop in the team garage to buy guns, equipment and perks with the credits you earn.
+  - Gear unlocks league by league. The Scrap League sells the Machine Gun (1,000 CR), Shotgun (1,200), Autocannon (2,500), Rocket Pod (3,000), Grenade Launcher (3,500), Smoke Screen (1,500), Armour Plating (2,000) and the Sprinter perk (2,000). Regional Circuit, Pro Division and Championship gear is shown, locked, until your team reaches those leagues.
+  - Anything you buy sells back for half its price, unless it's on your mech. Gear your mech can't carry (the Velociraptor's Sniper Rifle, the Pterodactyl's Air Bomb) is marked.
+  - The garage's loadout pickers only offer gear you own; the Ion Cannon takes both gun slots, and the loadout must fit what your mech can carry.
+  - Careers from 0.27 load as before, owning what their mech carries.
+- Plays online with 0.26.x and 0.27.x: story mode is offline only.
+
 ## 0.27.0
 
 - **Story mode, first step: a career.** Story mode on the main menu starts a single-player career.
