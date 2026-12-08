@@ -178,9 +178,10 @@ var _katanas: Array[Node3D] = []
 var _blade_cuts: Dictionary = {}
 
 
-static func create(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "") -> Mech:
+## `upgrades` are story mode's part upgrade levels ({"armour": 2, ...}; PartUpgrades).
+static func create(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "", upgrades: Dictionary = {}) -> Mech:
 	var mech := Mech.new()
-	mech.setup(mech_id, ruleset, loadout, paint)
+	mech.setup(mech_id, ruleset, loadout, paint, upgrades)
 	return mech
 
 
@@ -192,8 +193,8 @@ static func create_remote(mech_id: String, ruleset: Ruleset, paint: String = "",
 	return mech
 
 
-func setup(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "") -> void:
-	def = Loadout.apply(GameData.get_entry("mechs", mech_id), loadout)
+func setup(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "", upgrades: Dictionary = {}) -> void:
+	def = PartUpgrades.apply(Loadout.apply(GameData.get_entry("mechs", mech_id), loadout), upgrades)
 	countermeasure_charges = int(def.get("countermeasure", {}).get("charges", 0))
 	if Color.html_is_valid(paint):
 		# Repaint: the body colour becomes the paint, its shaded tone a darker shade of it.
@@ -635,7 +636,7 @@ func _settle_look(delta: float) -> void:
 
 ## Seconds of boost in a full tank (flying mechs).
 func boost_capacity() -> float:
-	return Points.flight("boost_time")
+	return Points.flight("boost_time") * float(def.get("energy_mult", 1.0))
 
 
 ## 0 to 1: how much boost is left.
@@ -661,7 +662,7 @@ func _update_boost(delta: float) -> void:
 			boost_locked = true
 			boosting = false
 	else:
-		boost_left = minf(capacity, boost_left + capacity / Points.flight("boost_cooldown") * delta)
+		boost_left = minf(capacity, boost_left + capacity / Points.flight("boost_cooldown") * float(def.get("recharge_mult", 1.0)) * delta)
 		if boost_locked and boost_left >= capacity:
 			boost_locked = false
 
@@ -1413,7 +1414,7 @@ func _apply_spread(dir: Vector3, spread: float) -> Vector3:
 	var angle := _rng.randf() * TAU
 	if crouching:
 		spread *= float(Points.table().get("crouch", {}).get("spread_mult", 1.0))
-	var amount := _rng.randf() * spread
+	var amount := _rng.randf() * spread * float(def.get("spread_mult", 1.0))
 	return (dir + (side * cos(angle) + up * sin(angle)) * tan(amount)).normalized()
 
 

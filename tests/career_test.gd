@@ -50,6 +50,8 @@ func _run() -> void:
 	_fresh()
 	_repairs()
 	_fresh()
+	await _part_upgrades()
+	_fresh()
 	_old_save()
 	_fresh()
 	await _session()
@@ -306,6 +308,56 @@ func _repairs() -> void:
 	Career.retire()
 
 
+func _part_upgrades() -> void:
+	_check(PartUpgrades.tracks().size() == 5, "five upgrade tracks")
+	var lion := Loadout.apply(GameData.get_entry("mechs", "lion"), {})
+	_check(PartUpgrades.apply(lion, {}) == lion, "no levels leave the mech as it is")
+	var tuned := PartUpgrades.apply(lion, {"armour": 2, "actuators": 1, "servos": 1, "reactor": 1, "fire_control": 1})
+	_check(is_equal_approx(float(tuned["base"]["armor"]), float(lion["base"]["armor"]) * 1.16), "armour 2: +16% armour")
+	_check(is_equal_approx(float(tuned["base"]["speed"]), float(lion["base"]["speed"]) * 1.04) and is_equal_approx(float(tuned["base"]["jump_speed"]), float(lion["base"]["jump_speed"]) * 1.04), "actuators 1: +4% speed and jump")
+	_check(is_equal_approx(float(tuned["base"]["turn_rate"]), float(lion["base"]["turn_rate"]) * 1.08) and is_equal_approx(float(tuned["aim_mult"]), 1.08), "servos 1: +8% turning and aim")
+	_check(float(tuned["base"]["jump_cooldown"]) < float(lion["base"]["jump_cooldown"]) and is_equal_approx(float(tuned["energy_mult"]), 1.12), "reactor 1: faster jump recharge, bigger boost tank")
+	_check(is_equal_approx(float(tuned["spread_mult"]), 0.92) and is_equal_approx(float(tuned["lock_mult"]), 0.9), "fire control 1: -8% spread, -10% lock-on time")
+	_check(PartUpgrades.describe("armour", 2) == "+16% armour" and PartUpgrades.describe("fire_control", 1) == "-8% spread, -10% lock-on time", "the garage describes them: %s" % PartUpgrades.describe("fire_control", 1))
+	_check(PartUpgrades.all_at(9)["servos"] == 3 and PartUpgrades.all_at(0).is_empty(), "a league level is capped at each track's top")
+	Career.start("Vex", "lion", 61)
+	_check(Career.upgrade_levels().is_empty() and Career.upgrade_tracks()[0]["level"] == 0, "a new career starts on stock parts")
+	_check(Career.buy_upgrade("armour").begins_with("You need"), "upgrades cost credits")
+	Career.current()["credits"] = 10000
+	_check(Career.buy_upgrade("armour") == "" and Career.upgrade_level("armour") == 1 and int(Career.current()["credits"]) == 8500 and int(Career.current()["spent"]) == 1500, "armour 1 for 1,500 CR")
+	_check(Career.buy_upgrade("armour") == "" and Career.upgrade_level("armour") == 2, "armour 2 for 3,000 CR")
+	_check(Career.buy_upgrade("armour") == "The next level unlocks in the Regional Circuit.", "armour 3 waits for the Regional Circuit")
+	_check(Career.buy_upgrade("servos") == "" and Career.buy_upgrade("servos").begins_with("The next level"), "one servo level in the Scrap League")
+	Career.place_in("championship")
+	Career.current()["credits"] = 1000000
+	for i in 3:
+		Career.buy_upgrade("armour")
+	_check(Career.upgrade_level("armour") == 5 and Career.buy_upgrade("armour") == "Armour is fully upgraded.", "armour tops out at level 5")
+	Career.reset()
+	_check(Career.upgrade_level("armour") == 5, "upgrades are saved")
+	var roster := Career.match_roster(Career.next_fixture())
+	_check(roster[0]["upgrades"].get("armour", 0) == 3 and roster[4]["upgrades"].get("fire_control", 0) == 3, "every mech in the Championship has its parts upgraded to level 3, teammates too")
+	Career.place_in("scrap")
+	roster = Career.match_roster(Career.next_fixture())
+	_check(roster[0]["upgrades"].is_empty() and roster[3]["upgrades"].is_empty(), "and in the Scrap League none have")
+	Career.place_in("regional")
+	var fixture := Career.next_fixture()
+	roster = Career.match_roster(fixture)
+	var s := NetSession.new()
+	root.add_child(s)
+	await process_frame
+	s.start_offline("practice_match", {"name": "Vex", "mech": "lion", "loadout": Career.current()["loadout"], "upgrades": Career.upgrade_levels()}, 3, "", str(fixture["map"]), roster)
+	_check(s._slots[s.my_id].upgrades == Career.upgrade_levels() and s._slots[-4].upgrades.get("armour", 0) == 1, "the match gets your levels and the opponents' league levels")
+	var plain := Mech.create("lion", s.rules, Career.current()["loadout"])
+	var mine := Mech.create("lion", s.rules, Career.current()["loadout"], "", s._slots[s.my_id].upgrades)
+	_check(is_equal_approx(mine.damage.armor(), plain.damage.armor() * 1.4), "your upgraded mech is built with its armour (+40%)")
+	_check(is_equal_approx(float(mine.def["spread_mult"]), 1.0) and float(mine.def["aim_mult"]) > 1.0, "and its other levels")
+	plain.free()
+	mine.free()
+	s.free()
+	Career.retire()
+
+
 func _pyramid() -> void:
 	Career.start("Vex", "lion", 41)
 	var sizes := {}
@@ -349,11 +401,13 @@ func _old_save() -> void:
 	data.erase("spent")
 	data.erase("rosters")
 	data.erase("joined")
+	data.erase("upgrades")
 	var file := FileAccess.open(_file, FileAccess.WRITE)
 	file.store_string(JSON.stringify(data))
 	file.close()
 	Career.reset()
 	_check(Career.owns("weapon", "machine_gun") and Career.owns("weapon", "shotgun") and int(Career.current()["spent"]) == 0, "a 0.27 career loads, owning its mech's gear")
+	_check(Career.upgrade_levels().is_empty() and Career.buy_upgrade("servos").begins_with("You need"), "on stock parts")
 	_check((Career.rosters()["scrap"] as Array).has(Career.my_team_id()) and (Career.rosters()["scrap"] as Array).size() == 8, "and gets the league line-ups, with your team in its league")
 	Career.retire()
 
@@ -440,6 +494,7 @@ func _match_scene() -> void:
 	var fixture := Career.next_fixture()
 	var career := fixture.duplicate()
 	career["roster"] = Career.match_roster(fixture)
+	career["upgrades"] = {"armour": 2, "actuators": 1}
 	_launch(career)
 	var scene := MatchScene.new()
 	root.add_child(scene)
@@ -449,6 +504,7 @@ func _match_scene() -> void:
 	_check(not scene._choice.is_open(), "with no mech-and-loadout panel")
 	var mine: Mech = scene.session.local_mech
 	_check(mine != null and absf(mine.damage.part_ratio("torso") - 0.5) < 0.02, "your mech starts with the damage it carried in (torso at 50%)")
+	_check(mine != null and int(mine.def.get("part_upgrades", {}).get("armour", 0)) == 2 and is_equal_approx(float(mine.def.get("energy_mult", 0.0)), 1.0), "and with its part upgrades")
 	mine.damage.apply_damage("wing_l", 20.0)
 	for i in 3:
 		await physics_frame
@@ -552,6 +608,19 @@ func _hub() -> void:
 	await process_frame
 	await process_frame
 	_check(not (hub.find_child("PlayMatch", true, false) as Button).disabled, "and Play is open again")
+	Career.current()["credits"] = 2000
+	(hub.find_child("OpenUpgrades", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	_check(hub._title.text == "Part upgrades" and (hub.find_child("Upgrade_armour", true, false) as Button).text == "Upgrade for 1,500 CR", "the part upgrades screen offers armour 1 for 1,500 CR")
+	(hub.find_child("Upgrade_armour", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	_check(Career.upgrade_level("armour") == 1 and "level 1" in (hub.find_child("Notice", true, false) as Label).text and (hub.find_child("Upgrade_armour", true, false) as Button).disabled, "buying it, and the next is too dear for what's left")
+	(hub.find_child("CloseUpgrades", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	_check((hub.find_child("UpgradeLine", true, false) as Label).text == "Upgrades: Armour 1", "the garage lists the mech's upgrades")
 	var retire := hub.find_child("Retire", true, false) as Button
 	retire.pressed.emit()
 	_check(Career.has_career(), "retiring asks twice")

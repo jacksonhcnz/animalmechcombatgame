@@ -2,6 +2,19 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.32.0
+
+- **Story mode: part upgrades.** Part upgrades in the garage improve your mech for good, on five tracks:
+  - **Armour** (5 levels): +8% armour per level, so hits do less damage, parts last longer and repairs cost less (level 5 takes about 29% off every hit).
+  - **Actuators** (4 levels): +4% walking, sprinting, jumping and flying speed per level.
+  - **Servos** (3 levels): +8% turning per level.
+  - **Reactor** (4 levels): +12% boost tank for the Pterodactyl and +8% faster jump and boost recharge per level.
+  - **Fire control** (4 levels): -8% gun spread and -10% lock-on time per level.
+  - The first levels are sold in the Scrap League (1,000 to 3,000 CR); the rest unlock in the Regional Circuit, Pro Division and Championship. The garage lists your mech's upgrades.
+- The other mechs in a league have upgraded parts too, teammates included: level 1 in the Regional Circuit, 2 in the Pro Division and 3 in the Championship (none in the Scrap League).
+- Careers from 0.31 load as before, on stock parts.
+- Plays online with 0.26.x to 0.31.x: story mode is offline only.
+
 ## 0.31.0
 
 - **Story mode: damage and repairs.** Damage now carries over between matches. Your mech starts each match with whatever wear it finished the last one with, and the garage shows its condition.

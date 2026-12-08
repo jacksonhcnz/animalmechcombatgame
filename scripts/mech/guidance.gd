@@ -65,7 +65,7 @@ static func update_lock(mech: Mech, delta: float) -> void:
 	if best != mech.lock_target:
 		mech.lock_target = best
 		mech.lock_ratio = 0.0
-	mech.lock_ratio = minf(1.0, mech.lock_ratio + delta / maxf(0.05, float(settings.get("lock_time", 1.2))))
+	mech.lock_ratio = minf(1.0, mech.lock_ratio + delta / maxf(0.05, float(settings.get("lock_time", 1.2)) * float(mech.def.get("lock_mult", 1.0))))
 
 
 static func locked(mech: Mech) -> bool:

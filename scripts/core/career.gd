@@ -60,6 +60,8 @@ static func _ensure() -> void:
 				_data["owned"] = _gear_of(_data.get("loadout", {}))
 			if not _data.has("spent"):
 				_data["spent"] = 0
+			if not _data.has("upgrades"):
+				_data["upgrades"] = {}
 			if not _data.has("condition"):
 				_data["condition"] = {}
 				_data["repairs_paid"] = 0
@@ -128,6 +130,7 @@ static func start(pilot: String, mech_id: String, seed: int = -1) -> void:
 		"owned": _gear_of(starter.get("loadout", {})),
 		"condition": {},
 		"repairs_paid": 0,
+		"upgrades": {},
 		"credits": int(rookie.get("signing_bonus", 0)),
 		"spent": 0,
 		"earned": 0,
@@ -326,13 +329,15 @@ static func match_roster(fixture: Dictionary) -> Array:
 	# Your teammates fly and are kitted out for the league you're in.
 	var support: Dictionary = league().get("teammates", {})
 	var roster: Array = []
+	# Every mech in a league has its part upgrades at that league's level, yours excepted.
+	var tuned := PartUpgrades.all_at(PartUpgrades.league_level(str(_data.get("league", ""))))
 	for mate: Dictionary in mine.get("teammates", []):
-		roster.append({"name": mate["name"], "mech": mate["mech"], "team": 1, "level": str(support.get("level", mine.get("level", "normal"))), "loadout": support.get("loadout", mine.get("loadout", {}))})
+		roster.append({"name": mate["name"], "mech": mate["mech"], "team": 1, "level": str(support.get("level", mine.get("level", "normal"))), "loadout": support.get("loadout", mine.get("loadout", {})), "upgrades": tuned})
 	var them := team(str(fixture.get("opponent", "")))
 	var mechs: Array = them.get("mechs", [])
 	var pilots: Array = them.get("pilots", [])
 	for i in mechs.size():
-		roster.append({"name": str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1), "mech": mechs[i], "team": 2, "level": team_level(them), "loadout": them.get("loadout", {})})
+		roster.append({"name": str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1), "mech": mechs[i], "team": 2, "level": team_level(them), "loadout": them.get("loadout", {}), "upgrades": tuned})
 	return roster
 
 
@@ -933,6 +938,65 @@ static func repair_all() -> int:
 	return count
 
 
+## --- Part upgrades ---
+
+## Your mech's part upgrade levels: {"armour": 2, ...} (a track not listed is at 0).
+static func upgrade_levels() -> Dictionary:
+	_ensure()
+	return _data.get("upgrades", {})
+
+
+static func upgrade_level(track_id: String) -> int:
+	return int(upgrade_levels().get(track_id, 0))
+
+
+## Each upgrade track with where it stands for you: [{"id", "name", "description", "level", "max",
+## "now" (what your level does), "next" (what the next does), "price" (the next level's, 0 at the
+## top), "league" and "league_name" (where it's sold), "unlocked"}, ...]
+static func upgrade_tracks() -> Array:
+	_ensure()
+	var here := league_rank(str(_data.get("league", "")))
+	var list: Array = []
+	for entry: Dictionary in PartUpgrades.tracks():
+		var id := str(entry["id"])
+		var level := upgrade_level(id)
+		var top := PartUpgrades.max_level(id)
+		var next: Dictionary = entry["levels"][level] if level < top else {}
+		list.append({
+			"id": id, "name": str(entry.get("name", id)), "description": str(entry.get("description", "")),
+			"level": level, "max": top,
+			"now": PartUpgrades.describe(id, level), "next": PartUpgrades.describe(id, level + 1) if level < top else "",
+			"price": int(next.get("price", 0)), "league": str(next.get("league", "")),
+			"league_name": league_name(str(next.get("league", ""))) if not next.is_empty() else "",
+			"unlocked": not next.is_empty() and league_rank(str(next["league"])) <= here,
+		})
+	return list
+
+
+## Buys a track's next level. Returns why not ("" when bought): unknown, already at the top, not
+## unlocked in your league yet, or not enough credits.
+static func buy_upgrade(track_id: String) -> String:
+	_ensure()
+	for info: Dictionary in upgrade_tracks():
+		if info["id"] != track_id:
+			continue
+		if int(info["level"]) >= int(info["max"]):
+			return "%s is fully upgraded." % info["name"]
+		if not info["unlocked"]:
+			return "The next level unlocks in the %s." % info["league_name"]
+		var price := int(info["price"])
+		if int(_data["credits"]) < price:
+			return "You need %d more CR." % (price - int(_data["credits"]))
+		_data["credits"] = int(_data["credits"]) - price
+		_data["spent"] = int(_data.get("spent", 0)) + price
+		if not _data.has("upgrades"):
+			_data["upgrades"] = {}
+		_data["upgrades"][track_id] = int(info["level"]) + 1
+		save()
+		return ""
+	return "There's no such upgrade."
+
+
 ## Checks data/career.json. Returns a list of problems, empty if it's fine.
 static func validate() -> Array[String]:
 	var p: Array[String] = []
@@ -966,6 +1030,7 @@ static func validate() -> Array[String]:
 		if not (repairs.get("league_mult", {}) as Dictionary).has(str(entry.get("id", ""))):
 			p.append("career.json: repairs.league_mult has no price level for league %s" % entry.get("id", "?"))
 	var shop: Dictionary = t.get("shop", {})
+	p.append_array(PartUpgrades.validate(t.get("leagues", []), shop.get("leagues", {})))
 	if not shop.has("items") or not shop.has("leagues") or not (shop.get("sell_back", -1.0) is float):
 		p.append("career.json: shop needs sell_back, leagues and items")
 	else:

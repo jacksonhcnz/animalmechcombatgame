@@ -637,7 +637,7 @@ func _pitch_to(mech: Mech, point: Vector3) -> float:
 
 ## Turns the head toward where it wants to aim, no faster than the pilot's level allows.
 func _swing_aim(mech: Mech, c: MechControls, wanted_yaw: float, wanted_pitch: float, delta: float) -> void:
-	var step := deg_to_rad(float(level["aim_rate_deg"])) * delta
+	var step := deg_to_rad(float(level["aim_rate_deg"])) * float(mech.def.get("aim_mult", 1.0)) * delta
 	c.aim_yaw_target = mech.aim_yaw + clampf(wrapf(wanted_yaw - mech.aim_yaw, -PI, PI), -step, step)
 	c.aim_pitch_target = mech.aim_pitch + clampf(wanted_pitch - mech.aim_pitch, -step, step)
 

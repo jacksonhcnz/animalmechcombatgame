@@ -43,6 +43,8 @@ class Slot extends RefCounted:
 	var is_local: bool = false
 	## Story mode: the wear this pilot's mech starts every round with ({part: 0..1}).
 	var condition: Dictionary = {}
+	## Story mode: the mech's part upgrade levels ({"armour": 2, ...}; PartUpgrades).
+	var upgrades: Dictionary = {}
 	## A computer pilot; null for a person.
 	var pilot: AiPilot
 	## Pressed Ready in the break between rounds.
@@ -255,6 +257,7 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 		me.team = 1
 		me.condition = _as_dict(local_player.get("condition", {}))
 		career_wear = me.condition.duplicate()
+		me.upgrades = _as_dict(local_player.get("upgrades", {}))
 		for i in roster.size():
 			var entry: Dictionary = roster[i]
 			var bot := _add_slot(-(i + 1), str(entry["name"]), str(entry["mech"]))
@@ -266,6 +269,7 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 			bot.pilot.grid = grid
 			# Story-mode pilots pay for their own repairs, so they look after their mechs.
 			bot.pilot.careful = true
+			bot.upgrades = _as_dict(entry.get("upgrades", {}))
 	var names := ["Ash", "Briar", "Cinder", "Dusk", "Ember"]
 	var mechs := GameData.ids("mechs")
 	var rng := RandomNumberGenerator.new()
@@ -1125,7 +1129,7 @@ func _rescue_fallen() -> void:
 
 func _spawn_mech(slot: Slot, spawn_index: int) -> void:
 	_remove_mech(slot)
-	var mech := Mech.create(slot.mech_id, rules, slot.loadout, _paint_for(slot))
+	var mech := Mech.create(slot.mech_id, rules, slot.loadout, _paint_for(slot), slot.upgrades)
 	mech.team = slot.team
 	mech.altitude_limit = Arena.MATCH_ALTITUDE_LIMIT
 	# A map with high ground can let flyers go higher ("altitude_limit" in its data).

@@ -18,6 +18,149 @@
 			"championship": 14.0
 		}
 	},
+	"part_upgrades": {
+		"tracks": [
+			{
+				"id": "armour",
+				"name": "Armour",
+				"description": "Heavier plating on every part: hits do less damage, so parts last longer and cost less to fix.",
+				"per_level": {
+					"armor_mult": 0.08
+				},
+				"levels": [
+					{
+						"price": 1500,
+						"league": "scrap"
+					},
+					{
+						"price": 3000,
+						"league": "scrap"
+					},
+					{
+						"price": 8000,
+						"league": "regional"
+					},
+					{
+						"price": 20000,
+						"league": "pro"
+					},
+					{
+						"price": 45000,
+						"league": "championship"
+					}
+				]
+			},
+			{
+				"id": "actuators",
+				"name": "Actuators",
+				"description": "Stronger leg and wing drives: faster walking, sprinting, jumping and flying.",
+				"per_level": {
+					"speed_mult": 0.04
+				},
+				"levels": [
+					{
+						"price": 1200,
+						"league": "scrap"
+					},
+					{
+						"price": 6000,
+						"league": "regional"
+					},
+					{
+						"price": 15000,
+						"league": "pro"
+					},
+					{
+						"price": 35000,
+						"league": "championship"
+					}
+				]
+			},
+			{
+				"id": "servos",
+				"name": "Servos",
+				"description": "Quicker joints: the mech turns faster.",
+				"per_level": {
+					"turn_mult": 0.08,
+					"aim_mult": 0.08
+				},
+				"levels": [
+					{
+						"price": 1000,
+						"league": "scrap"
+					},
+					{
+						"price": 5000,
+						"league": "regional"
+					},
+					{
+						"price": 14000,
+						"league": "pro"
+					}
+				]
+			},
+			{
+				"id": "reactor",
+				"name": "Reactor",
+				"description": "More power: a bigger boost tank for flyers, and jumps and boost recharge faster.",
+				"per_level": {
+					"energy_mult": 0.12,
+					"recharge_mult": 0.08
+				},
+				"levels": [
+					{
+						"price": 1000,
+						"league": "scrap"
+					},
+					{
+						"price": 5000,
+						"league": "regional"
+					},
+					{
+						"price": 13000,
+						"league": "pro"
+					},
+					{
+						"price": 30000,
+						"league": "championship"
+					}
+				]
+			},
+			{
+				"id": "fire_control",
+				"name": "Fire control",
+				"description": "Better gun stabilisers and sensors: tighter spread and faster lock-on.",
+				"per_level": {
+					"spread_mult": -0.08,
+					"lock_mult": -0.1
+				},
+				"levels": [
+					{
+						"price": 1500,
+						"league": "scrap"
+					},
+					{
+						"price": 6000,
+						"league": "regional"
+					},
+					{
+						"price": 16000,
+						"league": "pro"
+					},
+					{
+						"price": 38000,
+						"league": "championship"
+					}
+				]
+			}
+		],
+		"league_levels": {
+			"scrap": 0,
+			"regional": 1,
+			"pro": 2,
+			"championship": 3
+		}
+	},
 	"maps": [
 		"cliff_falls",
 		"crater_town",

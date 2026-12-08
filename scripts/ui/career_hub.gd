@@ -3,7 +3,8 @@ extends Control
 ## Story mode's home screen, the team garage (see Career). With no career yet: pick a Mk I starter
 ## mech, then read and sign the rookie contract. With one: your credits, record, league place and
 ## contract, the next match with what it pays, the league table, your mech's loadout (from the gear
-## you own) and your teammates. The shop sells guns, equipment and perks league by league.
+## you own) and your teammates. The shop sells guns, equipment and perks league by league; Repairs
+## fixes the mech and Part upgrades improves it.
 
 var _body: VBoxContainer
 var _title: Label
@@ -12,6 +13,7 @@ var _picked: String = ""
 var _retire_armed: bool = false
 var _shop_open: bool = false
 var _repairs_open: bool = false
+var _upgrades_open: bool = false
 ## A line about the last thing tried in the shop or garage (bought, sold, too heavy...).
 var _notice: String = ""
 
@@ -50,6 +52,8 @@ func render() -> void:
 		_render_shop()
 	elif _repairs_open:
 		_render_repairs()
+	elif _upgrades_open:
+		_render_upgrades()
 	else:
 		_render_hub()
 
@@ -384,6 +388,14 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 		if line.begins_with("Built in"):
 			box.add_child(UiKit.label(line, 13, UiKit.DIM))
 	box.add_child(UiKit.label("Weight %d of %d" % [roundi(Loadout.weight(mech, loadout)), roundi(Points.carry_capacity(mech))], 13, UiKit.DIM))
+	var tuned: Array[String] = []
+	for info: Dictionary in Career.upgrade_tracks():
+		if int(info["level"]) > 0:
+			tuned.append("%s %d" % [info["name"], info["level"]])
+	var upgrade_line := UiKit.label("Upgrades: " + (", ".join(tuned) if not tuned.is_empty() else "stock parts"), 13, UiKit.DIM)
+	upgrade_line.name = "UpgradeLine"
+	upgrade_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(upgrade_line)
 	var broken := Career.destroyed_parts().size()
 	var condition := UiKit.label("Condition %d%%%s" % [roundi(Career.overall_condition() * 100.0), "  /  %d part%s destroyed" % [broken, "" if broken == 1 else "s"] if broken > 0 else ""], 13, UiKit.LIME if broken > 0 else UiKit.DIM)
 	condition.name = "Condition"
@@ -408,6 +420,12 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 	repairs.name = "OpenRepairs"
 	repairs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(repairs)
+	var upgrades := UiKit.outline_button("Part upgrades", func() -> void:
+		_upgrades_open = true
+		_notice = ""
+		render())
+	upgrades.name = "OpenUpgrades"
+	box.add_child(upgrades)
 
 
 func _pick_gear(index: int, slot: String, pick: OptionButton) -> void:
@@ -498,6 +516,81 @@ func _repair(part_id: String, part_name: String) -> void:
 func _replace(part_id: String, part_name: String) -> void:
 	var problem := Career.replace(part_id)
 	_notice = problem if problem != "" else "%s replaced with a new one." % part_name
+	render()
+
+
+## --- Part upgrades ---
+
+func _render_upgrades() -> void:
+	var data := Career.current()
+	_title.text = "Part upgrades"
+	_subtitle.text = "Credits: %s.  Upgrades stay on your %s for good; higher levels unlock as your team climbs the leagues." % [_cr(int(data["credits"])), _mech_name(str(data["mech"]))]
+	var top := UiKit.hbox(_body, 12)
+	var back := UiKit.outline_button("Back to the garage", func() -> void:
+		_upgrades_open = false
+		_notice = ""
+		render())
+	back.name = "CloseUpgrades"
+	top.add_child(back)
+	var notice := UiKit.label(_notice, 14, UiKit.LIME)
+	notice.name = "Notice"
+	notice.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(notice)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	_body.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 10)
+	scroll.add_child(rows)
+	for info: Dictionary in Career.upgrade_tracks():
+		var panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 16)
+		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rows.add_child(panel)
+		var row := UiKit.hbox(panel, 20)
+		var about := UiKit.vbox(row, 4)
+		about.custom_minimum_size = Vector2(380, 0)
+		about.add_child(UiKit.label(str(info["name"]), 18))
+		var line := UiKit.label(str(info["description"]), 13, UiKit.DIM)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size = Vector2(380, 0)
+		about.add_child(line)
+		var level_box := UiKit.vbox(row, 4)
+		level_box.custom_minimum_size = Vector2(130, 0)
+		level_box.add_child(UiKit.mono("Level %d of %d" % [info["level"], info["max"]], UiKit.DIM, 10))
+		var pips := UiKit.hbox(level_box, 6)
+		for i in int(info["max"]):
+			var pip := ColorRect.new()
+			pip.custom_minimum_size = Vector2(20, 10)
+			pip.color = UiKit.LIME if i < int(info["level"]) else UiKit.DIM.darkened(0.55)
+			pips.add_child(pip)
+		var effect := UiKit.vbox(row, 4)
+		effect.custom_minimum_size = Vector2(240, 0)
+		effect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		effect.add_child(UiKit.label("Now: " + str(info["now"]), 14))
+		if str(info["next"]) != "":
+			effect.add_child(UiKit.label("Next: " + str(info["next"]), 14, UiKit.DIM))
+		var action: Button
+		if int(info["level"]) >= int(info["max"]):
+			action = UiKit.outline_button("Fully upgraded", func() -> void: pass)
+			action.disabled = true
+		elif not info["unlocked"]:
+			action = UiKit.outline_button("Unlocks in %s" % info["league_name"], func() -> void: pass)
+			action.disabled = true
+		else:
+			action = UiKit.primary_button("Upgrade for %s" % _cr(int(info["price"])), _buy_upgrade.bind(str(info["id"]), str(info["name"])))
+			action.disabled = int(data["credits"]) < int(info["price"])
+		action.name = "Upgrade_" + str(info["id"])
+		action.custom_minimum_size = Vector2(230, 0)
+		action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(action)
+
+
+func _buy_upgrade(track_id: String, track_name: String) -> void:
+	var problem := Career.buy_upgrade(track_id)
+	_notice = problem if problem != "" else "%s upgraded to level %d." % [track_name, Career.upgrade_level(track_id)]
 	render()
 
 
@@ -620,6 +713,7 @@ func _play(fixture: Dictionary) -> void:
 	var career := fixture.duplicate()
 	career["roster"] = Career.match_roster(fixture)
 	career["condition"] = (Career.current().get("condition", {}) as Dictionary).duplicate()
+	career["upgrades"] = Career.upgrade_levels().duplicate()
 	career["team_names"] = [str(Career.my_team()["name"]), str(Career.team(str(fixture["opponent"]))["name"])]
 	career["title"] = "%s, season %d, match %d" % [Career.league()["name"], int(Career.season()["number"]), int(fixture["index"]) + 1]
 	LaunchConfig.mode = LaunchConfig.PRACTICE
