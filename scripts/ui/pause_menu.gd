@@ -11,6 +11,8 @@ signal stats_requested
 var loadouts_button: bool = false
 ## Matches add a Pilot stats button (the stats of everyone on the server).
 var stats_button: bool = false
+## What the leave button says (story mode leaves to the career hub).
+var leave_text: String = "Main menu"
 
 var _panel: Control
 
@@ -39,7 +41,7 @@ func _ready() -> void:
 		_button(box, "Loadouts", func() -> void: loadouts_requested.emit())
 	if stats_button:
 		_button(box, "Pilot stats", func() -> void: stats_requested.emit())
-	_button(box, "Main menu", func() -> void: leave_requested.emit())
+	_button(box, leave_text, func() -> void: leave_requested.emit())
 	var help := Label.new()
 	help.text = "Sprint: Shift   Melee: F (gamepad X)   Jump: Space   View: C"
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

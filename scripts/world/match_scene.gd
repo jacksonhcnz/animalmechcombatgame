@@ -41,7 +41,9 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	_pause = PauseMenu.new()
-	_pause.stats_button = true
+	_pause.stats_button = not _career()
+	if _career():
+		_pause.leave_text = "Forfeit and leave"
 	add_child(_pause)
 	_pause.leave_requested.connect(func() -> void: _leave(""))
 	_stats_board = StatsBoard.new()
@@ -104,7 +106,10 @@ func _ready() -> void:
 						session.log_event("Could not open the web page on TCP port %d: is it in use?" % LaunchConfig.web_port)
 		LaunchConfig.PRACTICE:
 			var local := {"name": LaunchConfig.player_name, "mech": LaunchConfig.mech_id, "loadout": LaunchConfig.loadout, "paint": LoadoutStore.paint()}
-			var error := session.start_offline(LaunchConfig.ruleset_id, local, LaunchConfig.team_size, LaunchConfig.bot_level, LaunchConfig.map)
+			var error := session.start_offline(LaunchConfig.ruleset_id, local, LaunchConfig.team_size, LaunchConfig.bot_level, LaunchConfig.map, LaunchConfig.career.get("roster", []))
+			if _career():
+				session.team_names = LaunchConfig.career.get("team_names", session.team_names)
+				session.rules.display_name = str(LaunchConfig.career.get("title", session.rules.display_name))
 			if error != OK:
 				_leave("Could not start the practice match (error %d)" % error)
 		LaunchConfig.CLIENT:
@@ -154,7 +159,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_leave("")
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _career():
+		_career_process(delta)
+		return
 	# The mech-and-loadout panel is up before round 1 and in the breaks between rounds and matches.
 	var between := session != null and session.rules != null and session.choice_window() and session.has_local_pilot()
 	if between and not _choice.is_open() and not _pause.is_open():
@@ -163,6 +171,35 @@ func _process(_delta: float) -> void:
 		_choice.open(session.chosen_mech(), first)
 	elif not between and _choice.is_open():
 		_choice.close()
+
+
+func _career() -> bool:
+	return LaunchConfig.mode == LaunchConfig.PRACTICE and not LaunchConfig.career.is_empty()
+
+
+var _career_result: Dictionary = {}
+var _career_left: float = -1.0
+
+
+## Story mode: you fly the mech and guns you own, so there's no mech-and-loadout panel, and the
+## breaks run straight on. When the match is won or lost the result is paid out and saved
+## (Career.record_result), shown for a few seconds, and the game goes back to the career hub.
+func _career_process(delta: float) -> void:
+	if session == null or session.rules == null:
+		return
+	if session.choice_window() and session.has_local_pilot() and session.phase != NetSession.Phase.FINISHED:
+		session.press_ready()
+	if session.phase == NetSession.Phase.FINISHED and _career_result.is_empty():
+		var me := session.my_result()
+		var ours := int(session.team_wins[0 if int(me.get("team", 1)) == 1 else 1])
+		var theirs := int(session.team_wins[1 if int(me.get("team", 1)) == 1 else 0])
+		_career_result = Career.record_result(ours > theirs, [ours, theirs], int(me.get("kills", 0)), int(me.get("deaths", 0)))
+		session.result_text = "%s %d - %d\nYou earned %s (prize %s, team cut %s)" % ["VICTORY" if _career_result.get("won", false) else "DEFEAT", ours, theirs, CareerHub._cr(int(_career_result.get("paid", 0))), CareerHub._cr(int(_career_result.get("prize", 0))), CareerHub._cr(int(_career_result.get("team_cut", 0)))]
+		_career_left = 6.0
+	if _career_left > 0.0:
+		_career_left -= delta
+		if _career_left <= 0.0:
+			_leave("")
 
 
 func _headless() -> bool:
@@ -178,6 +215,14 @@ func _leave(message: String) -> void:
 		# A dedicated server has no menu to return to.
 		print(message if message != "" else "Server stopped")
 		get_tree().quit(0 if message == "" else 1)
+		return
+	if _career():
+		# Leaving a story-mode match before it's decided forfeits it: a loss, and no prize.
+		if _career_result.is_empty() and not Career.next_fixture().is_empty():
+			var me := session.my_result()
+			Career.record_result(false, [], int(me.get("kills", 0)), int(me.get("deaths", 0)), true)
+		LaunchConfig.career = {}
+		get_tree().change_scene_to_file("res://scenes/career_hub.tscn")
 		return
 	if LaunchConfig.mode == LaunchConfig.PRACTICE and MapEditor.reopen != "":
 		# Testing a map from the map editor: back to the editor with the map open.

@@ -107,6 +107,7 @@ static func validate_all() -> Array[String]:
 	problems.append_array(BlockMap.validate_catalog())
 	for id in ids("mechs"):
 		problems.append_array(_validate_mech(id))
+	problems.append_array(Career.validate())
 	return problems
 
 

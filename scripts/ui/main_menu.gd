@@ -114,6 +114,17 @@ func _build_loadout_card(parent: Control) -> void:
 	var manage := UiKit.primary_button("MANAGE MECHS", func() -> void: get_tree().change_scene_to_file("res://scenes/loadout_menu.tscn"))
 	manage.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(manage)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 14)
+	column.add_child(gap)
+	var story := UiKit.primary_button("STORY MODE", func() -> void: get_tree().change_scene_to_file("res://scenes/career_hub.tscn"))
+	story.name = "StoryMode"
+	story.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(story)
+	var story_note := UiKit.label("Join a team, earn credits, climb the leagues." if not Career.has_career() else "Continue your career with %s." % Career.my_team().get("name", "your team"), 13, UiKit.DIM)
+	story_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	story_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(story_note)
 	var below := Control.new()
 	below.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(below)

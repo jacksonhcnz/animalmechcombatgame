@@ -2,6 +2,18 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.27.0
+
+- **Story mode, first step: a career.** Story mode on the main menu starts a single-player career.
+  - Pick a starter mech, a stripped-down Mk I: Lion (Machine Gun and Shotgun), Velociraptor (Shotgun and Machine Gun) or Pterodactyl (two Machine Guns).
+  - Sign the rookie contract with Cinder Valley Mechworks, a struggling Scrap League team: 3 seasons of 10 matches, and the team keeps 40% of every prize.
+  - Every match is a 3v3, best of 5, with your teammates Rook Hale and Pip Navarro against one of seven other teams, each with its own pilots, mechs and skill. You fly the mech and guns you own, with no loadout screen between rounds.
+  - A win pays 1,000 CR and a loss 250 CR, before the team's cut. Leaving early forfeits: a loss with no prize. The match's end screen shows what you earned, and the score line shows the teams' names.
+  - The team garage shows your credits, record, league place and contract, the next match and its pay, the league table (the other teams play each other too), your mech and your teammates. Seasons roll on, and you re-sign when the contract ends.
+  - The career is saved on your PC, including in the browser version, and kept apart from online play: no weapon XP, no player stats, no online loadouts or upgrades. **Retire** deletes it.
+  - Coming next, in order: the shop, promotion and relegation, damage and repairs, part upgrades, contract offers and team perks, teammates and events.
+- Plays online with 0.26.x: story mode is offline only.
+
 ## 0.26.3
 
 - **Lion melee reworked again: stab, then rake.** The Lion cocks its right paw up by its chest, stabs it straight out ahead at head height as its body lunges about 2 m forward, holds a beat, then claws back and across to the left as the body twists into it. It is still one attack with one damage hit: the Claw Strike's damage, range and timing are unchanged.

@@ -120,6 +120,14 @@ The match server still decides what counts, and sends your game the changes as y
 
 **Sharing:** when you join a server your game sends your stats along, and the server shows everyone's to everyone playing there: in a match, open the pause menu (**Esc**) and pick **Pilot stats** for a table of the pilots on the server, ranked by K/D, accuracy, kills, win rate or games, with your row picked out. The server only holds them in memory while you're connected (plus what happens in this session) and never saves them. Because each pilot's game reports its own stats, they're for fun rather than proof. K/D, accuracy and win rate only rank pilots with at least 3 games (accuracy also needs 20 shots).
 
+### Story mode
+
+**Story mode** on the main menu starts a single-player career. Pick a starter mech (a stripped-down Mk I with two cheap guns) and sign the rookie contract with Cinder Valley Mechworks, a struggling Scrap League team. The contract runs 3 seasons of 10 matches, and the team keeps 40% of every prize. Each match is a 3v3, best of 5, with your two teammates (Rook Hale and Pip Navarro) against one of the league's seven other teams, each with its own pilots and mechs. A win pays 1,000 CR and a loss 250 CR, before the team's cut. Leaving a match early forfeits it: a loss with no prize.
+
+The team garage (the hub) shows your credits, season record, league place and contract, the next match and what it pays, the league table (the other teams play each other too), your mech and your teammates. At the end of a season you start the next one, and when the contract runs out you re-sign.
+
+The career is saved on your PC (`career.json` in the game's user folder, so it works in the browser version too) and kept apart from online play: story matches earn no weapon XP, don't count in your player stats, and don't use your online loadouts or upgrades. **Retire** in the garage deletes the career (it asks twice). This is the first step of story mode; the shop, promotion and relegation, damage and repairs, upgrades, contract offers and team perks come next (see the Story Mode design doc).
+
 ### Map editor
 
 **Map editor** at the foot of the main menu builds maps from blocks on a grid, like a racing game's track editor (`scripts/ui/map_editor.gd`, `scripts/world/block_map.gd`). Pick a block from the palette at the bottom (Cover, Structure, Industrial, Decor, Spawns) and it follows the mouse as a ghost, green where it fits and red where it does not.

@@ -67,6 +67,9 @@ static var weapon_upgrades: bool = true
 static var join_password: String = ""
 ## The host's settings for a server or a hosted match (HostSettings), or {} to run without them.
 static var host: Dictionary = {}
+## A story-mode match (Career): the fixture being played, with its "roster" of computer pilots.
+## Empty for every other kind of match.
+static var career: Dictionary = {}
 ## Host settings given on the command line, before they are made whole.
 static var _host_args: Dictionary = {}
 

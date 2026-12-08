@@ -1,0 +1,45 @@
+{
+	"season_matches": 10,
+	"maps": ["cliff_falls", "crater_town", "mesa_basin"],
+	"ruleset": "practice_match",
+	"starters": {
+		"lion": {"loadout": {"primary": "machine_gun", "secondary": "shotgun", "equipment": "none", "perk": "none"}, "role": "Tough brawler, forgiving for new pilots"},
+		"velociraptor": {"loadout": {"primary": "shotgun", "secondary": "machine_gun", "equipment": "none", "perk": "none"}, "role": "Fast flanker, high risk and high reward"},
+		"pterodactyl": {"loadout": {"primary": "machine_gun", "secondary": "machine_gun", "equipment": "none", "perk": "none"}, "role": "Flyer, hard to master and great once mastered"}
+	},
+	"rookie_contract": {
+		"seasons": 3,
+		"team_cut": 0.4,
+		"signing_bonus": 0,
+		"services": ["Basic repairs"]
+	},
+	"player_team": {
+		"id": "cinder_valley",
+		"name": "Cinder Valley Mechworks",
+		"color": "#e0a030",
+		"pitch": "A struggling Scrap League team one pilot short of a full roster.",
+		"level": "normal",
+		"loadout": {"primary": "machine_gun", "secondary": "rocket_pod", "equipment": "none", "perk": "none"},
+		"teammates": [
+			{"name": "Rook Hale", "mech": "lion", "about": "Steady veteran who covers you"},
+			{"name": "Pip Navarro", "mech": "velociraptor", "about": "Nervous rookie, quick on his feet"}
+		]
+	},
+	"leagues": [
+		{
+			"id": "scrap",
+			"name": "Scrap League",
+			"prize_win": 1000,
+			"prize_loss": 250,
+			"teams": [
+				{"id": "rustbucket", "name": "Rustbucket Raiders", "color": "#b5651d", "strength": 0.45, "level": "easy", "mechs": ["lion", "velociraptor", "lion"], "pilots": ["Grit", "Rivet", "Sprocket"], "loadout": {"primary": "machine_gun", "secondary": "shotgun", "equipment": "none", "perk": "none"}},
+				{"id": "ironhide", "name": "Ironhide Works", "color": "#8a8f98", "strength": 0.6, "level": "normal", "mechs": ["lion", "lion", "lion"], "pilots": ["Anvil", "Bastion", "Forge"], "loadout": {"primary": "autocannon", "secondary": "machine_gun", "equipment": "none", "perk": "none"}},
+				{"id": "skyline", "name": "Skyline Cartel", "color": "#4aa3df", "strength": 0.55, "level": "normal", "mechs": ["pterodactyl", "pterodactyl", "pterodactyl"], "pilots": ["Vesper", "Halo", "Cirrus"], "loadout": {"primary": "machine_gun", "secondary": "rocket_pod", "equipment": "none", "perk": "none"}},
+				{"id": "talon_pack", "name": "Talon Pack", "color": "#3fa34d", "strength": 0.5, "level": "easy", "mechs": ["velociraptor", "velociraptor", "velociraptor"], "pilots": ["Fang", "Shiv", "Quill"], "loadout": {"primary": "shotgun", "secondary": "machine_gun", "equipment": "none", "perk": "none"}},
+				{"id": "longshot", "name": "Longshot Collective", "color": "#c9b458", "strength": 0.4, "level": "easy", "mechs": ["velociraptor", "lion", "pterodactyl"], "pilots": ["Scope", "Ridge", "Hawk"], "loadout": {"primary": "autocannon", "secondary": "machine_gun", "equipment": "none", "perk": "none"}},
+				{"id": "mesa_wardens", "name": "Mesa Wardens", "color": "#a0522d", "strength": 0.35, "level": "easy", "mechs": ["lion", "lion", "pterodactyl"], "pilots": ["Warden", "Cairn", "Butte"], "loadout": {"primary": "machine_gun", "secondary": "machine_gun", "equipment": "none", "perk": "none"}},
+				{"id": "crimson_circus", "name": "Crimson Circus", "color": "#d7263d", "strength": 0.3, "level": "easy", "mechs": ["velociraptor", "pterodactyl", "lion"], "pilots": ["Jester", "Ringo", "Flip"], "loadout": {"primary": "shotgun", "secondary": "rocket_pod", "equipment": "none", "perk": "none"}}
+			]
+		}
+	]
+}

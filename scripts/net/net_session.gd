@@ -84,6 +84,10 @@ var result_text: String = ""
 ## Round matches: which round it is (1 for the first) and how many rounds each team has won.
 var round_number: int = 0
 var team_wins: Array = [0, 0]
+## A story-mode match (see start_offline): it ends after one match, and nothing crosses to online play.
+var career: bool = false
+## What the two teams are called on screen (story mode names them after the real teams).
+var team_names: Array = ["Team 1", "Team 2"]
 var local_mech: Mech
 var my_id: int = 0
 var connected: bool = false
@@ -212,8 +216,12 @@ func _use_host_settings(settings: Dictionary, pilot_name: String) -> void:
 
 ## Starts an offline match against computer pilots: no network, just this machine. `team_size` is
 ## how many fly on each side (the player is on team 1), `level` how sharp the computer pilots are.
-func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int, level: String = "", map_id: String = "") -> int:
+## A `roster` makes it a story-mode (Career) match: those pilots instead of random ones,
+## [{"name", "mech", "team", "level", "loadout"}, ...], and nothing earned or counted crosses over
+## to online play (no weapon XP or upgrades, no player stats).
+func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int, level: String = "", map_id: String = "", roster: Array = []) -> int:
 	is_server = true
+	career = not roster.is_empty()
 	server_name = "Practice"
 	team_size = clampi(team_size, 1, 3)
 	max_players = team_size * 2
@@ -233,15 +241,27 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 	my_id = 1
 	var me := _add_slot(1, str(local_player["name"]), str(local_player["mech"]))
 	me.key_hash = PlayerKey.my_hash()
-	_set_loadout(me, XpProgress.with_upgrades(_as_dict(local_player.get("loadout", {}))))
+	var loadout := _as_dict(local_player.get("loadout", {}))
+	_set_loadout(me, loadout if career else XpProgress.with_upgrades(loadout))
 	me.paint = str(local_player.get("paint", ""))
 	me.is_local = true
-	me.stats = StatsStore.mine()
+	me.stats = {} if career else StatsStore.mine()
+	if career:
+		me.team = 1
+		for i in roster.size():
+			var entry: Dictionary = roster[i]
+			var bot := _add_slot(-(i + 1), str(entry["name"]), str(entry["mech"]))
+			bot.team = int(entry["team"])
+			bot.loadout = Loadout.complete(entry.get("loadout", {}), str(entry["mech"]))
+			if Loadout.options("equipment", str(entry["mech"])).has("air_bomb") and bot.loadout["equipment"] == "none":
+				bot.loadout["equipment"] = "air_bomb"
+			bot.pilot = AiPilot.new(str(entry.get("level", level)))
+			bot.pilot.grid = grid
 	var names := ["Ash", "Briar", "Cinder", "Dusk", "Ember"]
 	var mechs := GameData.ids("mechs")
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	for i in max_players - 1:
+	for i in (0 if career else max_players - 1):
 		var mech_id := mechs[rng.randi() % mechs.size()]
 		var slot := _add_slot(-(i + 1), "Bot %s" % names[i], mech_id)
 		slot.loadout = Loadout.default_loadout()
@@ -382,7 +402,8 @@ func _server_tick(delta: float) -> void:
 				_set_phase(Phase.COUNTDOWN if _can_play() else Phase.WAITING)
 		Phase.FINISHED:
 			_phase_left -= delta
-			if _phase_left <= 0.0:
+			# A story-mode match is one match: the game goes back to the career hub instead.
+			if _phase_left <= 0.0 and not career:
 				_advance_map()
 				_set_phase(Phase.COUNTDOWN if _can_play() else Phase.WAITING)
 
@@ -434,6 +455,14 @@ func choose(mech_id: String, loadout: Dictionary) -> void:
 		_mech_choice = mech_id
 		_loadout_choice = XpProgress.with_upgrades(loadout)
 		c_choose.rpc_id(1, mech_id, _loadout_choice)
+
+
+## How the pilot playing here did: {"team", "kills", "deaths"} (empty if not in the match).
+func my_result() -> Dictionary:
+	var slot: Slot = _slots.get(my_id)
+	if slot == null:
+		return {}
+	return {"team": slot.team, "kills": slot.kills, "deaths": slot.deaths}
 
 
 ## Says this pilot is ready; when every person is, the break between rounds ends early.
@@ -981,11 +1010,11 @@ func _end_round(winner: int) -> void:
 		team_wins[winner - 1] += 1
 	var tally := "%d - %d" % [team_wins[0], team_wins[1]]
 	if winner > 0 and team_wins[winner - 1] >= rules.rounds_to_win():
-		result_text = "Team %d wins the match\n%s" % [winner, tally]
+		result_text = "%s wins the match\n%s" % [team_names[winner - 1], tally]
 		_set_phase(Phase.FINISHED)
 	else:
 		if winner > 0:
-			result_text = "Team %d wins round %d\nRounds %s" % [winner, round_number, tally]
+			result_text = "%s wins round %d\nRounds %s" % [team_names[winner - 1], round_number, tally]
 		else:
 			result_text = "Round %d is a draw\nRounds %s" % [round_number, tally]
 		_set_phase(Phase.ROUND_OVER)
@@ -1169,7 +1198,7 @@ func _on_mech_destroyed(slot: Slot, dead: Mech) -> void:
 
 ## Whether a pilot has stats: people, not computer pilots.
 func _keeps_stats(slot: Slot) -> bool:
-	return slot != null and slot.pilot == null
+	return not career and slot != null and slot.pilot == null
 
 
 ## Counts something for a pilot's stats (see StatsStore): straight into this PC's stats for the
@@ -1503,7 +1532,7 @@ func _award_xp(victim: Slot, dead: Mech) -> void:
 
 
 func _earns_from(slot: Slot, victim: Slot) -> bool:
-	return slot != victim and slot.pilot == null and slot.key_hash != "" and (slot.team != victim.team or not _round_mode())
+	return not career and slot != victim and slot.pilot == null and slot.key_hash != "" and (slot.team != victim.team or not _round_mode())
 
 
 var _xp_save_warned := false
@@ -2000,8 +2029,8 @@ func _update_hud(delta: float) -> void:
 		for row: Array in scores:
 			if int(row[0]) == my_id:
 				mine = int(row[4])
-		parts.append("Round %d   Team 1  %d - %d  Team 2   (first to %d)" % [maxi(1, round_number), team_wins[0], team_wins[1], rules.rounds_to_win()])
-		if mine > 0:
+		parts.append("Round %d   %s  %d - %d  %s   (first to %d)" % [maxi(1, round_number), team_names[0], team_wins[0], team_wins[1], team_names[1], rules.rounds_to_win()])
+		if mine > 0 and not career:
 			parts.append("You are on team %d" % mine)
 	else:
 		for row: Array in scores:
@@ -2024,7 +2053,7 @@ func _update_hud(delta: float) -> void:
 		Phase.ROUND_OVER:
 			message = "%s\nChoose your mech for the next round" % result_text
 		Phase.FINISHED:
-			message = "%s\nNext match shortly" % result_text
+			message = "%s\n%s" % [result_text, "Back to the team garage shortly" if career else "Next match shortly"]
 	if phase == Phase.ACTIVE and local_mech == null and rules != null and rules.is_round_match():
 		message = "Round in progress\nYou join the next round"
 	if dead and phase != Phase.FINISHED and phase != Phase.ROUND_OVER:
