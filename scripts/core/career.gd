@@ -54,6 +54,21 @@ static func _ensure() -> void:
 				_data["owned"] = _gear_of(_data.get("loadout", {}))
 			if not _data.has("spent"):
 				_data["spent"] = 0
+			# Careers from before teams moved between leagues: the starting line-ups, with your team
+			# swapped into the league it had reached.
+			if not _data.has("rosters"):
+				var league_id := str(_data.get("league", ""))
+				_data["rosters"] = _starting_rosters()
+				if league_id != leagues()[0]["id"]:
+					var swap: String = str(_data["rosters"][league_id][-1])
+					(_data["rosters"][league_id] as Array).erase(swap)
+					(_data["rosters"][leagues()[0]["id"]] as Array).erase(my_team_id())
+					(_data["rosters"][league_id] as Array).append(my_team_id())
+					(_data["rosters"][leagues()[0]["id"]] as Array).append(swap)
+				_data["joined"] = []
+			# A season whose league matches were all played before the playoffs came in starts them.
+			if regular_over() and not (_data.get("season", {}) as Dictionary).has("playoffs") and not (_data.get("season", {}) as Dictionary).is_empty():
+				_start_playoffs()
 
 
 static func has_career() -> bool:
@@ -117,6 +132,8 @@ static func start(pilot: String, mech_id: String, seed: int = -1) -> void:
 		"seasons_done": [],
 		"last": {},
 	}
+	_data["rosters"] = _starting_rosters()
+	_data["joined"] = []
 	_data["season"] = _new_season(1)
 	save()
 
@@ -129,7 +146,7 @@ static func league() -> Dictionary:
 	return table()["leagues"][0]
 
 
-## A team by id: the player's team or one in the league.
+## A team by id: the player's team or one from any league.
 static func team(id: String) -> Dictionary:
 	var t := table()
 	if t["player_team"]["id"] == id:
@@ -146,6 +163,52 @@ static func my_team() -> Dictionary:
 	return team(str(_data.get("contract", {}).get("team", "")))
 
 
+## --- The league pyramid ---
+## Which teams are in which league this season ({league: [team ids]}, yours included) is saved,
+## because teams move: at the end of every season the top teams of each league go up and the
+## bottom ones come down, your team among them. The data's league team lists are where they start.
+
+static func _starting_rosters() -> Dictionary:
+	var rosters := {}
+	for entry: Dictionary in leagues():
+		var ids: Array = []
+		for other: Dictionary in entry["teams"]:
+			ids.append(other["id"])
+		rosters[entry["id"]] = ids
+	(rosters[leagues()[0]["id"]] as Array).push_front(my_team_id())
+	return rosters
+
+
+static func rosters() -> Dictionary:
+	_ensure()
+	return _data.get("rosters", {})
+
+
+## The teams in a league this season, as data entries, yours left out.
+static func league_teams(league_id: String = "") -> Array:
+	_ensure()
+	if league_id == "":
+		league_id = str(_data.get("league", ""))
+	var list: Array = []
+	for id in rosters().get(league_id, []):
+		if str(id) != my_team_id():
+			list.append(team(str(id)))
+	return list
+
+
+static func league_size(league_id: String = "") -> int:
+	_ensure()
+	return (rosters().get(league_id if league_id != "" else str(_data.get("league", "")), []) as Array).size()
+
+
+## A computer team's skill: the league's, or the team's own if that's higher.
+static func team_level(entry: Dictionary, league_id: String = "") -> String:
+	var order: Array = (GameData.ai_table()["levels"] as Dictionary).keys()
+	var floor_level := str(leagues()[league_index(league_id)].get("level", "easy"))
+	var own := str(entry.get("level", floor_level))
+	return own if order.find(own) > order.find(floor_level) else floor_level
+
+
 ## A season's fixtures: every team in the league once, then rematches up to `season_matches`,
 ## shuffled, with the maps in turn.
 static func _new_season(number: int) -> Dictionary:
@@ -153,7 +216,7 @@ static func _new_season(number: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(_data.get("seed", 0)) * 31 + number
 	var opponents: Array = []
-	for entry: Dictionary in league()["teams"]:
+	for entry: Dictionary in league_teams():
 		opponents.append(entry["id"])
 	var order: Array = opponents.duplicate()
 	_shuffle(order, rng)
@@ -170,7 +233,7 @@ static func _new_season(number: int) -> Dictionary:
 	var standings := {str(my_team_id()): {"w": 0, "l": 0}}
 	for id in opponents:
 		standings[id] = {"w": 0, "l": 0}
-	return {"number": number, "schedule": schedule, "played": [], "standings": standings}
+	return {"number": number, "schedule": schedule, "played": [], "standings": standings, "first_map": first_map}
 
 
 static func my_team_id() -> String:
@@ -190,20 +253,56 @@ static func season() -> Dictionary:
 	return _data.get("season", {})
 
 
+## Whether the season's 10 league matches are played (the playoffs may still be to come).
+static func regular_over() -> bool:
+	var s := season()
+	return s.is_empty() or _regular_played() >= (s["schedule"] as Array).size()
+
+
+static func _regular_played() -> int:
+	var count := 0
+	for result: Dictionary in season().get("played", []):
+		if str(result.get("playoff", "")) == "":
+			count += 1
+	return count
+
+
+## Whether the season is over: its league matches and its playoffs.
 static func season_over() -> bool:
-	var s := season()
-	return s.is_empty() or (s["played"] as Array).size() >= (s["schedule"] as Array).size()
+	if not regular_over():
+		return false
+	var playoffs: Dictionary = season().get("playoffs", {})
+	return playoffs.is_empty() or str(playoffs.get("champion", "")) != ""
 
 
-## The next match: {"index", "opponent", "map"}, or empty when the season is over.
+## The next match: {"index", "opponent", "map"} (and "playoff": "semi" or "final" in the
+## playoffs), or empty when the season is over or your playoffs are.
 static func next_fixture() -> Dictionary:
-	if season_over():
-		return {}
 	var s := season()
+	if s.is_empty():
+		return {}
 	var index := (s["played"] as Array).size()
-	var fixture: Dictionary = (s["schedule"][index] as Dictionary).duplicate()
-	fixture["index"] = index
-	return fixture
+	if not regular_over():
+		var fixture: Dictionary = (s["schedule"][index] as Dictionary).duplicate()
+		fixture["index"] = index
+		return fixture
+	var playoffs: Dictionary = s.get("playoffs", {})
+	var me := my_team_id()
+	var opponent := ""
+	var stage := ""
+	for i in (playoffs.get("semis", []) as Array).size():
+		var pair: Array = playoffs["semis"][i]
+		if pair.has(me) and str(playoffs["semi_winners"][i]) == "":
+			opponent = str(pair[1] if pair[0] == me else pair[0])
+			stage = "semi"
+	var final: Array = playoffs.get("final", [])
+	if stage == "" and final.has(me) and str(playoffs.get("champion", "")) == "":
+		opponent = str(final[1] if final[0] == me else final[0])
+		stage = "final"
+	if stage == "":
+		return {}
+	var maps: Array = table()["maps"]
+	return {"index": index, "opponent": opponent, "map": maps[(int(s.get("first_map", 0)) + index) % maps.size()], "playoff": stage}
 
 
 ## The computer pilots for a fixture, for NetSession.start_offline: your two teammates on team 1
@@ -219,44 +318,60 @@ static func match_roster(fixture: Dictionary) -> Array:
 	var mechs: Array = them.get("mechs", [])
 	var pilots: Array = them.get("pilots", [])
 	for i in mechs.size():
-		roster.append({"name": str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1), "mech": mechs[i], "team": 2, "level": str(them.get("level", "easy")), "loadout": them.get("loadout", {})})
+		roster.append({"name": str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1), "mech": mechs[i], "team": 2, "level": team_level(them), "loadout": them.get("loadout", {})})
 	return roster
 
 
 ## What a match pays: the prize for a win or a loss (nothing for a forfeit), the team's cut and
-## the rest, which is yours. {"prize", "team_cut", "paid"}
-static func payout(won: bool, forfeit: bool = false) -> Dictionary:
+## the rest, which is yours. Playoff matches pay `prize_mult` times as much, and winning the
+## final adds the title bonus (`title_bonus_wins` league wins' worth). {"prize", "team_cut",
+## "paid", "title_bonus"}
+static func payout(won: bool, forfeit: bool = false, stage: String = "") -> Dictionary:
 	_ensure()
 	var l := league()
 	var prize := 0 if forfeit else int(l["prize_win"] if won else l["prize_loss"])
+	var bonus := 0
+	if stage != "":
+		var playoffs: Dictionary = table()["playoffs"]
+		prize = int(round(prize * float(playoffs["prize_mult"])))
+		if stage == "final" and won and not forfeit:
+			bonus = int(l["prize_win"]) * int(playoffs["title_bonus_wins"])
+			prize += bonus
 	var cut := int(round(prize * float(_data["contract"]["team_cut"])))
-	return {"prize": prize, "team_cut": cut, "paid": prize - cut}
+	return {"prize": prize, "team_cut": cut, "paid": prize - cut, "title_bonus": bonus}
 
 
-## Records the next fixture's result, pays out, plays the league's other matches that round, and
-## saves. Returns the result: {"opponent", "map", "won", "rounds": [ours, theirs], "kills",
-## "deaths", "forfeit", "prize", "team_cut", "paid"}.
+## Records the next fixture's result, pays out, plays the league's other matches that round (or
+## moves the playoffs on), and saves. Returns the result: {"opponent", "map", "won", "rounds":
+## [ours, theirs], "kills", "deaths", "forfeit", "playoff", "prize", "team_cut", "paid",
+## "title_bonus"}.
 static func record_result(won: bool, rounds: Array, kills: int, deaths: int, forfeit: bool = false) -> Dictionary:
 	var fixture := next_fixture()
 	if fixture.is_empty():
 		return {}
 	if forfeit:
 		won = false
+	var stage := str(fixture.get("playoff", ""))
 	var result := {
 		"opponent": fixture["opponent"], "map": fixture["map"], "won": won,
 		"rounds": [int(rounds[0]), int(rounds[1])] if rounds.size() == 2 else [0, 0],
-		"kills": kills, "deaths": deaths, "forfeit": forfeit,
+		"kills": kills, "deaths": deaths, "forfeit": forfeit, "playoff": stage,
 	}
-	result.merge(payout(won, forfeit))
+	result.merge(payout(won, forfeit, stage))
 	_data["credits"] = int(_data["credits"]) + int(result["paid"])
 	_data["earned"] = int(_data["earned"]) + int(result["paid"])
 	_data["paid_to_team"] = int(_data["paid_to_team"]) + int(result["team_cut"])
 	var s: Dictionary = _data["season"]
-	var standings: Dictionary = s["standings"]
-	_tally(standings, my_team_id(), won)
-	_tally(standings, str(fixture["opponent"]), not won)
-	_play_other_matches(standings, str(fixture["opponent"]), int(fixture["index"]))
 	(s["played"] as Array).append(result)
+	if stage == "":
+		var standings: Dictionary = s["standings"]
+		_tally(standings, my_team_id(), won)
+		_tally(standings, str(fixture["opponent"]), not won)
+		_play_other_matches(standings, str(fixture["opponent"]), int(fixture["index"]))
+		if regular_over():
+			_start_playoffs()
+	else:
+		_playoff_result(stage, my_team_id() if won else str(fixture["opponent"]))
 	_data["last"] = result
 	save()
 	return result
@@ -268,30 +383,102 @@ static func _tally(standings: Dictionary, id: String, won: bool) -> void:
 	standings[id] = row
 
 
-## The rest of the league plays the same round: the teams not facing you pair up, and the stronger
-## team is likelier to win.
+## A worked-out match between two computer teams: the stronger is likelier to win. True if `a` wins.
+static func _sim_match(a: Dictionary, b: Dictionary, rng: RandomNumberGenerator) -> bool:
+	var chance := clampf(0.5 + (float(a.get("strength", 0.5)) - float(b.get("strength", 0.5))) * 0.8, 0.1, 0.9)
+	return rng.randf() < chance
+
+
+## The rest of the league plays the same round: the teams not facing you pair up.
 static func _play_other_matches(standings: Dictionary, busy: String, index: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(_data.get("seed", 0)) * 7919 + int(season().get("number", 1)) * 101 + index
 	var free: Array = []
-	for entry: Dictionary in league()["teams"]:
+	for entry: Dictionary in league_teams():
 		if entry["id"] != busy:
 			free.append(entry)
 	_shuffle(free, rng)
 	for i in range(0, free.size() - 1, 2):
-		var a: Dictionary = free[i]
-		var b: Dictionary = free[i + 1]
-		var chance := clampf(0.5 + (float(a.get("strength", 0.5)) - float(b.get("strength", 0.5))) * 0.8, 0.1, 0.9)
-		var a_wins := rng.randf() < chance
-		_tally(standings, a["id"], a_wins)
-		_tally(standings, b["id"], not a_wins)
+		var a_wins := _sim_match(free[i], free[i + 1], rng)
+		_tally(standings, free[i]["id"], a_wins)
+		_tally(standings, free[i + 1]["id"], not a_wins)
+
+
+## --- Playoffs ---
+## After the league matches, the top `playoffs.teams` (4) play for the league title: 1st against
+## 4th and 2nd against 3rd in the semi-finals, then the final. You play your own playoff
+## matches; the others are worked out. Promotion and relegation still go by the table.
+
+static func _start_playoffs() -> void:
+	var s: Dictionary = _data["season"]
+	if s.has("playoffs"):
+		return
+	var seeds: Array = []
+	for row: Dictionary in standings().slice(0, int(table()["playoffs"]["teams"])):
+		seeds.append(row["team"])
+	s["playoffs"] = {"seeds": seeds, "semis": [[seeds[0], seeds[3]], [seeds[1], seeds[2]]], "semi_winners": ["", ""], "final": [], "champion": ""}
+	_advance_playoffs()
+
+
+## Plays every playoff match that doesn't involve you, as far as the bracket allows.
+static func _advance_playoffs() -> void:
+	var playoffs: Dictionary = _data["season"]["playoffs"]
+	var me := my_team_id()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(_data.get("seed", 0)) * 4973 + int(season().get("number", 1))
+	for i in 2:
+		var pair: Array = playoffs["semis"][i]
+		if str(playoffs["semi_winners"][i]) == "" and not pair.has(me):
+			playoffs["semi_winners"][i] = pair[0] if _sim_match(team(pair[0]), team(pair[1]), rng) else pair[1]
+	if (playoffs["final"] as Array).is_empty() and str(playoffs["semi_winners"][0]) != "" and str(playoffs["semi_winners"][1]) != "":
+		playoffs["final"] = [playoffs["semi_winners"][0], playoffs["semi_winners"][1]]
+	var final: Array = playoffs["final"]
+	if not final.is_empty() and str(playoffs["champion"]) == "" and not final.has(me):
+		playoffs["champion"] = final[0] if _sim_match(team(final[0]), team(final[1]), rng) else final[1]
+
+
+static func _playoff_result(stage: String, winner: String) -> void:
+	var playoffs: Dictionary = _data["season"]["playoffs"]
+	if stage == "semi":
+		for i in 2:
+			if (playoffs["semis"][i] as Array).has(my_team_id()):
+				playoffs["semi_winners"][i] = winner
+	else:
+		playoffs["champion"] = winner
+	_advance_playoffs()
+
+
+static func playoffs() -> Dictionary:
+	return season().get("playoffs", {})
+
+
+## How far you got in this season's playoffs: "champion", "final" (lost it), "semi" (lost it),
+## "none" (not in them), or "" before they're decided.
+static func playoff_finish() -> String:
+	var p := playoffs()
+	if p.is_empty():
+		return ""
+	var me := my_team_id()
+	if not (p["seeds"] as Array).has(me):
+		return "none"
+	if str(p["champion"]) == me:
+		return "champion"
+	if (p["final"] as Array).has(me):
+		return "final" if str(p["champion"]) != "" else ""
+	for i in 2:
+		if (p["semis"][i] as Array).has(me) and str(p["semi_winners"][i]) != "":
+			return "semi"
+	return ""
 
 
 ## The league table, best first: [{"team", "name", "w", "l", "mine"}, ...]. Ties go to fewer
 ## losses, then the name.
 static func standings() -> Array:
+	return _ranked(season().get("standings", {}))
+
+
+static func _ranked(table_now: Dictionary) -> Array:
 	var rows: Array = []
-	var table_now: Dictionary = season().get("standings", {})
 	for id: String in table_now:
 		rows.append({"team": id, "name": str(team(id).get("name", id)), "w": int(table_now[id]["w"]), "l": int(table_now[id]["l"]), "mine": id == my_team_id()})
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -331,12 +518,12 @@ static func league_index(league_id: String = "") -> int:
 	return 0
 
 
-## Where a place in the table leaves your team: "up" (promoted), "down" (relegated) or "stay".
-## The top league has no promotion and the bottom one no relegation.
-static func outcome_for(place: int) -> String:
+## Where a place in a league's table leaves a team: "up" (promoted), "down" (relegated) or
+## "stay". The top league has no promotion and the bottom one no relegation.
+static func outcome_for(place: int, league_id: String = "") -> String:
 	var t := table()
-	var index := league_index()
-	var teams := (league()["teams"] as Array).size() + 1
+	var index := league_index(league_id)
+	var teams := league_size(league_id)
 	if place <= int(t.get("promotion", 0)) and index < leagues().size() - 1:
 		return "up"
 	if place > teams - int(t.get("relegation", 0)) and index > 0:
@@ -349,8 +536,27 @@ static func season_outcome() -> String:
 	return outcome_for(position())
 
 
-## After the last match of a season: files the season's summary, moves your team up or down a
-## league by its place in the table, counts down the contract and starts the next season.
+## The tables of the leagues you're not in: a whole season of worked-out matches.
+static func _sim_league(league_id: String, number: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(_data.get("seed", 0)) * 2909 + number * 37 + league_index(league_id)
+	var teams: Array = []
+	var table_now := {}
+	for id in rosters()[league_id]:
+		teams.append(team(str(id)))
+		table_now[str(id)] = {"w": 0, "l": 0}
+	for round_number in int(table()["season_matches"]):
+		_shuffle(teams, rng)
+		for i in range(0, teams.size() - 1, 2):
+			var a_wins := _sim_match(teams[i], teams[i + 1], rng)
+			_tally(table_now, teams[i]["id"], a_wins)
+			_tally(table_now, teams[i + 1]["id"], not a_wins)
+	return _ranked(table_now)
+
+
+## After the season (and its playoffs): files the season's summary; moves the top teams of every
+## league up and the bottom ones down, yours by its place in its table; counts down the contract;
+## and starts the next season.
 static func finish_season() -> void:
 	if not season_over():
 		return
@@ -361,13 +567,63 @@ static func finish_season() -> void:
 		earned += int(result.get("paid", 0))
 	var moved := season_outcome()
 	var from := str(_data["league"])
-	(_data["seasons_done"] as Array).append({"number": int(s["number"]), "league": from, "position": position(), "w": int(mine["w"]), "l": int(mine["l"]), "earned": earned, "moved": moved})
-	if moved != "stay":
-		_data["league"] = str(leagues()[league_index() + (1 if moved == "up" else -1)]["id"])
+	var number := int(s["number"])
+	(_data["seasons_done"] as Array).append({"number": number, "league": from, "position": position(), "w": int(mine["w"]), "l": int(mine["l"]), "earned": earned, "moved": moved, "playoffs": playoff_finish(), "champion": str(playoffs().get("champion", ""))})
+	# Every league's final table: yours as played, the others worked out.
+	var tables := {}
+	for entry: Dictionary in leagues():
+		tables[entry["id"]] = standings() if entry["id"] == from else _sim_league(entry["id"], number)
+	var going := {}  # team id -> league it moves to
+	for entry: Dictionary in leagues():
+		var rows: Array = tables[entry["id"]]
+		for place in rows.size():
+			var outcome := outcome_for(place + 1, entry["id"])
+			if outcome != "stay":
+				going[rows[place]["team"]] = leagues()[league_index(entry["id"]) + (1 if outcome == "up" else -1)]["id"]
+	var joined: Array = []
+	for id: String in going:
+		for league_id: String in rosters():
+			(rosters()[league_id] as Array).erase(id)
+		(rosters()[going[id]] as Array).append(id)
+	_data["league"] = going.get(my_team_id(), from)
+	for id: String in going:
+		if going[id] == _data["league"] and id != my_team_id():
+			joined.append({"team": id, "from": _league_of_before(id, tables)})
+	_data["joined"] = joined
 	var contract: Dictionary = _data["contract"]
 	contract["seasons_left"] = maxi(0, int(contract["seasons_left"]) - 1)
-	_data["season"] = _new_season(int(s["number"]) + 1)
+	_data["season"] = _new_season(number + 1)
 	_data["last"] = {}
+	save()
+
+
+static func _league_of_before(id: String, tables: Dictionary) -> String:
+	for league_id: String in tables:
+		for row: Dictionary in tables[league_id]:
+			if row["team"] == id:
+				return league_id
+	return ""
+
+
+## The teams that came into your league at the start of this season: [{"team", "from"}, ...].
+static func joined() -> Array:
+	_ensure()
+	return _data.get("joined", [])
+
+
+## Puts your team in a league (for tests and set-ups): it swaps places with that league's last team.
+static func place_in(league_id: String) -> void:
+	_ensure()
+	var from := str(_data["league"])
+	if from == league_id:
+		return
+	var swap: String = str(rosters()[league_id][-1])
+	(rosters()[league_id] as Array).erase(swap)
+	(rosters()[from] as Array).erase(my_team_id())
+	(rosters()[league_id] as Array).append(my_team_id())
+	(rosters()[from] as Array).append(swap)
+	_data["league"] = league_id
+	_data["season"] = _new_season(int(season().get("number", 1)))
 	save()
 
 
@@ -585,8 +841,15 @@ static func validate() -> Array[String]:
 	var teams: Array = [t.get("player_team", {})]
 	for entry: Dictionary in t.get("leagues", []):
 		teams.append_array(entry.get("teams", []))
-		if (entry.get("teams", []) as Array).size() % 2 == 0:
-			p.append("career.json: league %s needs an odd number of other teams, so the rest pair up each round" % entry.get("id", "?"))
+		# Your team starts in the first league, so every league's line-up (with you in it or not)
+		# is an even number of teams that pair up each round.
+		var size := (entry.get("teams", []) as Array).size() + (1 if entry == t["leagues"][0] else 0)
+		if size % 2 != 0 or size < int(t.get("playoffs", {}).get("teams", 4)):
+			p.append("career.json: league %s needs an even number of teams (yours counted in the first), at least the playoff places" % entry.get("id", "?"))
+		if int(t.get("promotion", 0)) + int(t.get("relegation", 0)) > size:
+			p.append("career.json: league %s is too small for its promotion and relegation places" % entry.get("id", "?"))
+		if not (GameData.ai_table()["levels"] as Dictionary).has(str(entry.get("level", ""))):
+			p.append("career.json: league %s has unknown level '%s'" % [entry.get("id", "?"), entry.get("level", "")])
 	var seen := {}
 	for entry: Dictionary in teams:
 		var id := str(entry.get("id", ""))

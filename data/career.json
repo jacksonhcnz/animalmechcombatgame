@@ -2,6 +2,11 @@
 	"season_matches": 10,
 	"promotion": 2,
 	"relegation": 2,
+	"playoffs": {
+		"teams": 4,
+		"prize_mult": 2.0,
+		"title_bonus_wins": 5
+	},
 	"maps": [
 		"cliff_falls",
 		"crater_town",
@@ -223,6 +228,7 @@
 		{
 			"id": "scrap",
 			"name": "Scrap League",
+			"level": "easy",
 			"prize_win": 1000,
 			"prize_loss": 250,
 			"teammates": {
@@ -401,6 +407,7 @@
 		{
 			"id": "regional",
 			"name": "Regional Circuit",
+			"level": "normal",
 			"prize_win": 3000,
 			"prize_loss": 600,
 			"teammates": {
@@ -573,12 +580,36 @@
 						"equipment": "none",
 						"perk": "none"
 					}
+				},
+				{
+					"id": "ironbark",
+					"name": "Ironbark Rangers",
+					"color": "#5c940d",
+					"strength": 0.4,
+					"level": "normal",
+					"mechs": [
+						"lion",
+						"lion",
+						"velociraptor"
+					],
+					"pilots": [
+						"Oak",
+						"Thorn",
+						"Bramble"
+					],
+					"loadout": {
+						"primary": "machine_gun",
+						"secondary": "grenade_launcher",
+						"equipment": "smoke_screen",
+						"perk": "none"
+					}
 				}
 			]
 		},
 		{
 			"id": "pro",
 			"name": "Pro Division",
+			"level": "hard",
 			"prize_win": 8000,
 			"prize_loss": 1500,
 			"teammates": {
@@ -751,12 +782,36 @@
 						"equipment": "flares",
 						"perk": "none"
 					}
+				},
+				{
+					"id": "halcyon",
+					"name": "Halcyon Aerial",
+					"color": "#3bc9db",
+					"strength": 0.45,
+					"level": "hard",
+					"mechs": [
+						"pterodactyl",
+						"pterodactyl",
+						"pterodactyl"
+					],
+					"pilots": [
+						"Swift",
+						"Tern",
+						"Petrel"
+					],
+					"loadout": {
+						"primary": "lockon_rockets",
+						"secondary": "machine_gun",
+						"equipment": "flares",
+						"perk": "sprinter"
+					}
 				}
 			]
 		},
 		{
 			"id": "championship",
 			"name": "Championship",
+			"level": "hard",
 			"prize_win": 20000,
 			"prize_loss": 4000,
 			"teammates": {
@@ -882,6 +937,29 @@
 						"secondary": "autocannon",
 						"equipment": "smoke_screen",
 						"perk": "sharpshooter"
+					}
+				},
+				{
+					"id": "vanguard",
+					"name": "Vanguard Prime",
+					"color": "#f76707",
+					"strength": 0.5,
+					"level": "hard",
+					"mechs": [
+						"lion",
+						"velociraptor",
+						"lion"
+					],
+					"pilots": [
+						"Paragon",
+						"Herald",
+						"Bastion"
+					],
+					"loadout": {
+						"primary": "laser_rockets",
+						"secondary": "autocannon",
+						"equipment": "armor_plating",
+						"perk": "hardened"
 					}
 				}
 			]

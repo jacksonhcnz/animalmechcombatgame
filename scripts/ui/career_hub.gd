@@ -133,14 +133,22 @@ func _render_hub() -> void:
 	var played := (season["played"] as Array).size()
 	var total := (season["schedule"] as Array).size()
 	_title.text = str(team.get("name", "Your team"))
-	_subtitle.text = "%s  /  Season %d  /  %s" % [league["name"], int(season["number"]), "Season complete" if Career.season_over() else "Match %d of %d" % [played + 1, total]]
+	var stage := "Match %d of %d" % [played + 1, total]
+	if Career.season_over():
+		stage = "Season complete"
+	elif Career.regular_over():
+		stage = {"semi": "Playoff semi-final", "final": "Playoff final"}.get(str(Career.next_fixture().get("playoff", "")), "Playoffs")
+	_subtitle.text = "%s  /  Season %d  /  %s" % [league["name"], int(season["number"]), stage]
 
 	var mine: Dictionary = season["standings"].get(Career.my_team_id(), {"w": 0, "l": 0})
 	var contract: Dictionary = data["contract"]
 	var stats := UiKit.hbox(_body, 10)
 	_stat(stats, "Credits", _cr(int(data["credits"])), "Earned %s, team took %s" % [_cr(int(data["earned"])), _cr(int(data["paid_to_team"]))])
 	_stat(stats, "Season record", "%d - %d" % [int(mine["w"]), int(mine["l"])], "Wins - losses")
-	_stat(stats, "League place", _ordinal(Career.position()), "of %d teams" % (season["standings"] as Dictionary).size())
+	if played == 0:
+		_stat(stats, "League place", "-", "Season not started; %d teams" % (season["standings"] as Dictionary).size())
+	else:
+		_stat(stats, "League place", _ordinal(Career.position()), "of %d teams" % (season["standings"] as Dictionary).size())
 	var contract_season := int(contract["seasons"]) - int(contract["seasons_left"]) + 1
 	_stat(stats, "Contract", "Season %d of %d" % [mini(contract_season, int(contract["seasons"])), int(contract["seasons"])], "Team cut %d%%" % roundi(float(contract["team_cut"]) * 100.0))
 
@@ -151,6 +159,8 @@ func _render_hub() -> void:
 	left.size_flags_stretch_ratio = 1.3
 	if not (data.get("last", {}) as Dictionary).is_empty():
 		_last_result(left, data["last"])
+	elif played == 0 and not Career.joined().is_empty():
+		_new_faces(left)
 	if Career.season_over():
 		_season_summary(left)
 	else:
@@ -177,9 +187,30 @@ func _last_result(parent: Control, last: Dictionary) -> void:
 	var box := UiKit.vbox(panel, 4)
 	var outcome := "Forfeit" if bool(last.get("forfeit", false)) else ("Victory" if won else "Defeat")
 	var rounds: Array = last.get("rounds", [0, 0])
-	box.add_child(UiKit.mono("Last match / %s" % outcome, UiKit.LIME if won else UiKit.DIM))
+	var stage: String = {"semi": "Playoff semi-final / ", "final": "Playoff final / "}.get(str(last.get("playoff", "")), "Last match / ")
+	box.add_child(UiKit.mono("%s%s" % [stage, outcome], UiKit.LIME if won else UiKit.DIM))
 	box.add_child(UiKit.heading("%s %d - %d vs %s" % [outcome, int(rounds[0]), int(rounds[1]), Career.team(str(last["opponent"])).get("name", last["opponent"])], 22))
-	box.add_child(UiKit.label("Prize %s, team cut %s, you earned %s.   Your kills %d, deaths %d." % [_cr(int(last["prize"])), _cr(int(last["team_cut"])), _cr(int(last["paid"])), int(last.get("kills", 0)), int(last.get("deaths", 0))], 13, UiKit.DIM))
+	var line := "Prize %s, team cut %s, you earned %s.   Your kills %d, deaths %d." % [_cr(int(last["prize"])), _cr(int(last["team_cut"])), _cr(int(last["paid"])), int(last.get("kills", 0)), int(last.get("deaths", 0))]
+	if int(last.get("title_bonus", 0)) > 0:
+		line = "League title! The prize includes a %s title bonus. " % _cr(int(last["title_bonus"])) + line
+	var text := UiKit.label(line, 13, UiKit.DIM)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(text)
+
+
+## At the start of a season: the teams that came up or down into your league.
+func _new_faces(parent: Control) -> void:
+	var panel := UiKit.panel(UiKit.INNER, UiKit.BORDER, 16)
+	parent.add_child(panel)
+	var box := UiKit.vbox(panel, 4)
+	box.add_child(UiKit.mono("New in the %s this season" % Career.league()["name"], UiKit.DIM))
+	var names: Array[String] = []
+	for entry: Dictionary in Career.joined():
+		var came := "up from" if Career.league_index(str(entry["from"])) < Career.league_index() else "down from"
+		names.append("%s (%s the %s)" % [Career.team(str(entry["team"])).get("name", entry["team"]), came, Career.league_name(str(entry["from"]))])
+	var text := UiKit.label(", ".join(names) + ".", 14)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(text)
 
 
 func _next_match(parent: Control, fixture: Dictionary) -> void:
@@ -188,7 +219,8 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 10)
-	box.add_child(UiKit.mono("Next match / 3v3, best of 5"))
+	var stage := str(fixture.get("playoff", ""))
+	box.add_child(UiKit.mono({"semi": "Playoff semi-final / 3v3, best of 5", "final": "Playoff final / for the league title"}.get(stage, "Next match / 3v3, best of 5")))
 	box.add_child(UiKit.heading("vs %s" % them.get("name", "?"), 30))
 	var lineup: Array[String] = []
 	var pilots: Array = them.get("pilots", [])
@@ -201,10 +233,14 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	UiKit.rule(box)
 	var grid := _grid(box, 2)
 	_pair(grid, "Map", str(GameData.get_entry("maps", str(fixture["map"])).get("name", fixture["map"])))
-	var win := Career.payout(true)
-	var loss := Career.payout(false)
+	var win := Career.payout(true, false, stage)
+	var loss := Career.payout(false, false, stage)
 	_pair(grid, "A win pays", "%s, you keep %s" % [_cr(int(win["prize"])), _cr(int(win["paid"]))])
 	_pair(grid, "A loss pays", "%s, you keep %s" % [_cr(int(loss["prize"])), _cr(int(loss["paid"]))])
+	if int(win.get("title_bonus", 0)) > 0:
+		_pair(grid, "Title bonus", "%s, in the win's prize" % _cr(int(win["title_bonus"])))
+	elif stage != "":
+		_pair(grid, "Playoffs", "Prizes are doubled")
 	_pair(grid, "Leaving early", "Forfeit: a loss with no prize")
 	UiKit.spacer(box)
 	var play := UiKit.primary_button("Play match", _play.bind(fixture))
@@ -234,6 +270,17 @@ func _season_summary(parent: Control) -> void:
 			headline += ": relegated"
 	box.add_child(UiKit.heading(headline, 30))
 	box.add_child(UiKit.label("%s, %s. You earned %s this season." % [_count(int(mine["w"]), "win", "wins"), _count(int(mine["l"]), "loss", "losses"), _cr(earned)], 14, UiKit.DIM))
+	var champion := str(Career.team(str(Career.playoffs().get("champion", ""))).get("name", "?"))
+	var playoff_line: String = {
+		"champion": "Playoffs: you won the %s title!" % Career.league()["name"],
+		"final": "Playoffs: you reached the final, and %s took the title." % champion,
+		"semi": "Playoffs: out in the semi-final. %s won the title." % champion,
+		"none": "Playoffs: you missed the top %d. %s won the title." % [int(Career.table()["playoffs"]["teams"]), champion],
+	}.get(Career.playoff_finish(), "")
+	if playoff_line != "":
+		var line := UiKit.label(playoff_line, 14, UiKit.LIME if Career.playoff_finish() == "champion" else UiKit.TEXT)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(line)
 	var what: String = {
 		"up": "Next season you're in the %s: tougher teams, bigger prizes (%s a win), better teammates and new gear in the shop." % [next_league["name"], _cr(int(next_league["prize_win"]))],
 		"down": "Next season you drop to the %s: easier teams, smaller prizes (%s a win). Finish in the top %d to come back up." % [next_league["name"], _cr(int(next_league["prize_win"])), int(Career.table()["promotion"])],

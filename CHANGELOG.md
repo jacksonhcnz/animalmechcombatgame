@@ -2,6 +2,16 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.30.0
+
+- **Story mode: playoffs.** After the 10 league matches, the top four play off for the league title: 1st plays 4th and 2nd plays 3rd, then the final. You play your own playoff matches, and the rest are worked out.
+  - Playoff matches pay double, and winning the final adds a title bonus worth five league wins (5,000 CR in the Scrap League, before the team's cut).
+  - The garage shows the semi-final or final as your next match, and the season summary says how far you got and who won the title. Promotion and relegation still go by the league table.
+- **Every team moves between leagues now, not just yours.** The leagues you're not in play their seasons too (worked out), and every league's top two go up and bottom two go down. At the start of a season the garage shows who came up or down into your league. Three new teams (Ironbark Rangers, Halcyon Aerial, Vanguard Prime) fill out the higher leagues, and a computer team flies at least its league's skill level.
+- Before a season's first match, the garage shows no league place yet.
+- Careers from 0.29 load as before: their teams are placed in the league line-ups, and a season already past its league matches goes on to its playoffs.
+- Plays online with 0.26.x to 0.29.x: story mode is offline only.
+
 ## 0.29.0
 
 - **Story mode: promotion and relegation.** At the end of each season the top two teams go up a league and the bottom two go down.

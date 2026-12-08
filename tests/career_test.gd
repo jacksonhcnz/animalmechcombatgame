@@ -44,6 +44,10 @@ func _run() -> void:
 	_fresh()
 	_leagues()
 	_fresh()
+	_playoffs()
+	_fresh()
+	_pyramid()
+	_fresh()
 	_old_save()
 	_fresh()
 	await _session()
@@ -105,8 +109,8 @@ func _money_and_table() -> void:
 	var win := Career.payout(true)
 	var loss := Career.payout(false)
 	var forfeit := Career.payout(false, true)
-	_check(win == {"prize": 1000, "team_cut": 400, "paid": 600}, "a win pays 1,000 CR: 400 to the team, 600 to you")
-	_check(loss == {"prize": 250, "team_cut": 100, "paid": 150}, "a loss pays 250 CR: 100 to the team, 150 to you")
+	_check(win["prize"] == 1000 and win["team_cut"] == 400 and win["paid"] == 600, "a win pays 1,000 CR: 400 to the team, 600 to you")
+	_check(loss["prize"] == 250 and loss["team_cut"] == 100 and loss["paid"] == 150, "a loss pays 250 CR: 100 to the team, 150 to you")
 	_check(int(forfeit["prize"]) == 0, "a forfeit pays nothing")
 	var opponent := str(Career.next_fixture()["opponent"])
 	var result := Career.record_result(true, [3, 1], 5, 2)
@@ -136,7 +140,8 @@ func _seasons() -> void:
 	var data := Career.current()
 	_check(int(Career.season()["number"]) == 2 and (Career.season()["played"] as Array).is_empty(), "the next season starts")
 	var done: Dictionary = data["seasons_done"][0]
-	_check(int(done["w"]) == 9 and int(done["l"]) == 1 and int(done["position"]) == 1 and int(done["earned"]) == 600 * 9, "season 1 is filed: 9-1, 1st, 5,400 CR")
+	_check(int(done["w"]) == 9 and int(done["l"]) == 1 and int(done["position"]) == 1 and int(done["earned"]) >= 600 * 9, "season 1 is filed: 9-1, 1st, at least 5,400 CR (with the playoffs): %d" % int(done["earned"]))
+	_check(done["playoffs"] == "champion" and done["champion"] == Career.my_team_id(), "and winning every playoff match takes the title")
 	_check(int(data["contract"]["seasons_left"]) == 2 and not Career.contract_expired(), "the contract has 2 seasons left")
 	_check(data["league"] == "regional" and done["moved"] == "up" and done["league"] == "scrap", "1st place: promoted to the Regional Circuit")
 	for season in 2:
@@ -208,8 +213,7 @@ func _leagues() -> void:
 			regional_gun = item
 	_check(regional_gun["unlocked"], "and the shop sells the Regional Circuit's gear")
 	_check(Career.outcome_for(7) == "down" and Career.outcome_for(8) == "down" and Career.outcome_for(6) == "stay", "here the bottom two go down")
-	Career.current()["league"] = "championship"
-	Career.current()["season"] = Career._new_season(5)
+	Career.place_in("championship")
 	_check((Career.season()["standings"] as Dictionary).size() == 6 and (Career.season()["schedule"] as Array).size() == 10, "the Championship: 6 teams, still 10 matches")
 	Career.record_result(true, [3, 0], 0, 0)
 	var wins := 0
@@ -221,17 +225,97 @@ func _leagues() -> void:
 	Career.retire()
 
 
+func _playoffs() -> void:
+	Career.start("Vex", "lion", 31)
+	for i in 10:
+		Career.record_result(true, [3, 0], 1, 0)
+	_check(Career.regular_over() and not Career.season_over(), "after 10 league matches the playoffs come")
+	var p := Career.playoffs()
+	var seeds: Array = p["seeds"]
+	_check(seeds.size() == 4 and seeds[0] == Career.my_team_id(), "the top four, you first")
+	_check(p["semis"][0] == [seeds[0], seeds[3]] and p["semis"][1] == [seeds[1], seeds[2]], "1st plays 4th and 2nd plays 3rd")
+	_check(str(p["semi_winners"][1]) != "" and str(p["semi_winners"][0]) == "", "the other semi-final is worked out; yours is to play")
+	var semi := Career.next_fixture()
+	_check(semi["playoff"] == "semi" and semi["opponent"] == seeds[3], "your semi-final is against 4th")
+	_check(Career.payout(true, false, "semi")["prize"] == 2000, "playoff matches pay double")
+	var credits := int(Career.current()["credits"])
+	Career.record_result(true, [3, 1], 2, 0)
+	var final := Career.next_fixture()
+	_check(final["playoff"] == "final" and final["opponent"] == p["semi_winners"][1], "winning it takes you to the final, against the other winner")
+	_check(int(Career.current()["credits"]) == credits + 1200, "the semi-final paid 2,000 CR before the team's cut")
+	var title := Career.payout(true, false, "final")
+	_check(title["prize"] == 2000 + 5000 and title["title_bonus"] == 5000, "the final pays double, plus a 5,000 CR title bonus")
+	var standings_before: Dictionary = (Career.season()["standings"] as Dictionary).duplicate(true)
+	Career.record_result(true, [3, 2], 1, 1)
+	_check(Career.season_over() and Career.playoff_finish() == "champion", "winning the final: league champions")
+	_check(Career.season()["standings"] == standings_before, "the playoffs don't change the league table")
+	_check(bool(Career.current()["last"]["title_bonus"] == 5000), "the title bonus is recorded")
+	Career.finish_season()
+	_check(Career.current()["seasons_done"][0]["playoffs"] == "champion", "and filed with the season")
+	# Losing a semi-final ends your playoffs, and the rest are worked out.
+	for i in 10:
+		Career.record_result(i < 9, [3, 0], 1, 0)
+	if Career.playoff_finish() == "":
+		Career.record_result(false, [1, 3], 0, 2)
+	_check(Career.season_over() and Career.playoff_finish() == "semi" and str(Career.playoffs()["champion"]) != "" and Career.next_fixture().is_empty(), "lose the semi-final: out, and someone else is champion")
+	Career.retire()
+	# Missing the top four: the playoffs are all worked out.
+	Career.start("Vex", "lion", 32)
+	for i in 10:
+		Career.record_result(false, [0, 3], 0, 3)
+	_check(Career.season_over() and Career.playoff_finish() == "none" and str(Career.playoffs()["champion"]) != "", "miss the top four and the playoffs play out without you")
+	Career.retire()
+
+
+func _pyramid() -> void:
+	Career.start("Vex", "lion", 41)
+	var sizes := {}
+	var everyone := {}
+	for league_id: String in Career.rosters():
+		sizes[league_id] = (Career.rosters()[league_id] as Array).size()
+		for id in Career.rosters()[league_id]:
+			everyone[id] = true
+	_check(sizes == {"scrap": 8, "regional": 8, "pro": 8, "championship": 6} and everyone.size() == 30, "30 teams: 8 a league, 6 in the Championship, yours in the Scrap League")
+	_check(Career.league_teams("pro")[0]["id"] == "apex" and Career.team_level(Career.team("rustbucket"), "pro") == "hard", "computer teams fly at least their league's level")
+	while not Career.season_over():
+		Career.record_result(true, [3, 0], 1, 0)
+	var table := Career.standings()
+	var second: String = table[1]["team"]
+	var seventh: String = table[6]["team"]
+	Career.finish_season()
+	var r := Career.rosters()
+	_check((r["regional"] as Array).has(Career.my_team_id()) and (r["regional"] as Array).has(second), "you and 2nd place go up together")
+	_check((r["scrap"] as Array).has(seventh) and (r["scrap"] as Array).size() == 8, "7th stays put (there's no lower league)")
+	var came_down := 0
+	for id in r["scrap"]:
+		if Career.team(str(id)) in Career.leagues()[1]["teams"]:
+			came_down += 1
+	_check(came_down == 2, "two Regional Circuit teams came down to the Scrap League")
+	var all_sizes := {}
+	for league_id: String in r:
+		all_sizes[league_id] = (r[league_id] as Array).size()
+	_check(all_sizes == {"scrap": 8, "regional": 8, "pro": 8, "championship": 6}, "every league keeps its size")
+	var froms := Career.joined().map(func(e: Dictionary) -> String: return e["from"])
+	_check(froms.size() == 3 and froms.count("pro") == 2 and froms.count("scrap") == 1, "three teams joined your new league: 2nd place with you, and two down from the Pro Division (%s)" % [froms])
+	Career.reset()
+	_check((Career.rosters()["regional"] as Array).has(Career.my_team_id()), "the line-ups are saved")
+	Career.retire()
+
+
 ## A career saved before the shop came in still loads, owning what its mech carries.
 func _old_save() -> void:
 	Career.start("Vex", "lion", 4)
 	var data := Career.current().duplicate(true)
 	data.erase("owned")
 	data.erase("spent")
+	data.erase("rosters")
+	data.erase("joined")
 	var file := FileAccess.open(_file, FileAccess.WRITE)
 	file.store_string(JSON.stringify(data))
 	file.close()
 	Career.reset()
 	_check(Career.owns("weapon", "machine_gun") and Career.owns("weapon", "shotgun") and int(Career.current()["spent"]) == 0, "a 0.27 career loads, owning its mech's gear")
+	_check((Career.rosters()["scrap"] as Array).has(Career.my_team_id()) and (Career.rosters()["scrap"] as Array).size() == 8, "and gets the league line-ups, with your team in its league")
 	Career.retire()
 
 
