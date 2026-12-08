@@ -48,9 +48,13 @@ func _run() -> void:
 	_fresh()
 	_pyramid()
 	_fresh()
+	_repairs()
+	_fresh()
 	_old_save()
 	_fresh()
 	await _session()
+	_fresh()
+	await _careful_ai()
 	_fresh()
 	await _match_scene()
 	_fresh()
@@ -267,6 +271,41 @@ func _playoffs() -> void:
 	Career.retire()
 
 
+func _repairs() -> void:
+	Career.start("Vex", "lion", 51)
+	_check(Career.overall_condition() == 1.0 and Career.can_play() and int(Career.current()["contract"]["repair_share"] * 100) == 50, "a new mech is like new, and the rookie contract has the team pay half of repairs")
+	Career.record_result(false, [1, 3], 0, 3, false, {"torso": 0.0, "leg_fl": 0.5, "head": 0.9, "tail": 1.0})
+	_check(Career.condition_of("torso") == 0.0 and Career.condition_of("leg_fl") == 0.5 and Career.condition_of("tail") == 1.0, "damage carries over from the match")
+	_check(not Career.can_play() and Career.destroyed_parts() == ["torso"], "a destroyed part has to be fixed before the next match")
+	Career.record_result(false, [1, 3], 0, 3, false, {"leg_fl": 0.8})
+	_check(Career.condition_of("leg_fl") == 0.5, "parts keep the worst damage, not the best")
+	var torso := Career.repair_cost("torso")
+	_check(torso["full"] == 250 and torso["team"] == 125 and torso["you"] == 125 and torso["replace"] == 200, "rebuilding the destroyed torso: 250 CR, half from the team; a new one is 200 CR, all yours: %s" % torso)
+	var leg_half := int(Career.repair_cost("leg_fl")["full"])
+	Career.current()["condition"]["leg_fl"] = 0.75
+	var leg_quarter := int(Career.repair_cost("leg_fl")["full"])
+	Career.current()["condition"]["leg_fl"] = 0.5
+	_check(leg_half > leg_quarter * 2 and leg_quarter > 0, "twice the damage costs more than twice as much (%d vs %d CR)" % [leg_half, leg_quarter])
+	Career.current()["credits"] = 0
+	_check(Career.repair("leg_fl").begins_with("You need"), "ordinary repairs need the credits")
+	_check(Career.repair("torso") == "" and int(Career.current()["credits"]) == -125 and Career.can_play(), "but a destroyed part is fixed on the team's credit: you owe 125 CR")
+	_check(Career.condition_of("torso") == 1.0, "and it's back to 100%")
+	_check(Career.buy("weapon", "autocannon").begins_with("You need"), "in debt, the shop waits")
+	Career.record_result(true, [3, 0], 2, 0, false, {"pod_l": 0.0})
+	_check(int(Career.current()["credits"]) == -125 + 600, "the next prize pays the debt off first")
+	var replace_price := int(Career.repair_cost("pod_l")["replace"])
+	var before := int(Career.current()["credits"])
+	_check(Career.replace("pod_l") == "" and int(Career.current()["credits"]) == before - replace_price and Career.condition_of("pod_l") == 1.0, "replacing a destroyed gun pod: a new one at full price")
+	_check(Career.replace("leg_fl") == "Only destroyed parts are replaced.", "only destroyed parts are replaced")
+	Career.current()["credits"] = 5000
+	var bill := Career.repair_all_cost()
+	_check(Career.repair_all() == 2 and Career.overall_condition() == 1.0 and int(Career.current()["credits"]) == 5000 - bill, "repair everything: the leg and head, for %d CR" % bill)
+	Career.current()["condition"]["torso"] = 0.0
+	Career.place_in("regional")
+	_check(Career.repair_cost("torso")["full"] == 625, "repairs cost more in higher leagues (Regional Circuit: x2.5)")
+	Career.retire()
+
+
 func _pyramid() -> void:
 	Career.start("Vex", "lion", 41)
 	var sizes := {}
@@ -340,6 +379,7 @@ func _session() -> void:
 	_check(not me.loadout.has("upgrades"), "online weapon upgrades don't come along")
 	var bot = s._slots[-3]
 	_check(not s._earns_from(me, bot), "and no weapon XP is earned")
+	_check(bot.pilot.careful, "the computer pilots look after their mechs")
 	s._end_round(1)
 	s._end_round(1)
 	s._end_round(1)
@@ -352,8 +392,51 @@ func _session() -> void:
 	Career.retire()
 
 
+## A careful (story-mode) computer pilot that's badly hurt backs off instead of charging in.
+func _careful_ai() -> void:
+	var floor := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(400, 2, 400)
+	shape.shape = box
+	shape.position.y = -1
+	floor.add_child(shape)
+	root.add_child(floor)
+	# Well away from anything earlier tests left near the origin.
+	floor.global_position = Vector3(4000, 0, 4000)
+	var rules := Ruleset.load_id("practice_match")
+	var mechs: Array[Mech] = []
+	for i in 2:
+		var m := Mech.create("lion", rules, Loadout.default_loadout())
+		root.add_child(m)
+		m.global_position = Vector3(4000, 2, 4000 - 22.0 * i)
+		m.rotation.y = 0.0 if i == 0 else PI
+		m.team = i + 1
+		mechs.append(m)
+	for i in 20:
+		await physics_frame
+	var me := mechs[0]
+	var enemy: Array[Mech] = [mechs[1]]
+	var bold := AiPilot.new("normal")
+	bold.think(me, enemy, 1.0 / 60.0)
+	var bold_throttle := me.controls.throttle
+	me.damage.health["torso"] = float(me.damage.max_health["torso"]) * 0.1
+	var careful := AiPilot.new("normal")
+	careful.careful = true
+	careful.think(me, enemy, 1.0 / 60.0)
+	_check(bold_throttle > 0.0, "a normal pilot closes in for melee (throttle %.1f)" % bold_throttle)
+	_check(me.controls.throttle < 0.0, "a careful pilot with its torso at 10%% backs off (throttle %.1f)" % me.controls.throttle)
+	bold.think(me, enemy, 1.0 / 60.0)
+	_check(me.controls.throttle > 0.0, "while a normal one still charges in hurt")
+	for m in mechs:
+		m.queue_free()
+	floor.queue_free()
+	await process_frame
+
+
 func _match_scene() -> void:
 	Career.start("Vex", "pterodactyl", 9)
+	Career.current()["condition"] = {"torso": 0.5}
 	var fixture := Career.next_fixture()
 	var career := fixture.duplicate()
 	career["roster"] = Career.match_roster(fixture)
@@ -364,6 +447,11 @@ func _match_scene() -> void:
 		await physics_frame
 	_check(scene.session.career and scene._pause.leave_text == "Forfeit and leave", "the match scene plays it as a career match")
 	_check(not scene._choice.is_open(), "with no mech-and-loadout panel")
+	var mine: Mech = scene.session.local_mech
+	_check(mine != null and absf(mine.damage.part_ratio("torso") - 0.5) < 0.02, "your mech starts with the damage it carried in (torso at 50%)")
+	mine.damage.apply_damage("wing_l", 20.0)
+	for i in 3:
+		await physics_frame
 	scene.session._end_round(1)
 	scene.session._end_round(2)
 	scene.session._end_round(1)
@@ -371,6 +459,7 @@ func _match_scene() -> void:
 	for i in 5:
 		await process_frame
 	_check(int(Career.current()["credits"]) == 600 and Career.current()["last"]["rounds"] == [3, 1], "the win is paid out and saved (3-1)")
+	_check(Career.condition_of("torso") <= 0.5 and Career.condition_of("wing_l") < 1.0, "and the match's damage is kept (wing hit: %d%%)" % roundi(Career.condition_of("wing_l") * 100.0))
 	_check(scene.session.team_names[0] == "Cinder Valley Mechworks" and scene.session.rules.display_name == "Scrap League", "the teams and league are named on screen")
 	_check(scene.session.result_text.begins_with("VICTORY 3 - 1") and "You earned 600 CR" in scene.session.result_text, "and the end screen shows what you earned: %s" % scene.session.result_text.replace("\n", " / "))
 	await create_timer(7.0).timeout
@@ -446,6 +535,23 @@ func _hub() -> void:
 	await process_frame
 	await process_frame
 	_check(Career.current()["loadout"]["primary"] == "autocannon", "and picking it fits it to your mech")
+	Career.current()["condition"] = {"torso": 0.0, "leg_fl": 0.4}
+	hub.render()
+	await process_frame
+	await process_frame
+	_check((hub.find_child("PlayMatch", true, false) as Button).disabled, "with a destroyed part, Play is locked")
+	(hub.find_child("OpenRepairs", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	_check(hub._title.text == "Repairs" and hub.find_child("Replace_torso", true, false) != null and hub.find_child("Repair_leg_fl", true, false) != null, "the repairs screen lists the damage: rebuild or replace the torso, repair the leg")
+	(hub.find_child("Repair_torso", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	_check(Career.can_play() and "repaired" in (hub.find_child("Notice", true, false) as Label).text, "rebuilding the torso there")
+	(hub.find_child("CloseRepairs", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	_check(not (hub.find_child("PlayMatch", true, false) as Button).disabled, "and Play is open again")
 	var retire := hub.find_child("Retire", true, false) as Button
 	retire.pressed.emit()
 	_check(Career.has_career(), "retiring asks twice")
@@ -469,6 +575,7 @@ func _launch(career: Dictionary) -> void:
 	LaunchConfig.player_name = "Vex"
 	career["team_names"] = [str(Career.my_team()["name"]), str(Career.team(str(career["opponent"]))["name"])]
 	career["title"] = "Scrap League"
+	career["condition"] = (Career.current().get("condition", {}) as Dictionary).duplicate()
 	LaunchConfig.career = career
 
 

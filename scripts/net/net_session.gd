@@ -41,6 +41,8 @@ class Slot extends RefCounted:
 	var deaths: int = 0
 	var respawn_left: float = -1.0
 	var is_local: bool = false
+	## Story mode: the wear this pilot's mech starts every round with ({part: 0..1}).
+	var condition: Dictionary = {}
 	## A computer pilot; null for a person.
 	var pilot: AiPilot
 	## Pressed Ready in the break between rounds.
@@ -88,6 +90,9 @@ var team_wins: Array = [0, 0]
 var career: bool = false
 ## What the two teams are called on screen (story mode names them after the real teams).
 var team_names: Array = ["Team 1", "Team 2"]
+## Story mode: the lowest each part of the local pilot's mech got to in the match ({part: 0..1}),
+## the damage that carries over to the next match.
+var career_wear: Dictionary = {}
 var local_mech: Mech
 var my_id: int = 0
 var connected: bool = false
@@ -248,6 +253,8 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 	me.stats = {} if career else StatsStore.mine()
 	if career:
 		me.team = 1
+		me.condition = _as_dict(local_player.get("condition", {}))
+		career_wear = me.condition.duplicate()
 		for i in roster.size():
 			var entry: Dictionary = roster[i]
 			var bot := _add_slot(-(i + 1), str(entry["name"]), str(entry["mech"]))
@@ -257,6 +264,8 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 				bot.loadout["equipment"] = "air_bomb"
 			bot.pilot = AiPilot.new(str(entry.get("level", level)))
 			bot.pilot.grid = grid
+			# Story-mode pilots pay for their own repairs, so they look after their mechs.
+			bot.pilot.careful = true
 	var names := ["Ash", "Briar", "Cinder", "Dusk", "Ember"]
 	var mechs := GameData.ids("mechs")
 	var rng := RandomNumberGenerator.new()
@@ -365,6 +374,8 @@ func _controls_open() -> bool:
 
 func _server_tick(delta: float) -> void:
 	_clock += delta
+	if career:
+		_track_wear()
 	_stats_send_left -= delta
 	if _stats_send_left <= 0.0:
 		_stats_send_left = STATS_SEND_EVERY
@@ -455,6 +466,18 @@ func choose(mech_id: String, loadout: Dictionary) -> void:
 		_mech_choice = mech_id
 		_loadout_choice = XpProgress.with_upgrades(loadout)
 		c_choose.rpc_id(1, mech_id, _loadout_choice)
+
+
+## Story mode: keeps the lowest each part of the local pilot's mech has been in the match.
+func _track_wear() -> void:
+	var slot: Slot = _slots.get(my_id)
+	if slot == null or slot.mech == null or not is_instance_valid(slot.mech):
+		return
+	var damage := slot.mech.damage
+	for part_id: String in damage.health:
+		var ratio := snappedf(damage.part_ratio(part_id), 0.01)
+		if ratio < float(career_wear.get(part_id, 1.0)):
+			career_wear[part_id] = ratio
 
 
 ## How the pilot playing here did: {"team", "kills", "deaths"} (empty if not in the match).
@@ -1109,6 +1132,8 @@ func _spawn_mech(slot: Slot, spawn_index: int) -> void:
 	if rules.map != "field":
 		mech.altitude_limit = float(GameData.get_entry("maps", rules.map).get("altitude_limit", Arena.MATCH_ALTITUDE_LIMIT))
 	mechs_root.add_child(mech)
+	if not slot.condition.is_empty():
+		mech.apply_condition(slot.condition)
 	var spot := _spawn_spot(slot, spawn_index)
 	mech.global_transform = Transform3D(spot.basis, spot.origin + Vector3(0.0, mech.spawn_height(), 0.0))
 	slot.mech = mech

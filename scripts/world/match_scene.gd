@@ -105,7 +105,7 @@ func _ready() -> void:
 					else:
 						session.log_event("Could not open the web page on TCP port %d: is it in use?" % LaunchConfig.web_port)
 		LaunchConfig.PRACTICE:
-			var local := {"name": LaunchConfig.player_name, "mech": LaunchConfig.mech_id, "loadout": LaunchConfig.loadout, "paint": LoadoutStore.paint()}
+			var local := {"name": LaunchConfig.player_name, "mech": LaunchConfig.mech_id, "loadout": LaunchConfig.loadout, "paint": LoadoutStore.paint(), "condition": LaunchConfig.career.get("condition", {})}
 			var error := session.start_offline(LaunchConfig.ruleset_id, local, LaunchConfig.team_size, LaunchConfig.bot_level, LaunchConfig.map, LaunchConfig.career.get("roster", []))
 			if _career():
 				session.team_names = LaunchConfig.career.get("team_names", session.team_names)
@@ -193,7 +193,7 @@ func _career_process(delta: float) -> void:
 		var me := session.my_result()
 		var ours := int(session.team_wins[0 if int(me.get("team", 1)) == 1 else 1])
 		var theirs := int(session.team_wins[1 if int(me.get("team", 1)) == 1 else 0])
-		_career_result = Career.record_result(ours > theirs, [ours, theirs], int(me.get("kills", 0)), int(me.get("deaths", 0)))
+		_career_result = Career.record_result(ours > theirs, [ours, theirs], int(me.get("kills", 0)), int(me.get("deaths", 0)), false, session.career_wear)
 		session.result_text = "%s %d - %d\nYou earned %s (prize %s, team cut %s)" % ["VICTORY" if _career_result.get("won", false) else "DEFEAT", ours, theirs, CareerHub._cr(int(_career_result.get("paid", 0))), CareerHub._cr(int(_career_result.get("prize", 0))), CareerHub._cr(int(_career_result.get("team_cut", 0)))]
 		_career_left = 6.0
 	if _career_left > 0.0:
@@ -220,7 +220,7 @@ func _leave(message: String) -> void:
 		# Leaving a story-mode match before it's decided forfeits it: a loss, and no prize.
 		if _career_result.is_empty() and not Career.next_fixture().is_empty():
 			var me := session.my_result()
-			Career.record_result(false, [], int(me.get("kills", 0)), int(me.get("deaths", 0)), true)
+			Career.record_result(false, [], int(me.get("kills", 0)), int(me.get("deaths", 0)), true, session.career_wear)
 		LaunchConfig.career = {}
 		get_tree().change_scene_to_file("res://scenes/career_hub.tscn")
 		return

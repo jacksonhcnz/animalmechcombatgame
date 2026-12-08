@@ -2,6 +2,16 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.31.0
+
+- **Story mode: damage and repairs.** Damage now carries over between matches. Your mech starts each match with whatever wear it finished the last one with, and the garage shows its condition.
+  - **Repairs** in the garage puts any part back to 100%. The more damaged a part, the steeper the bill: a part at half health costs under a third of a full rebuild, and a destroyed one the full price. Parts cost more in higher leagues (2.5x in the Regional Circuit, 6x in the Pro Division, 14x in the Championship). Repair everything does the lot in one go.
+  - The rookie contract's Basic repairs service: the team pays half of every repair.
+  - **A destroyed part must be rebuilt or replaced before you can play.** Rebuilding can go on credit if you're short (your balance goes negative and the shop is closed until you've paid it off). Replacing fits a new part for 80% of a rebuild, but you pay all of it.
+- **Computer pilots in story mode look after their mechs.** The more hurt they are, the further back they fight; they back off when a vital part is close to breaking, strafe hard once damaged, and won't charge into melee when worn.
+- Careers from 0.30 load as before, with a mech in full repair.
+- Plays online with 0.26.x to 0.30.x: story mode is offline only.
+
 ## 0.30.0
 
 - **Story mode: playoffs.** After the 10 league matches, the top four play off for the league title: 1st plays 4th and 2nd plays 3rd, then the final. You play your own playoff matches, and the rest are worked out.

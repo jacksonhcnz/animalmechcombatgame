@@ -7,6 +7,17 @@
 		"prize_mult": 2.0,
 		"title_bonus_wins": 5
 	},
+	"repairs": {
+		"cost_per_health": 2.5,
+		"curve": 1.8,
+		"replace_mult": 0.8,
+		"league_mult": {
+			"scrap": 1.0,
+			"regional": 2.5,
+			"pro": 6.0,
+			"championship": 14.0
+		}
+	},
 	"maps": [
 		"cliff_falls",
 		"crater_town",
@@ -48,7 +59,8 @@
 		"signing_bonus": 0,
 		"services": [
 			"Basic repairs"
-		]
+		],
+		"repair_share": 0.5
 	},
 	"shop": {
 		"sell_back": 0.5,

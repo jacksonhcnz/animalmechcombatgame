@@ -1937,6 +1937,15 @@ func _head_parts() -> Array[String]:
 	return found
 
 
+## Starts the mech worn: each part's health as a share of its full health ({part: 0..1}), as a
+## story-mode mech carries damage from one match to the next. A part is never started at 0.
+func apply_condition(condition: Dictionary) -> void:
+	for part_id: String in condition:
+		if damage.health.has(part_id):
+			damage.health[part_id] = float(damage.max_health[part_id]) * clampf(float(condition[part_id]), 0.01, 1.0)
+	_refresh_colors()
+
+
 func _refresh_colors() -> void:
 	for part_id in _part_meshes:
 		var color: Color = _base_colors[part_id]

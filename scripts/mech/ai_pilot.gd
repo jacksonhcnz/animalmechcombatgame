@@ -36,6 +36,9 @@ var _region := PackedInt32Array()
 var _route_failed := false
 
 var level: Dictionary
+## Looks after its mech (story mode, where repairs cost money): the more worn it is, the further
+## back it fights; it won't charge in to melee hurt, and badly damaged it backs off.
+var careful: bool = false
 var _rng := RandomNumberGenerator.new()
 var _target: Mech
 var _retarget_left: float = 0.0
@@ -531,7 +534,11 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 		c.turn = -clampf(body_yaw * 2.5, -1.0, 1.0)
 	var ideal := clampf(_longest_range(mech) * 0.4, 18.0, 80.0)
 	var melee := _has_melee(mech)
-	if melee and distance < 45.0:
+	var health := mech.damage.total_ratio()
+	var weakest := _weakest_part(mech)
+	if careful:
+		ideal *= 1.0 + (1.0 - health) * 1.5
+	if melee and distance < 45.0 and not (careful and (health < 0.65 or weakest < 0.35)):
 		ideal = 6.0
 	if detour:
 		# No way through yet: just get round the rock.
@@ -544,12 +551,16 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 			c.sprint = distance > ideal * 2.5
 		elif distance < ideal * 0.55:
 			c.throttle = -0.7
+		if careful and (health < 0.4 or weakest < 0.2) and distance < ideal * 1.2:
+			# Badly hurt: give ground and keep moving.
+			c.throttle = -0.8
+			c.sprint = false
 	_strafe_left -= delta
 	if _strafe_left <= 0.0:
 		_strafe = -_strafe if _rng.randf() < float(level["dodge"]) else _strafe
 		_strafe_left = _rng.randf_range(1.2, 3.2)
 	if not detour and distance < ideal * 2.0 and distance > MELEE_REACH:
-		c.strafe = _strafe * 0.8
+		c.strafe = _strafe * (1.0 if careful and health < 0.6 else 0.8)
 	_unstick(mech, c, delta)
 
 	# Aim the head.
@@ -599,6 +610,15 @@ func _switch(mech: Mech, c: MechControls, weapon_state: WeaponState, distance: f
 		else:
 			c.fire_primary = true
 	_switch_held[weapon_state.mount_id] = press and not held
+
+
+## The lowest health share of any of the mech's vital (fatal) parts.
+func _weakest_part(mech: Mech) -> float:
+	var weakest := 1.0
+	for part: Dictionary in mech.def.get("parts", []):
+		if bool(part.get("fatal", false)) and mech.damage.health.has(part["id"]):
+			weakest = minf(weakest, mech.damage.part_ratio(part["id"]))
+	return weakest
 
 
 func _has_melee(mech: Mech) -> bool:

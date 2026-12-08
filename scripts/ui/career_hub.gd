@@ -11,6 +11,7 @@ var _subtitle: Label
 var _picked: String = ""
 var _retire_armed: bool = false
 var _shop_open: bool = false
+var _repairs_open: bool = false
 ## A line about the last thing tried in the shop or garage (bought, sold, too heavy...).
 var _notice: String = ""
 
@@ -47,6 +48,8 @@ func render() -> void:
 			_render_contract()
 	elif _shop_open:
 		_render_shop()
+	elif _repairs_open:
+		_render_repairs()
 	else:
 		_render_hub()
 
@@ -242,9 +245,15 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	elif stage != "":
 		_pair(grid, "Playoffs", "Prizes are doubled")
 	_pair(grid, "Leaving early", "Forfeit: a loss with no prize")
+	_pair(grid, "Your mech", "Condition %d%%: damage carries into the match" % roundi(Career.overall_condition() * 100.0) if Career.overall_condition() < 1.0 else "Like new")
 	UiKit.spacer(box)
+	if not Career.can_play():
+		var warning := UiKit.label("Your mech has destroyed parts: rebuild or replace them in Repairs before you can play.", 14, UiKit.LIME)
+		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(warning)
 	var play := UiKit.primary_button("Play match", _play.bind(fixture))
 	play.name = "PlayMatch"
+	play.disabled = not Career.can_play()
 	box.add_child(play)
 
 
@@ -375,6 +384,10 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 		if line.begins_with("Built in"):
 			box.add_child(UiKit.label(line, 13, UiKit.DIM))
 	box.add_child(UiKit.label("Weight %d of %d" % [roundi(Loadout.weight(mech, loadout)), roundi(Points.carry_capacity(mech))], 13, UiKit.DIM))
+	var broken := Career.destroyed_parts().size()
+	var condition := UiKit.label("Condition %d%%%s" % [roundi(Career.overall_condition() * 100.0), "  /  %d part%s destroyed" % [broken, "" if broken == 1 else "s"] if broken > 0 else ""], 13, UiKit.LIME if broken > 0 else UiKit.DIM)
+	condition.name = "Condition"
+	box.add_child(condition)
 	if _notice != "":
 		var notice := UiKit.label(_notice, 13, UiKit.LIME)
 		notice.name = "Notice"
@@ -385,7 +398,16 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 		_notice = ""
 		render())
 	shop.name = "OpenShop"
-	box.add_child(shop)
+	var buttons := UiKit.hbox(box, 8)
+	shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buttons.add_child(shop)
+	var repairs := (UiKit.primary_button if Career.overall_condition() < 1.0 else UiKit.outline_button).call("Repairs", func() -> void:
+		_repairs_open = true
+		_notice = ""
+		render()) as Button
+	repairs.name = "OpenRepairs"
+	repairs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buttons.add_child(repairs)
 
 
 func _pick_gear(index: int, slot: String, pick: OptionButton) -> void:
@@ -401,6 +423,81 @@ func _pick_gear(index: int, slot: String, pick: OptionButton) -> void:
 			choice[other] = id
 	var problem := Career.set_loadout(choice)
 	_notice = problem if problem != "" else ""
+	render()
+
+
+## --- Repairs ---
+
+func _render_repairs() -> void:
+	var data := Career.current()
+	var share := float(data["contract"].get("repair_share", 0.0))
+	_title.text = "Repairs"
+	_subtitle.text = "Condition %d%%.  Repairs put a part back to 100%%; the worse the damage, the steeper the bill. Your team pays %d%%. Credits: %s." % [roundi(Career.overall_condition() * 100.0), roundi(share * 100.0), _cr(int(data["credits"]))]
+	var top := UiKit.hbox(_body, 12)
+	var back := UiKit.outline_button("Back to the garage", func() -> void:
+		_repairs_open = false
+		_notice = ""
+		render())
+	back.name = "CloseRepairs"
+	top.add_child(back)
+	var all_cost := Career.repair_all_cost()
+	if all_cost > 0 or not Career.destroyed_parts().is_empty():
+		var everything := UiKit.primary_button("Repair everything: you pay %s" % _cr(all_cost), func() -> void:
+			var count := Career.repair_all()
+			_notice = "Repaired %s." % _count(count, "part", "parts") if Career.overall_condition() >= 1.0 else "Repaired %s; not enough credits for the rest." % _count(count, "part", "parts")
+			render())
+		everything.name = "RepairAll"
+		top.add_child(everything)
+	var notice := UiKit.label(_notice, 14, UiKit.LIME)
+	notice.name = "Notice"
+	notice.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(notice)
+	if int(data["credits"]) < 0:
+		_body.add_child(UiKit.label("You owe the team %s for repairs: it comes out of your next prizes, and the shop is closed until then." % _cr(-int(data["credits"])), 14, UiKit.LIME))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	_body.add_child(scroll)
+	var panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 18)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(panel)
+	var grid := _grid(panel, 6)
+	grid.add_theme_constant_override("v_separation", 10)
+	for heading in ["Part", "Condition", "Bill", "Team pays", "You pay", ""]:
+		grid.add_child(UiKit.mono(heading, UiKit.DIM, 10))
+	for part: Dictionary in Career.parts():
+		var id := str(part["id"])
+		var ratio := Career.condition_of(id)
+		var cost := Career.repair_cost(id)
+		var name := UiKit.label(str(part["name"]) + ("  (vital)" if part["fatal"] else ""), 14, UiKit.TEXT if ratio < 1.0 else UiKit.DIM)
+		name.custom_minimum_size = Vector2(230, 0)
+		grid.add_child(name)
+		var state := "Destroyed" if ratio <= 0.0 else ("Like new" if ratio >= 1.0 else "%d%%" % roundi(ratio * 100.0))
+		grid.add_child(UiKit.label(state, 14, UiKit.LIME if ratio <= 0.0 else (UiKit.DIM if ratio >= 1.0 else UiKit.TEXT)))
+		for amount in ([cost["full"], cost["team"], cost["you"]] if ratio < 1.0 else [0, 0, 0]):
+			grid.add_child(UiKit.label(_cr(int(amount)) if ratio < 1.0 else "-", 14, UiKit.TEXT if ratio < 1.0 else UiKit.DIM))
+		var actions := UiKit.hbox(grid, 8)
+		if ratio < 1.0:
+			var fix := UiKit.primary_button(("Rebuild for %s" if ratio <= 0.0 else "Repair for %s") % _cr(int(cost["you"])), _repair.bind(id, str(part["name"])))
+			fix.name = "Repair_" + id
+			fix.disabled = ratio > 0.0 and int(data["credits"]) < int(cost["you"])
+			actions.add_child(fix)
+		if ratio <= 0.0:
+			var swap := UiKit.outline_button("Replace for %s" % _cr(int(cost["replace"])), _replace.bind(id, str(part["name"])))
+			swap.name = "Replace_" + id
+			actions.add_child(swap)
+
+
+func _repair(part_id: String, part_name: String) -> void:
+	var problem := Career.repair(part_id)
+	_notice = problem if problem != "" else "%s repaired to 100%%." % part_name
+	render()
+
+
+func _replace(part_id: String, part_name: String) -> void:
+	var problem := Career.replace(part_id)
+	_notice = problem if problem != "" else "%s replaced with a new one." % part_name
 	render()
 
 
@@ -522,6 +619,7 @@ func _play(fixture: Dictionary) -> void:
 	var t := Career.table()
 	var career := fixture.duplicate()
 	career["roster"] = Career.match_roster(fixture)
+	career["condition"] = (Career.current().get("condition", {}) as Dictionary).duplicate()
 	career["team_names"] = [str(Career.my_team()["name"]), str(Career.team(str(fixture["opponent"]))["name"])]
 	career["title"] = "%s, season %d, match %d" % [Career.league()["name"], int(Career.season()["number"]), int(fixture["index"]) + 1]
 	LaunchConfig.mode = LaunchConfig.PRACTICE

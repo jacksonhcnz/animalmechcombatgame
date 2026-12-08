@@ -15,7 +15,13 @@ extends RefCounted
 ## league on, so the shop grows as you climb, and sells back for part of its price. Your loadout
 ## can only use what you own (the starter's gear is yours from the start).
 ##
-## {"version", "pilot", "mech", "loadout", "owned": {"weapon", "equipment", "perk"}, "credits",
+## Damage carries over: each part's health after a match is kept (`condition`, the lowest it got)
+## and your next match starts with it. Repairs in the garage put a part back to 100%; the cost
+## climbs steeply with the damage (`repairs` in the data), and your team pays its share by your
+## contract. A destroyed part must be rebuilt (a repair) or replaced (a new part, all at your cost)
+## before you can play; for those, the team lends you the credits if you're short.
+##
+## {"version", "pilot", "mech", "loadout", "condition", "owned": {"weapon", "equipment", "perk"}, "credits",
 ##  "earned", "paid_to_team", "spent", "seed",
 ##  "contract": {"team", "seasons", "seasons_left", "team_cut", "signing_bonus", "services"},
 ##  "league", "season": {"number", "schedule": [{"opponent", "map"}], "played": [result...],
@@ -54,6 +60,11 @@ static func _ensure() -> void:
 				_data["owned"] = _gear_of(_data.get("loadout", {}))
 			if not _data.has("spent"):
 				_data["spent"] = 0
+			if not _data.has("condition"):
+				_data["condition"] = {}
+				_data["repairs_paid"] = 0
+			if not (_data.get("contract", {}) as Dictionary).has("repair_share"):
+				_data["contract"]["repair_share"] = float(table()["rookie_contract"].get("repair_share", 0.0))
 			# Careers from before teams moved between leagues: the starting line-ups, with your team
 			# swapped into the league it had reached.
 			if not _data.has("rosters"):
@@ -115,6 +126,8 @@ static func start(pilot: String, mech_id: String, seed: int = -1) -> void:
 		"mech": mech_id,
 		"loadout": Loadout.complete(starter.get("loadout", {}), mech_id),
 		"owned": _gear_of(starter.get("loadout", {})),
+		"condition": {},
+		"repairs_paid": 0,
 		"credits": int(rookie.get("signing_bonus", 0)),
 		"spent": 0,
 		"earned": 0,
@@ -127,6 +140,7 @@ static func start(pilot: String, mech_id: String, seed: int = -1) -> void:
 			"team_cut": float(rookie["team_cut"]),
 			"signing_bonus": int(rookie.get("signing_bonus", 0)),
 			"services": rookie.get("services", []),
+			"repair_share": float(rookie.get("repair_share", 0.0)),
 		},
 		"league": str(t["leagues"][0]["id"]),
 		"seasons_done": [],
@@ -345,7 +359,7 @@ static func payout(won: bool, forfeit: bool = false, stage: String = "") -> Dict
 ## moves the playoffs on), and saves. Returns the result: {"opponent", "map", "won", "rounds":
 ## [ours, theirs], "kills", "deaths", "forfeit", "playoff", "prize", "team_cut", "paid",
 ## "title_bonus"}.
-static func record_result(won: bool, rounds: Array, kills: int, deaths: int, forfeit: bool = false) -> Dictionary:
+static func record_result(won: bool, rounds: Array, kills: int, deaths: int, forfeit: bool = false, wear: Dictionary = {}) -> Dictionary:
 	var fixture := next_fixture()
 	if fixture.is_empty():
 		return {}
@@ -361,6 +375,7 @@ static func record_result(won: bool, rounds: Array, kills: int, deaths: int, for
 	_data["credits"] = int(_data["credits"]) + int(result["paid"])
 	_data["earned"] = int(_data["earned"]) + int(result["paid"])
 	_data["paid_to_team"] = int(_data["paid_to_team"]) + int(result["team_cut"])
+	_add_wear(wear)
 	var s: Dictionary = _data["season"]
 	(s["played"] as Array).append(result)
 	if stage == "":
@@ -792,6 +807,132 @@ static func set_loadout(choice: Dictionary) -> String:
 	return ""
 
 
+## --- Damage and repairs ---
+
+## Your mech's parts that take damage: [{"id", "name", "fatal", "health"}, ...], in its data's order.
+static func parts() -> Array:
+	_ensure()
+	var list: Array = []
+	for part: Dictionary in GameData.get_entry("mechs", str(_data.get("mech", ""))).get("parts", []):
+		if part.has("health") and not part.has("damage_to"):
+			list.append({"id": part["id"], "name": str(part.get("name", part["id"])), "fatal": bool(part.get("fatal", false)), "health": float(part["health"])})
+	return list
+
+
+## A part's health now, as a share of full (1 = like new, 0 = destroyed).
+static func condition_of(part_id: String) -> float:
+	_ensure()
+	return float(_data.get("condition", {}).get(part_id, 1.0))
+
+
+## Your whole mech's health now, weighted by each part's size, as a share of full.
+static func overall_condition() -> float:
+	var now := 0.0
+	var full := 0.0
+	for part: Dictionary in parts():
+		now += condition_of(part["id"]) * float(part["health"])
+		full += float(part["health"])
+	return now / full if full > 0.0 else 1.0
+
+
+## The parts that were destroyed: they must be rebuilt or replaced before your next match.
+static func destroyed_parts() -> Array:
+	var list: Array = []
+	for part: Dictionary in parts():
+		if condition_of(part["id"]) <= 0.0:
+			list.append(part["id"])
+	return list
+
+
+static func can_play() -> bool:
+	return destroyed_parts().is_empty()
+
+
+## Damage from a match: each part keeps the lowest it got to.
+static func _add_wear(wear: Dictionary) -> void:
+	var condition: Dictionary = _data["condition"]
+	for part_id: String in wear:
+		var ratio := clampf(snappedf(float(wear[part_id]), 0.01), 0.0, 1.0)
+		if ratio < condition_of(part_id):
+			condition[part_id] = ratio
+
+
+## What fixing a part costs: {"full" (the whole bill), "team" (your team's share), "you" (your
+## share), "replace" (a new part instead, all yours; destroyed parts only, else 0)}. The bill
+## climbs with the damage: cost_per_health x the part's health x (damage ^ curve), times the
+## league's price level.
+static func repair_cost(part_id: String) -> Dictionary:
+	_ensure()
+	var r: Dictionary = table()["repairs"]
+	var size := 0.0
+	for part: Dictionary in parts():
+		if part["id"] == part_id:
+			size = float(part["health"])
+	var prices := float(r["league_mult"].get(str(_data.get("league", "")), 1.0))
+	var wrecked := float(r["cost_per_health"]) * size * prices
+	var damage := 1.0 - condition_of(part_id)
+	var full := int(round(wrecked * pow(damage, float(r["curve"]))))
+	var team := int(round(full * float(_data["contract"].get("repair_share", 0.0))))
+	var replace := int(round(wrecked * float(r["replace_mult"]))) if damage >= 1.0 else 0
+	return {"full": full, "team": team, "you": full - team, "replace": replace}
+
+
+## Repairs a part to 100%. Returns why not ("" when done): nothing to fix, or not enough credits.
+## A destroyed part is fixed even on credit (the team lends it; you pay it back from prizes).
+static func repair(part_id: String) -> String:
+	_ensure()
+	if condition_of(part_id) >= 1.0:
+		return "It doesn't need repairing."
+	var cost := repair_cost(part_id)
+	if int(_data["credits"]) < int(cost["you"]) and condition_of(part_id) > 0.0:
+		return "You need %d more CR." % (int(cost["you"]) - int(_data["credits"]))
+	_pay_repair(part_id, int(cost["you"]))
+	return ""
+
+
+## Replaces a destroyed part with a new one, all at your cost (on credit if you're short).
+static func replace(part_id: String) -> String:
+	_ensure()
+	if condition_of(part_id) > 0.0:
+		return "Only destroyed parts are replaced."
+	_pay_repair(part_id, int(repair_cost(part_id)["replace"]))
+	return ""
+
+
+static func _pay_repair(part_id: String, amount: int) -> void:
+	_data["credits"] = int(_data["credits"]) - amount
+	_data["repairs_paid"] = int(_data.get("repairs_paid", 0)) + amount
+	(_data["condition"] as Dictionary).erase(part_id)
+	save()
+
+
+## Your share of repairing everything (destroyed parts rebuilt).
+static func repair_all_cost() -> int:
+	var total := 0
+	for part: Dictionary in parts():
+		if condition_of(part["id"]) < 1.0:
+			total += int(repair_cost(part["id"])["you"])
+	return total
+
+
+## Repairs every damaged part you can: destroyed parts first (on credit if need be), then the rest
+## while your credits last, worst first. Returns how many parts were repaired.
+static func repair_all() -> int:
+	var count := 0
+	for part_id in destroyed_parts():
+		if repair(part_id) == "":
+			count += 1
+	var damaged: Array = []
+	for part: Dictionary in parts():
+		if condition_of(part["id"]) < 1.0:
+			damaged.append(part["id"])
+	damaged.sort_custom(func(a: String, b: String) -> bool: return condition_of(a) < condition_of(b))
+	for part_id: String in damaged:
+		if repair(part_id) == "":
+			count += 1
+	return count
+
+
 ## Checks data/career.json. Returns a list of problems, empty if it's fine.
 static func validate() -> Array[String]:
 	var p: Array[String] = []
@@ -817,6 +958,13 @@ static func validate() -> Array[String]:
 				p.append("career.json: starter %s can't use %s '%s'" % [mech_id, slot, wanted.get(slot)])
 		if not Loadout.fits(mech, made):
 			p.append("career.json: starter %s's loadout is too heavy" % mech_id)
+	var repairs: Dictionary = t.get("repairs", {})
+	for key in ["cost_per_health", "curve", "replace_mult", "league_mult"]:
+		if not repairs.has(key):
+			p.append("career.json: repairs needs %s" % key)
+	for entry: Dictionary in t.get("leagues", []):
+		if not (repairs.get("league_mult", {}) as Dictionary).has(str(entry.get("id", ""))):
+			p.append("career.json: repairs.league_mult has no price level for league %s" % entry.get("id", "?"))
 	var shop: Dictionary = t.get("shop", {})
 	if not shop.has("items") or not shop.has("leagues") or not (shop.get("sell_back", -1.0) is float):
 		p.append("career.json: shop needs sell_back, leagues and items")
