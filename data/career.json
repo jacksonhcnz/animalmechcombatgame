@@ -1,5 +1,7 @@
 {
 	"season_matches": 10,
+	"promotion": 2,
+	"relegation": 2,
 	"maps": [
 		"cliff_falls",
 		"crater_town",
@@ -223,6 +225,15 @@
 			"name": "Scrap League",
 			"prize_win": 1000,
 			"prize_loss": 250,
+			"teammates": {
+				"level": "normal",
+				"loadout": {
+					"primary": "machine_gun",
+					"secondary": "rocket_pod",
+					"equipment": "none",
+					"perk": "none"
+				}
+			},
 			"teams": [
 				{
 					"id": "rustbucket",
@@ -383,6 +394,494 @@
 						"secondary": "rocket_pod",
 						"equipment": "none",
 						"perk": "none"
+					}
+				}
+			]
+		},
+		{
+			"id": "regional",
+			"name": "Regional Circuit",
+			"prize_win": 3000,
+			"prize_loss": 600,
+			"teammates": {
+				"level": "normal",
+				"loadout": {
+					"primary": "autocannon",
+					"secondary": "rocket_pod",
+					"equipment": "armor_plating",
+					"perk": "none"
+				}
+			},
+			"teams": [
+				{
+					"id": "brass_talons",
+					"name": "Brass Talons",
+					"color": "#c58b2b",
+					"strength": 0.55,
+					"level": "normal",
+					"mechs": [
+						"velociraptor",
+						"velociraptor",
+						"velociraptor"
+					],
+					"pilots": [
+						"Torque",
+						"Ratchet",
+						"Gauge"
+					],
+					"loadout": {
+						"primary": "autocannon",
+						"secondary": "shotgun",
+						"equipment": "smoke_screen",
+						"perk": "sprinter"
+					}
+				},
+				{
+					"id": "stormfront",
+					"name": "Stormfront Aero",
+					"color": "#5c7cfa",
+					"strength": 0.5,
+					"level": "normal",
+					"mechs": [
+						"pterodactyl",
+						"pterodactyl",
+						"pterodactyl"
+					],
+					"pilots": [
+						"Squall",
+						"Nimbus",
+						"Gust"
+					],
+					"loadout": {
+						"primary": "machine_gun",
+						"secondary": "rocket_pod",
+						"equipment": "none",
+						"perk": "none"
+					}
+				},
+				{
+					"id": "granite_guard",
+					"name": "Granite Guard",
+					"color": "#7d7f7d",
+					"strength": 0.6,
+					"level": "normal",
+					"mechs": [
+						"lion",
+						"lion",
+						"lion"
+					],
+					"pilots": [
+						"Slab",
+						"Quarry",
+						"Basalt"
+					],
+					"loadout": {
+						"primary": "autocannon",
+						"secondary": "grenade_launcher",
+						"equipment": "armor_plating",
+						"perk": "hardened"
+					}
+				},
+				{
+					"id": "redline",
+					"name": "Redline Racers",
+					"color": "#e03131",
+					"strength": 0.45,
+					"level": "normal",
+					"mechs": [
+						"velociraptor",
+						"pterodactyl",
+						"velociraptor"
+					],
+					"pilots": [
+						"Nitro",
+						"Apex",
+						"Drift"
+					],
+					"loadout": {
+						"primary": "rocket_pod",
+						"secondary": "machine_gun",
+						"equipment": "smoke_screen",
+						"perk": "none"
+					}
+				},
+				{
+					"id": "copperhead",
+					"name": "Copperhead Company",
+					"color": "#b87333",
+					"strength": 0.5,
+					"level": "normal",
+					"mechs": [
+						"lion",
+						"velociraptor",
+						"lion"
+					],
+					"pilots": [
+						"Viper",
+						"Adder",
+						"Mamba"
+					],
+					"loadout": {
+						"primary": "autocannon",
+						"secondary": "rocket_pod",
+						"equipment": "flares",
+						"perk": "none"
+					}
+				},
+				{
+					"id": "dune_runners",
+					"name": "Dune Runners",
+					"color": "#d9a441",
+					"strength": 0.4,
+					"level": "normal",
+					"mechs": [
+						"velociraptor",
+						"lion",
+						"velociraptor"
+					],
+					"pilots": [
+						"Sirocco",
+						"Mirage",
+						"Oasis"
+					],
+					"loadout": {
+						"primary": "shotgun",
+						"secondary": "grenade_launcher",
+						"equipment": "booster",
+						"perk": "none"
+					}
+				},
+				{
+					"id": "thunderhead",
+					"name": "Thunderhead",
+					"color": "#4c6ef5",
+					"strength": 0.35,
+					"level": "normal",
+					"mechs": [
+						"pterodactyl",
+						"lion",
+						"pterodactyl"
+					],
+					"pilots": [
+						"Bolt",
+						"Rumble",
+						"Static"
+					],
+					"loadout": {
+						"primary": "machine_gun",
+						"secondary": "lockon_rockets",
+						"equipment": "none",
+						"perk": "none"
+					}
+				}
+			]
+		},
+		{
+			"id": "pro",
+			"name": "Pro Division",
+			"prize_win": 8000,
+			"prize_loss": 1500,
+			"teammates": {
+				"level": "hard",
+				"loadout": {
+					"primary": "autocannon",
+					"secondary": "lockon_rockets",
+					"equipment": "armor_plating",
+					"perk": "none"
+				}
+			},
+			"teams": [
+				{
+					"id": "apex",
+					"name": "Apex Predators",
+					"color": "#2f9e44",
+					"strength": 0.6,
+					"level": "hard",
+					"mechs": [
+						"velociraptor",
+						"velociraptor",
+						"velociraptor"
+					],
+					"pilots": [
+						"Raptor",
+						"Talon",
+						"Claw"
+					],
+					"loadout": {
+						"primary": "autocannon",
+						"secondary": "lockon_rockets",
+						"equipment": "booster",
+						"perk": "sprinter"
+					}
+				},
+				{
+					"id": "black_kite",
+					"name": "Black Kite Squadron",
+					"color": "#343a40",
+					"strength": 0.55,
+					"level": "hard",
+					"mechs": [
+						"pterodactyl",
+						"pterodactyl",
+						"pterodactyl"
+					],
+					"pilots": [
+						"Kestrel",
+						"Merlin",
+						"Hobby"
+					],
+					"loadout": {
+						"primary": "laser_rockets",
+						"secondary": "machine_gun",
+						"equipment": "flares",
+						"perk": "none"
+					}
+				},
+				{
+					"id": "titan_forge",
+					"name": "Titan Forge",
+					"color": "#868e96",
+					"strength": 0.6,
+					"level": "hard",
+					"mechs": [
+						"lion",
+						"lion",
+						"lion"
+					],
+					"pilots": [
+						"Colossus",
+						"Atlas",
+						"Hyperion"
+					],
+					"loadout": {
+						"primary": "grenade_launcher",
+						"secondary": "rocket_pod",
+						"equipment": "armor_plating",
+						"perk": "hardened"
+					}
+				},
+				{
+					"id": "vortex",
+					"name": "Vortex Dynamics",
+					"color": "#7048e8",
+					"strength": 0.5,
+					"level": "hard",
+					"mechs": [
+						"lion",
+						"velociraptor",
+						"pterodactyl"
+					],
+					"pilots": [
+						"Cyclone",
+						"Eddy",
+						"Spiral"
+					],
+					"loadout": {
+						"primary": "autocannon",
+						"secondary": "laser_rockets",
+						"equipment": "smoke_screen",
+						"perk": "sharpshooter"
+					}
+				},
+				{
+					"id": "obsidian",
+					"name": "Obsidian Order",
+					"color": "#212529",
+					"strength": 0.45,
+					"level": "hard",
+					"mechs": [
+						"velociraptor",
+						"lion",
+						"velociraptor"
+					],
+					"pilots": [
+						"Shard",
+						"Onyx",
+						"Flint"
+					],
+					"loadout": {
+						"primary": "shotgun",
+						"secondary": "side_blades",
+						"equipment": "armor_plating",
+						"perk": "none"
+					}
+				},
+				{
+					"id": "sabretooth",
+					"name": "Sabretooth Union",
+					"color": "#f08c00",
+					"strength": 0.45,
+					"level": "hard",
+					"mechs": [
+						"lion",
+						"lion",
+						"velociraptor"
+					],
+					"pilots": [
+						"Smilodon",
+						"Tusk",
+						"Fang"
+					],
+					"loadout": {
+						"primary": "aa_gun",
+						"secondary": "rocket_pod",
+						"equipment": "targeting_computer",
+						"perk": "none"
+					}
+				},
+				{
+					"id": "zenith",
+					"name": "Zenith Wing",
+					"color": "#15aabf",
+					"strength": 0.4,
+					"level": "hard",
+					"mechs": [
+						"pterodactyl",
+						"pterodactyl",
+						"velociraptor"
+					],
+					"pilots": [
+						"Summit",
+						"Crest",
+						"Peak"
+					],
+					"loadout": {
+						"primary": "lockon_rockets",
+						"secondary": "aa_gun",
+						"equipment": "flares",
+						"perk": "none"
+					}
+				}
+			]
+		},
+		{
+			"id": "championship",
+			"name": "Championship",
+			"prize_win": 20000,
+			"prize_loss": 4000,
+			"teammates": {
+				"level": "hard",
+				"loadout": {
+					"primary": "laser_rockets",
+					"secondary": "lockon_rockets",
+					"equipment": "armor_plating",
+					"perk": "hardened"
+				}
+			},
+			"teams": [
+				{
+					"id": "iron_crown",
+					"name": "Iron Crown",
+					"color": "#ffd43b",
+					"strength": 0.65,
+					"level": "hard",
+					"mechs": [
+						"lion",
+						"lion",
+						"lion"
+					],
+					"pilots": [
+						"Regent",
+						"Sovereign",
+						"Crown"
+					],
+					"loadout": {
+						"primary": "ion_cannon",
+						"secondary": "ion_cannon",
+						"equipment": "armor_plating",
+						"perk": "hardened"
+					}
+				},
+				{
+					"id": "starfall",
+					"name": "Starfall",
+					"color": "#748ffc",
+					"strength": 0.6,
+					"level": "hard",
+					"mechs": [
+						"pterodactyl",
+						"pterodactyl",
+						"pterodactyl"
+					],
+					"pilots": [
+						"Comet",
+						"Meteor",
+						"Nova"
+					],
+					"loadout": {
+						"primary": "laser_rockets",
+						"secondary": "lockon_rockets",
+						"equipment": "flares",
+						"perk": "sharpshooter"
+					}
+				},
+				{
+					"id": "leviathan",
+					"name": "Leviathan Works",
+					"color": "#1864ab",
+					"strength": 0.55,
+					"level": "hard",
+					"mechs": [
+						"lion",
+						"lion",
+						"velociraptor"
+					],
+					"pilots": [
+						"Kraken",
+						"Tide",
+						"Abyss"
+					],
+					"loadout": {
+						"primary": "grenade_launcher",
+						"secondary": "rocket_pod",
+						"equipment": "armor_plating",
+						"perk": "hardened"
+					}
+				},
+				{
+					"id": "eclipse",
+					"name": "Eclipse",
+					"color": "#495057",
+					"strength": 0.55,
+					"level": "hard",
+					"mechs": [
+						"velociraptor",
+						"velociraptor",
+						"velociraptor"
+					],
+					"pilots": [
+						"Umbra",
+						"Penumbra",
+						"Corona"
+					],
+					"loadout": {
+						"primary": "autocannon",
+						"secondary": "lockon_rockets",
+						"equipment": "targeting_computer",
+						"perk": "sprinter"
+					}
+				},
+				{
+					"id": "monarchs",
+					"name": "The Monarchs",
+					"color": "#c2255c",
+					"strength": 0.5,
+					"level": "hard",
+					"mechs": [
+						"lion",
+						"velociraptor",
+						"pterodactyl"
+					],
+					"pilots": [
+						"Duke",
+						"Baron",
+						"Count"
+					],
+					"loadout": {
+						"primary": "energy_shield",
+						"secondary": "autocannon",
+						"equipment": "smoke_screen",
+						"perk": "sharpshooter"
 					}
 				}
 			]

@@ -222,16 +222,30 @@ func _season_summary(parent: Control) -> void:
 	for result: Dictionary in season["played"]:
 		earned += int(result.get("paid", 0))
 	var mine: Dictionary = season["standings"].get(Career.my_team_id(), {"w": 0, "l": 0})
-	box.add_child(UiKit.mono("Season %d complete" % int(season["number"])))
-	box.add_child(UiKit.heading("Finished %s" % _ordinal(Career.position()), 30))
+	var outcome := Career.season_outcome()
+	var index := Career.league_index()
+	var next_league: Dictionary = Career.leagues()[index + (1 if outcome == "up" else (-1 if outcome == "down" else 0))]
+	box.add_child(UiKit.mono("Season %d complete" % int(season["number"]), UiKit.LIME if outcome == "up" else UiKit.DIM))
+	var headline := "Finished %s" % _ordinal(Career.position())
+	match outcome:
+		"up":
+			headline += ": promoted!"
+		"down":
+			headline += ": relegated"
+	box.add_child(UiKit.heading(headline, 30))
 	box.add_child(UiKit.label("%s, %s. You earned %s this season." % [_count(int(mine["w"]), "win", "wins"), _count(int(mine["l"]), "loss", "losses"), _cr(earned)], 14, UiKit.DIM))
-	var left := int(Career.current()["contract"]["seasons_left"]) - 1
-	var note := UiKit.label("Promotion, relegation and offers from other teams arrive in a later version. For now each season is played in the %s." % Career.league()["name"], 13, UiKit.DIM)
+	var what: String = {
+		"up": "Next season you're in the %s: tougher teams, bigger prizes (%s a win), better teammates and new gear in the shop." % [next_league["name"], _cr(int(next_league["prize_win"]))],
+		"down": "Next season you drop to the %s: easier teams, smaller prizes (%s a win). Finish in the top %d to come back up." % [next_league["name"], _cr(int(next_league["prize_win"])), int(Career.table()["promotion"])],
+		"stay": "Next season you stay in the %s." % next_league["name"],
+	}[outcome]
+	var note := UiKit.label(what, 13, UiKit.DIM)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(note)
+	var left := int(Career.current()["contract"]["seasons_left"]) - 1
 	UiKit.spacer(box)
 	if left > 0:
-		var next := UiKit.primary_button("Start season %d" % (int(season["number"]) + 1), func() -> void:
+		var next := UiKit.primary_button("Start season %d in the %s" % [int(season["number"]) + 1, next_league["name"]], func() -> void:
 			Career.finish_season()
 			render())
 		next.name = "NextSeason"
@@ -252,8 +266,9 @@ func _league_table(parent: Control) -> void:
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 8)
 	box.add_child(UiKit.mono("%s table" % Career.league()["name"], UiKit.DIM, 11))
-	var grid := _grid(box, 4)
-	for heading in ["#", "Team", "W", "L"]:
+	var grid := _grid(box, 5)
+	grid.add_theme_constant_override("h_separation", 16)
+	for heading in ["#", "Team", "W", "L", ""]:
 		grid.add_child(UiKit.mono(heading, UiKit.DIM, 10))
 	var rows := Career.standings()
 	for i in rows.size():
@@ -264,6 +279,13 @@ func _league_table(parent: Control) -> void:
 		grid.add_child(name)
 		grid.add_child(UiKit.label(str(rows[i]["w"]), 14, color))
 		grid.add_child(UiKit.label(str(rows[i]["l"]), 14, color))
+		# The places that go up or down a league at the end of the season.
+		var zone := Career.outcome_for(i + 1)
+		grid.add_child(UiKit.mono({"up": "Up", "down": "Down", "stay": ""}[zone], UiKit.LIME if zone == "up" else UiKit.DIM, 10))
+	var t := Career.table()
+	var key := UiKit.label("Top %d go up a league, bottom %d go down." % [int(t["promotion"]), int(t["relegation"])], 12, UiKit.DIM)
+	key.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(key)
 
 
 const SLOT_KINDS := {"primary": "weapon", "secondary": "weapon", "equipment": "equipment", "perk": "perk"}

@@ -42,6 +42,8 @@ func _run() -> void:
 	_fresh()
 	_shop()
 	_fresh()
+	_leagues()
+	_fresh()
 	_old_save()
 	_fresh()
 	await _session()
@@ -136,11 +138,14 @@ func _seasons() -> void:
 	var done: Dictionary = data["seasons_done"][0]
 	_check(int(done["w"]) == 9 and int(done["l"]) == 1 and int(done["position"]) == 1 and int(done["earned"]) == 600 * 9, "season 1 is filed: 9-1, 1st, 5,400 CR")
 	_check(int(data["contract"]["seasons_left"]) == 2 and not Career.contract_expired(), "the contract has 2 seasons left")
+	_check(data["league"] == "regional" and done["moved"] == "up" and done["league"] == "scrap", "1st place: promoted to the Regional Circuit")
 	for season in 2:
 		while not Career.season_over():
 			Career.record_result(false, [0, 3], 0, 3)
 		Career.finish_season()
 	_check(Career.contract_expired(), "after 3 seasons the contract has run out")
+	_check(Career.current()["seasons_done"][1]["moved"] == "down" and Career.current()["league"] == "scrap", "losing every match drops you back to the Scrap League")
+	_check(Career.current()["seasons_done"][2]["moved"] == "stay", "and the bottom league has no further to fall")
 	Career.renew()
 	_check(int(Career.current()["contract"]["seasons_left"]) == 3, "re-signing gives 3 more seasons")
 	Career.retire()
@@ -175,6 +180,44 @@ func _shop() -> void:
 	var before := int(Career.current()["credits"])
 	_check(Career.sell("weapon", "autocannon") == "" and int(Career.current()["credits"]) == before + 1250 and not Career.owns("weapon", "autocannon"), "selling gives back half the price")
 	_check(Career.sell("weapon", "autocannon") == "You don't own it.", "and it's gone")
+	Career.retire()
+
+
+func _leagues() -> void:
+	Career.start("Vex", "lion", 21)
+	var t := Career.table()
+	_check(Career.leagues().map(func(l: Dictionary) -> String: return l["id"]) == ["scrap", "regional", "pro", "championship"], "four leagues, Scrap League to Championship")
+	_check(Career.outcome_for(1) == "up" and Career.outcome_for(2) == "up" and Career.outcome_for(3) == "stay" and Career.outcome_for(7) == "stay" and Career.outcome_for(8) == "stay", "in the Scrap League the top two go up and nobody goes down")
+	var regional_gun := {}
+	for item: Dictionary in Career.shop_items():
+		if item["id"] == "aa_gun":
+			regional_gun = item
+	_check(not regional_gun["unlocked"], "Regional Circuit gear is locked in the Scrap League")
+	while not Career.season_over():
+		Career.record_result(true, [3, 0], 1, 0)
+	Career.finish_season()
+	_check(Career.league()["name"] == "Regional Circuit" and Career.payout(true)["prize"] == 3000, "promoted: Regional Circuit prizes (3,000 CR a win)")
+	var opponents := {}
+	for fixture: Dictionary in Career.season()["schedule"]:
+		opponents[fixture["opponent"]] = true
+	_check(opponents.has("granite_guard") and not opponents.has("rustbucket"), "against the Regional Circuit's teams")
+	var roster := Career.match_roster(Career.next_fixture())
+	_check(roster[0]["loadout"]["equipment"] == "armor_plating" and roster[0]["level"] == "normal", "your teammates are kitted out for the league")
+	for item: Dictionary in Career.shop_items():
+		if item["id"] == "aa_gun":
+			regional_gun = item
+	_check(regional_gun["unlocked"], "and the shop sells the Regional Circuit's gear")
+	_check(Career.outcome_for(7) == "down" and Career.outcome_for(8) == "down" and Career.outcome_for(6) == "stay", "here the bottom two go down")
+	Career.current()["league"] = "championship"
+	Career.current()["season"] = Career._new_season(5)
+	_check((Career.season()["standings"] as Dictionary).size() == 6 and (Career.season()["schedule"] as Array).size() == 10, "the Championship: 6 teams, still 10 matches")
+	Career.record_result(true, [3, 0], 0, 0)
+	var wins := 0
+	for id: String in Career.season()["standings"]:
+		wins += int(Career.season()["standings"][id]["w"])
+	_check(wins == 3, "with the other four teams playing each other (two games a round)")
+	_check(Career.outcome_for(1) == "stay" and Career.outcome_for(5) == "down", "no promotion from the top league, but the bottom two go down")
+	_check(Career.match_roster(Career.next_fixture())[0]["level"] == "hard" and Career.payout(true)["prize"] == 20000, "Championship teammates fly hard, and a win pays 20,000 CR")
 	Career.retire()
 
 

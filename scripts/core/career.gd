@@ -7,7 +7,9 @@ extends RefCounted
 ## A career is a run of seasons of `season_matches` matches each. Every match is a 3v3 against
 ## another team in your league; the other teams play each other too (worked out, not played), and
 ## the league table counts wins and losses. Every prize is split by your contract: the team takes
-## its cut, the rest is yours.
+## its cut, the rest is yours. At the end of a season the top `promotion` teams go up a league and
+## the bottom `relegation` teams go down (your team moves; the other teams stay in their leagues),
+## so the prizes, the other teams and your teammates' skill and gear change with the league.
 ##
 ## Credits buy guns, equipment and perks in the shop (`shop` in the data): each is sold from a
 ## league on, so the shop grows as you climb, and sells back for part of its price. Your loadout
@@ -208,9 +210,11 @@ static func next_fixture() -> Dictionary:
 ## and the opposing team on team 2. [{"name", "mech", "team", "level", "loadout"}, ...]
 static func match_roster(fixture: Dictionary) -> Array:
 	var mine := my_team()
+	# Your teammates fly and are kitted out for the league you're in.
+	var support: Dictionary = league().get("teammates", {})
 	var roster: Array = []
 	for mate: Dictionary in mine.get("teammates", []):
-		roster.append({"name": mate["name"], "mech": mate["mech"], "team": 1, "level": str(mine.get("level", "normal")), "loadout": mine.get("loadout", {})})
+		roster.append({"name": mate["name"], "mech": mate["mech"], "team": 1, "level": str(support.get("level", mine.get("level", "normal"))), "loadout": support.get("loadout", mine.get("loadout", {}))})
 	var them := team(str(fixture.get("opponent", "")))
 	var mechs: Array = them.get("mechs", [])
 	var pilots: Array = them.get("pilots", [])
@@ -313,8 +317,40 @@ static func contract_expired() -> bool:
 	return int(_data.get("contract", {}).get("seasons_left", 0)) <= 0
 
 
-## After the last match of a season: files the season's summary, counts down the contract and
-## starts the next season (if the contract still runs).
+static func leagues() -> Array:
+	return table()["leagues"]
+
+
+static func league_index(league_id: String = "") -> int:
+	_ensure()
+	if league_id == "":
+		league_id = str(_data.get("league", ""))
+	for i in leagues().size():
+		if leagues()[i]["id"] == league_id:
+			return i
+	return 0
+
+
+## Where a place in the table leaves your team: "up" (promoted), "down" (relegated) or "stay".
+## The top league has no promotion and the bottom one no relegation.
+static func outcome_for(place: int) -> String:
+	var t := table()
+	var index := league_index()
+	var teams := (league()["teams"] as Array).size() + 1
+	if place <= int(t.get("promotion", 0)) and index < leagues().size() - 1:
+		return "up"
+	if place > teams - int(t.get("relegation", 0)) and index > 0:
+		return "down"
+	return "stay"
+
+
+## Where the season (as the table stands) leaves your team, as outcome_for.
+static func season_outcome() -> String:
+	return outcome_for(position())
+
+
+## After the last match of a season: files the season's summary, moves your team up or down a
+## league by its place in the table, counts down the contract and starts the next season.
 static func finish_season() -> void:
 	if not season_over():
 		return
@@ -323,7 +359,11 @@ static func finish_season() -> void:
 	var earned := 0
 	for result: Dictionary in s["played"]:
 		earned += int(result.get("paid", 0))
-	(_data["seasons_done"] as Array).append({"number": int(s["number"]), "position": position(), "w": int(mine["w"]), "l": int(mine["l"]), "earned": earned})
+	var moved := season_outcome()
+	var from := str(_data["league"])
+	(_data["seasons_done"] as Array).append({"number": int(s["number"]), "league": from, "position": position(), "w": int(mine["w"]), "l": int(mine["l"]), "earned": earned, "moved": moved})
+	if moved != "stay":
+		_data["league"] = str(leagues()[league_index() + (1 if moved == "up" else -1)]["id"])
 	var contract: Dictionary = _data["contract"]
 	contract["seasons_left"] = maxi(0, int(contract["seasons_left"]) - 1)
 	_data["season"] = _new_season(int(s["number"]) + 1)
@@ -561,4 +601,30 @@ static func validate() -> Array[String]:
 				p.append("career.json: team %s uses unknown mech '%s'" % [id, mech_id])
 		if not (GameData.ai_table()["levels"] as Dictionary).has(str(entry.get("level", ""))):
 			p.append("career.json: team %s has unknown level '%s'" % [id, entry.get("level", "")])
+		for mech_id in mechs:
+			p.append_array(_check_loadout("team %s" % id, str(mech_id), entry.get("loadout", {})))
+	var mates: Array = t.get("player_team", {}).get("teammates", [])
+	for entry: Dictionary in t.get("leagues", []):
+		var support: Dictionary = entry.get("teammates", {})
+		if support.is_empty():
+			continue
+		if not (GameData.ai_table()["levels"] as Dictionary).has(str(support.get("level", ""))):
+			p.append("career.json: league %s teammates have unknown level '%s'" % [entry.get("id", "?"), support.get("level", "")])
+		for mate: Dictionary in mates:
+			p.append_array(_check_loadout("league %s teammates" % entry.get("id", "?"), str(mate.get("mech", "")), support.get("loadout", {})))
+	return p
+
+
+## Problems with a loadout on a mech: a slot it can't take, or too heavy.
+static func _check_loadout(what: String, mech_id: String, wanted: Dictionary) -> Array[String]:
+	var p: Array[String] = []
+	var mech := GameData.get_entry("mechs", mech_id)
+	if mech.is_empty():
+		return p
+	var made := Loadout.complete(wanted, mech_id)
+	for slot in Loadout.SLOTS:
+		if made[slot] != wanted.get(slot):
+			p.append("career.json: %s: the %s can't use %s '%s'" % [what, mech_id, slot, wanted.get(slot)])
+	if not Loadout.fits(mech, made):
+		p.append("career.json: %s: too heavy for the %s" % [what, mech_id])
 	return p

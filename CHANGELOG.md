@@ -2,6 +2,15 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.29.0
+
+- **Story mode: promotion and relegation.** At the end of each season the top two teams go up a league and the bottom two go down.
+  - Four leagues: Scrap League (easy pilots, 1,000 CR a win), Regional Circuit (normal pilots, 3,000 CR), Pro Division (hard pilots, 8,000 CR) and the Championship (hard pilots with the best gear, 20,000 CR, six teams). Losses pay 250, 600, 1,500 and 4,000 CR.
+  - 19 new teams across the three higher leagues, each with its own pilots, mechs, colours and gear, from the all-Pterodactyl Stormfront Aero to the Ion Cannon Lions of the Iron Crown.
+  - Your teammates' skill and gear go up with the league (hard pilots with lock-on rockets and armour in the Pro Division).
+  - The league table marks the places that go up and down, and the season summary says where you're headed. Each league's shop gear unlocks when you get there.
+- Plays online with 0.26.x to 0.28.x: story mode is offline only.
+
 ## 0.28.0
 
 - **Story mode: the shop.** Open shop in the team garage to buy guns, equipment and perks with the credits you earn.
