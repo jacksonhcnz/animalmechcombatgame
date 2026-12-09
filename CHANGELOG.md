@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.40.2
+
+- **Story mode: no "Choose your mech" prompt between rounds.** You fly the mech you own, so the break now shows only the round result.
+- **F3 now shows where each frame's time goes:** game logic, physics, drawing on the processor and on the graphics card, draw calls, shots in the air, sounds playing, flyers airborne, and your graphics card's name. It's for tracking down the slowdown in fights with flying mechs.
+- Plays online with 0.26.x to 0.40.1.
+
 ## 0.40.1
 
 - **Fixed: a crash when choosing a custom colour while painting.** Picking a colour in the colour picker, or clicking out of it, closed the game. It now closes the picker and applies the colour.

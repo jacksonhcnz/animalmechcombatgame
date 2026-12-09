@@ -63,6 +63,18 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(session.can_choose(), "a swap is allowed between rounds")
+	_check(session.hud._message_label.text.contains("Choose your mech"), "the break asks for a mech choice")
+	# Story mode flies the mech you own: the break says nothing about choosing one.
+	session.career = true
+	session._update_hud(0.016)
+	_check(not session.hud._message_label.text.contains("Choose your mech"), "story mode's break doesn't ask for a mech")
+	session.career = false
+	session._update_hud(0.016)
+	scene.hud.toggle_debug()
+	await process_frame
+	await process_frame
+	_check(scene.hud._debug_label.text.contains("Draws") and scene.hud._debug_label.text.contains("Flyers up"), "F3 shows where the frame time goes")
+	scene.hud.toggle_debug()
 	_check(scene._choice.is_open(), "the choice panel opens between rounds")
 	_check(scene._choice.picked_slot() == -1, "between rounds no loadout starts picked")
 	_check(not scene._choice.can_ready(), "and Ready waits until one is")

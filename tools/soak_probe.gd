@@ -2,11 +2,14 @@ extends SceneTree
 ## Plays a long 3v3 practice match and prints, every 30 s of game time, what might grow over
 ## time: nodes, objects, memory, per-frame cost, which node types pile up in the match, and (when
 ## rendering) draw calls and sounds playing. Run with:
-##   godot --headless --path . --fixed-fps 60 --script tools/soak_probe.gd -- [minutes] [map]
+##   godot --headless --path . --fixed-fps 60 --script tools/soak_probe.gd -- [minutes] [map] [bot mech]
 ## or rendered as the browser game is (Compatibility renderer):
 ##   xvfb-run -a godot --path . --rendering-method gl_compatibility --fixed-fps 60 --script tools/soak_probe.gd -- [minutes]
 
 var _minutes := 8.0
+## Optional third argument: every bot flies this mech (as a story-mode roster), e.g. pterodactyl,
+## or "lion/pterodactyl": your side's mech (carrying AA guns) / the other side's.
+var _all_mech := ""
 
 
 func _initialize() -> void:
@@ -15,6 +18,8 @@ func _initialize() -> void:
 		_minutes = float(args[0])
 	if args.size() > 1:
 		LaunchConfig.map = args[1]
+	if args.size() > 2:
+		_all_mech = args[2]
 	_run()
 
 
@@ -36,6 +41,16 @@ func _run() -> void:
 	LaunchConfig.mech_id = "lion"
 	LaunchConfig.player_name = "Soak"
 	LaunchConfig.loadout = {}
+	if _all_mech != "":
+		var roster := []
+		# "lion/pterodactyl": your side flies the first (with AA guns), theirs the second.
+		var sides := _all_mech.split("/")
+		for i in 5:
+			var mech_id := sides[0] if i < 2 or sides.size() == 1 else sides[1]
+			var aa := sides.size() > 1 and i < 2
+			roster.append({"name": "Bot %d" % i, "mech": mech_id, "team": 1 if i < 2 else 2, "loadout": {"primary": "aa_gun" if aa else "machine_gun", "secondary": "lockon_rockets" if aa else "rocket_pod"}})
+		LaunchConfig.mech_id = sides[0]
+		LaunchConfig.career = {"roster": roster}
 	var scene := MatchScene.new()
 	root.add_child(scene)
 	for i in 120:

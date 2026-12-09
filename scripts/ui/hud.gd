@@ -233,6 +233,8 @@ func crosshair_visible() -> bool:
 func toggle_debug() -> void:
 	debug_visible = not debug_visible
 	_debug_label.visible = debug_visible
+	# The GPU's time per frame is only measured while the overlay is up.
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), debug_visible)
 
 
 func _process(delta: float) -> void:
@@ -284,12 +286,47 @@ func _process(delta: float) -> void:
 			if gear != "":
 				_rack.footer = (_rack.footer + "\n" + gear).strip_edges()
 	if debug_visible:
-		_debug_label.text = "DEBUG (developer overlay)\nFPS %d\nBalance version %d\nTeam %d\n%s" % [
+		_debug_label.text = "DEBUG (developer overlay)\nFPS %d\n%s\nBalance version %d\nTeam %d\n%s" % [
 			Engine.get_frames_per_second(),
+			_perf_text(),
 			GameData.balance_version(),
 			_mech.team,
 			_debug_extra,
 		]
+
+
+## Where each frame's time goes, for tracking down slowdowns: game logic, physics, drawing on
+## the processor and the graphics card, and how much is being drawn and played.
+func _perf_text() -> String:
+	var rid := get_viewport().get_viewport_rid()
+	var tree := get_tree()
+	var flyers := 0
+	for node in tree.get_nodes_in_group("mechs"):
+		var mech := node as Mech
+		if mech != null and mech.is_flying() and not mech.landed and not mech.is_dead():
+			flyers += 1
+	var shots := tree.get_nodes_in_group("guided_shots").size()
+	var all_shots := 0
+	var sounds := 0
+	var arena := _mech.get_parent()
+	if arena != null:
+		for child in arena.get_children():
+			if child is Projectile:
+				all_shots += 1
+			elif child is AudioStreamPlayer3D and (child as AudioStreamPlayer3D).playing:
+				sounds += 1
+	return "Logic %.1f ms  Physics %.1f ms\nDraw CPU %.1f ms  GPU %.1f ms\nDraws %d  Objects %d  Tris %dk\nShots %d (guided %d)  Sounds %d  Flyers up %d\nNodes %d  %s" % [
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		RenderingServer.viewport_get_measured_render_time_cpu(rid),
+		RenderingServer.viewport_get_measured_render_time_gpu(rid),
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0),
+		all_shots, shots, sounds, flyers,
+		Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+		RenderingServer.get_video_adapter_name(),
+	]
 
 
 ## Turns a point on the screen into the HUD's own coordinates (the HUD may be scaled about the middle).

@@ -2129,12 +2129,13 @@ func _update_hud(delta: float) -> void:
 				message = "Waiting for an opponent\n%d / %d pilots" % [_pilot_total(), max_players]
 		Phase.COUNTDOWN:
 			var count := str(ceili(_phase_left)) if is_server else "Get ready"
-			if rules.is_round_match() and round_number == 1:
+			if rules.is_round_match() and round_number == 1 and not career:
 				message = "Choose your mech and loadout"
 			else:
 				message = "Round %d\n%s" % [round_number, count] if rules.is_round_match() else count
 		Phase.ROUND_OVER:
-			message = "%s\nChoose your mech for the next round" % result_text
+			# Story mode flies the mech you own, so there's nothing to choose between rounds.
+			message = result_text if career else "%s\nChoose your mech for the next round" % result_text
 		Phase.FINISHED:
 			message = "%s\n%s" % [result_text, "Back to the team garage shortly" if career else "Next match shortly"]
 	if phase == Phase.ACTIVE and local_mech == null and rules != null and rules.is_round_match():
