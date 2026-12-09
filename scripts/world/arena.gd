@@ -40,6 +40,33 @@ static func add_environment(parent: Node3D) -> void:
 	parent.add_child(sun)
 
 
+## Story mode's weather on a built world: "night" (a dark sky, a low blue moon, little ambient
+## light) or "fog" (grey haze that closes in from 40 m to 260 m).
+static func apply_weather(parent: Node3D, weather: String) -> void:
+	for node in parent.get_children():
+		if node is WorldEnvironment:
+			var environment: Environment = (node as WorldEnvironment).environment
+			match weather:
+				"night":
+					environment.background_color = Color("#0c1220")
+					environment.ambient_light_color = Color("#3a4a6a")
+					environment.ambient_light_energy = 0.35
+					if environment.fog_enabled:
+						environment.fog_light_color = environment.background_color
+				"fog":
+					environment.background_color = Color("#b4bcc2")
+					environment.fog_enabled = true
+					environment.fog_mode = Environment.FOG_MODE_DEPTH
+					environment.fog_light_color = Color("#b4bcc2")
+					environment.fog_density = 1.0
+					environment.fog_depth_begin = 40.0
+					environment.fog_depth_end = 260.0
+					environment.fog_sky_affect = 1.0
+		elif node is DirectionalLight3D and weather == "night":
+			(node as DirectionalLight3D).light_energy = 0.18
+			(node as DirectionalLight3D).light_color = Color("#9fb4ff")
+
+
 static func _scatter(parent: Node3D, half: float, block_count: int, keep_clear: Array[Rect2], seed_value: int) -> void:
 	# Walls around the field, so nothing wanders off the edge.
 	var wall_color := Color("#5d6b5a")

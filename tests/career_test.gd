@@ -60,6 +60,8 @@ func _run() -> void:
 	_fresh()
 	await _teammates()
 	_fresh()
+	await _events()
+	_fresh()
 	_old_save()
 	_fresh()
 	await _session()
@@ -762,6 +764,138 @@ func _teammates() -> void:
 	Career.current()["offers"] = [Career._offer("ironhide", false, RandomNumberGenerator.new())]
 	Career.sign(0)
 	_check(Career.teammates()[0]["name"] == Career.team("ironhide")["pilots"][0] and int(Career.teammates()[0]["chemistry"]) == 0, "a new team: its pilots, and chemistry starts over")
+	Career.retire()
+
+
+func _events() -> void:
+	Career.start("Vex", "lion", 97)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	# An injury: a stand-in flies until the teammate is back.
+	Career.current()["event"] = Career._make_event("injury", rng)
+	var hurt := str(Career.event()["name"])
+	var out := int(Career.event()["matches"])
+	var names: Array = []
+	for mate: Dictionary in Career.teammates():
+		names.append(mate["name"])
+	_check(not names.has(hurt) and names.has(Career.event()["stand_in"]), "an injured teammate's seat goes to a stand-in")
+	_check(Career.match_roster(Career.next_fixture())[0]["name"] != hurt and Career.match_roster(Career.next_fixture())[1]["name"] != hurt, "who flies the match")
+	for i in out:
+		Career.current()["event"] = {}
+		Career.record_result(true, [3, 0], 0, 0)
+		Career.current()["week"] = {}
+	names = []
+	for mate: Dictionary in Career.teammates():
+		names.append(mate["name"])
+	_check(names.has(hurt), "back after %d matches" % out)
+	# A sponsor's challenge.
+	Career.current()["event"] = Career._make_event("challenge", rng)
+	_check(Career.event_choices().size() == 2 and int(Career.event()["bonus"]) == 500, "a sponsor's challenge: 500 CR in the Scrap League")
+	Career.answer_event("accept")
+	var result := Career.record_result(true, [3, 0], 0, 0, false, {"leg_fl": 0.4})
+	_check(int(result.get("challenge_bonus", 0)) == 500 and int(result["paid"]) == 1100 and Career.week().is_empty(), "won without a part destroyed: the bonus")
+	Career.current()["event"] = Career._make_event("challenge", rng)
+	Career.answer_event("accept")
+	var trust := Career.trust()
+	result = Career.record_result(true, [3, 0], 0, 0, false, {"torso": 0.0})
+	_check(result.get("challenge_failed", false) and Career.trust() == trust - 3, "a part lost: no bonus, a little trust")
+	Career.current()["condition"] = {}
+	# The owner.
+	Career.current()["event"] = Career._make_event("owner", rng)
+	trust = Career.trust()
+	Career.answer_event("share")
+	_check(int(Career.payout(true)["team_cut"]) == 600 and Career.trust() == trust + 10, "taking a smaller share: the team takes 60% of the next prize, and trusts you more")
+	_check(Career.answer_event("refuse") == "", "an event is answered once")
+	Career.current()["event"] = {}
+	Career.record_result(true, [3, 0], 0, 0)
+	_check(int(Career.payout(true)["team_cut"]) == 400, "for one match")
+	Career.current()["event"] = Career._make_event("owner", rng)
+	Career.answer_event("repairs")
+	_check(Career.service("repair_share", 0.0) == 0.0, "doing without team repairs: they're all yours this week")
+	Career.current()["event"] = {}
+	Career.record_result(true, [3, 0], 0, 0)
+	_check(Career.service("repair_share", 0.0) == 0.5, "until the next match")
+	# The black market.
+	Career.current()["event"] = Career._make_event("black_market", rng)
+	var gun := str(Career.event()["weapon"])
+	_check(Career.league_rank(str(Career.shop_entry("weapon", gun)["league"])) >= 1 and not Career.owns("weapon", gun), "a dealer offers a gun from a league up: %s" % gun)
+	Career.current()["credits"] = 50000
+	trust = Career.trust()
+	Career.answer_event("buy")
+	_check(Career.owns("weapon", gun) and Career.usable("weapon", gun) and Career.sell("weapon", gun) == "That can't be sold." and Career.trust() == trust - 10, "bought: yours to use, not to sell, and the team isn't pleased")
+	# Weather and the press.
+	Career.current()["event"] = Career._make_event("weather", rng)
+	_check(["night", "fog"].has(str(Career.week().get("weather", ""))) and Career.event_choices().is_empty(), "the weather for the next match is news, nothing to choose")
+	var world := Node3D.new()
+	root.add_child(world)
+	Arena.add_environment(world)
+	Arena.apply_weather(world, "fog")
+	var env: Environment = (world.get_child(0) as WorldEnvironment).environment
+	_check(env.fog_enabled and env.fog_depth_end < 300.0, "fog closes the view in")
+	Arena.apply_weather(world, "night")
+	_check((world.get_child(1) as DirectionalLight3D).light_energy < 0.3, "night dims the sun")
+	world.free()
+	Career.current()["event"] = Career._make_event("press", rng)
+	var points := int(Career.rank()["points"])
+	Career.answer_event("confident")
+	_check(int(Career.rank()["points"]) == points + 5, "a confident press day: 5 rank points")
+	# Events come up after league matches, and lapse.
+	var seen := 0
+	for i in 3:
+		Career.record_result(true, [3, 0], 0, 0)
+		if not Career.event().is_empty():
+			seen += 1
+	_check(seen >= 0 and (Career.event().is_empty() or not bool(Career.event().get("answered", false))), "a new match brings a fresh event, or none")
+	Career.retire()
+	# Season goals.
+	Career.start("Vex", "lion", 98)
+	var goal := Career.season_goal()
+	_check(goal["kind"] == "promotion" and int(goal["reward"]) == 1500, "season 1's goal: promotion, for 1,500 CR")
+	var credits := int(Career.current()["credits"])
+	var earned := 0
+	while not Career.season_over():
+		Career.current()["event"] = {}
+		Career.current()["week"] = {}
+		earned += int(Career.record_result(true, [3, 0], 0, 0)["paid"])
+	Career.finish_season()
+	_check(Career.current()["seasons_done"][-1]["goal"]["done"] and int(Career.current()["credits"]) == credits + earned + 1500, "promoted: the bonus is paid")
+	goal = Career.season_goal()
+	_check(goal["kind"] == "beat_team" and Career.league_of(str(goal["team"])) == Career.current()["league"], "season 2's goal: beat the league's best, %s" % goal.get("team", ""))
+	var best := 0.0
+	for entry: Dictionary in Career.league_teams():
+		best = maxf(best, float(entry["strength"]))
+	_check(float(Career.team(str(goal["team"]))["strength"]) == best, "the strongest team in it")
+	var index := -1
+	var schedule: Array = Career.season()["schedule"]
+	for i in schedule.size():
+		if schedule[i]["opponent"] == goal["team"] and index < 0:
+			index = i
+	while (Career.season()["played"] as Array).size() < index:
+		Career.current()["event"] = {}
+		Career.record_result(false, [0, 3], 0, 0)
+	result = Career.record_result(true, [3, 0], 0, 0)
+	_check(int(result.get("goal_bonus", 0)) == 3000 and Career.season_goal()["done"], "beating them pays the sponsor's 3,000 CR")
+	while not Career.season_over():
+		Career.current()["event"] = {}
+		Career.record_result(false, [0, 3], 0, 0)
+	Career.finish_season()
+	_check(Career.season_goal()["kind"] == "offer" and not Career.poach().is_empty(), "season 3: a bigger team tries to buy you out")
+	_check(Career.career_goals().size() == 3 and not Career.career_goals()[0]["done"], "and the career goals are still ahead")
+	# The hub.
+	Career.current()["event"] = {"kind": "press"}
+	Career.current()["poach"] = {}
+	var hub: CareerHub = load("res://scenes/career_hub.tscn").instantiate()
+	root.add_child(hub)
+	await process_frame
+	await process_frame
+	_check(hub.find_child("EventPanel", true, false) != null and hub.find_child("Event_humble", true, false) != null and hub.find_child("GoalLine", true, false) != null, "the garage shows the event and the season goal")
+	trust = Career.trust()
+	(hub.find_child("Event_humble", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	_check(Career.trust() == trust + 5 and hub.find_child("Event_humble", true, false) == null, "answering it there")
+	hub.queue_free()
+	await process_frame
 	Career.retire()
 
 

@@ -182,6 +182,8 @@ func _render_hub() -> void:
 		_new_faces(left)
 	if not Career.poach().is_empty():
 		_poach_panel(left)
+	if not Career.event().is_empty() and not Career.season_over():
+		_event_panel(left)
 	if Career.season_over():
 		_season_summary(left)
 	else:
@@ -220,11 +222,17 @@ func _last_result(parent: Control, last: Dictionary) -> void:
 		extras.append("a %s rival bonus" % _cr(int(last["rival_bonus"])))
 	if int(last.get("sponsor_bonus", 0)) > 0:
 		extras.append("%s from your sponsor" % _cr(int(last["sponsor_bonus"])))
+	if int(last.get("challenge_bonus", 0)) > 0:
+		extras.append("a %s challenge bonus" % _cr(int(last["challenge_bonus"])))
+	if int(last.get("goal_bonus", 0)) > 0:
+		extras.append("a %s bonus for your season goal" % _cr(int(last["goal_bonus"])))
 	if int(last.get("hire_fee", 0)) > 0:
 		extras.append("less %s for your hired pilots" % _cr(int(last["hire_fee"])))
 	var line := "Prize %s, team cut %s, you earned %s%s.   Your kills %d, deaths %d.   +%d rank points." % [_cr(int(last["prize"])), _cr(int(last["team_cut"])), _cr(int(last["paid"])), " (with %s)" % " and ".join(extras) if not extras.is_empty() else "", int(last.get("kills", 0)), int(last.get("deaths", 0)), int(last.get("rank_points", 0))]
 	if int(last.get("title_bonus", 0)) > 0:
 		line = "League title! The prize includes a %s title bonus. " % _cr(int(last["title_bonus"])) + line
+	if bool(last.get("challenge_failed", false)):
+		line += "   The sponsor's challenge failed."
 	if bool(last.get("sponsor_missed", false)):
 		line += "   Your sponsor's gun stayed at home: the team isn't pleased."
 	match str(last.get("image", "")):
@@ -292,6 +300,51 @@ func _news_banner(parent: Control) -> void:
 	box.add_child(text)
 
 
+## Something that came up since the last match, with its choices.
+func _event_panel(parent: Control) -> void:
+	var e := Career.event()
+	var answered := bool(e.get("answered", false))
+	var panel := UiKit.panel(UiKit.INNER if answered else UiKit.LIME_SOFT, UiKit.BORDER if answered else UiKit.LIME, 14)
+	panel.name = "EventPanel"
+	parent.add_child(panel)
+	var box := UiKit.vbox(panel, 6)
+	var titles := {"injury": "Injury", "challenge": "Sponsor challenge", "owner": "The owner", "black_market": "Black market", "weather": "Weather", "press": "Press day"}
+	box.add_child(UiKit.mono("This week / %s" % titles.get(str(e["kind"]), "News"), UiKit.DIM if answered else UiKit.LIME))
+	var text := ""
+	match str(e["kind"]):
+		"injury":
+			text = "%s is hurt and out for %s. %s stands in." % [e["name"], _count(int(e["matches"]), "match", "matches"), e["stand_in"]]
+		"challenge":
+			text = "%s has a challenge for you: win the next match without a part destroyed, for %s." % [e["sponsor"], _cr(int(e["bonus"]))]
+		"owner":
+			text = "The owner is short of money this week and asks you to help out: let the team take a bigger share of the next prize, or do without team repairs until the next match."
+		"black_market":
+			text = "A dealer offers you a prototype %s, a league ahead of the shop, for %s. It can't be sold on, and the team won't like it." % [_item_name("primary", str(e["weapon"])), _cr(int(e["price"]))]
+		"weather":
+			text = "%s on %s for the next match." % ["Night falls" if e["weather"] == "night" else "Thick fog rolls in", GameData.get_entry("maps", str(e["map"])).get("name", e["map"])]
+		"press":
+			text = "Press day: the reporters want a word. Humble pleases the team; confident gets your name around; quiet changes nothing."
+	if answered and str(e.get("said", "")) != "":
+		text = str(e["said"])
+	var line := UiKit.label(text, 13)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(line)
+	if answered:
+		return
+	var buttons := UiKit.hbox(box, 8)
+	var choices := Career.event_choices()
+	if choices.is_empty():
+		choices = [{"id": "ok", "text": "OK"}]
+	for choice: Dictionary in choices:
+		var pick := UiKit.outline_button(str(choice["text"]), func() -> void:
+			var said := Career.answer_event(str(choice["id"]))
+			if said.begins_with("You need"):
+				_contract_notice = said
+			render())
+		pick.name = "Event_%s" % choice["id"]
+		buttons.add_child(pick)
+
+
 ## A higher team trying to buy out your contract before the season starts.
 func _poach_panel(parent: Control) -> void:
 	var offer := Career.poach()
@@ -352,6 +405,12 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	var stage := str(fixture.get("playoff", ""))
 	box.add_child(UiKit.mono({"semi": "Playoff semi-final / 3v3, best of 5", "final": "Playoff final / for the league title"}.get(stage, "Next match / 3v3, best of 5")))
 	box.add_child(UiKit.heading("vs %s" % them.get("name", "?"), 30))
+	var goal := Career.season_goal()
+	if not goal.is_empty() and stage == "":
+		var goal_line := UiKit.mono("Season goal: %s%s" % [Career.goal_text(goal), "  (done)" if bool(goal.get("done", false)) else ""], UiKit.LIME if bool(goal.get("done", false)) else UiKit.TEXT, 10)
+		goal_line.name = "GoalLine"
+		goal_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(goal_line)
 	var former := Career.former_on(str(fixture["opponent"]))
 	if not former.is_empty():
 		var old := UiKit.mono("%s, your old teammate, flies for them now" % former["name"], UiKit.LIME)
@@ -392,6 +451,18 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	elif stage != "":
 		_pair(grid, "Playoffs", "Prizes are doubled")
 	_pair(grid, "Leaving early", "Forfeit: a loss with no prize")
+	var w := Career.week()
+	var notes: Array[String] = []
+	if str(w.get("weather", "")) != "":
+		notes.append("night" if w["weather"] == "night" else "fog")
+	if w.has("challenge"):
+		notes.append("%s if you win without a part destroyed" % _cr(int(w["challenge"])))
+	if w.has("cut_up"):
+		notes.append("the team takes %d%% more of the prize" % roundi(float(w["cut_up"]) * 100.0))
+	if bool(w.get("no_team_repairs", false)):
+		notes.append("no team repairs")
+	if not notes.is_empty():
+		_pair(grid, "This week", ", ".join(notes).capitalize() if notes.size() == 1 else ", ".join(notes))
 	if Career.is_independent():
 		grid.add_child(UiKit.mono("Hired pilots", UiKit.DIM, 10))
 		var hire := OptionButton.new()
@@ -459,6 +530,11 @@ func _season_summary(parent: Control) -> void:
 	var note := UiKit.label(what, 13, UiKit.DIM)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(note)
+	var goal := Career.season_goal()
+	if str(goal.get("kind", "")) == "promotion":
+		var goal_note := UiKit.label("Season goal: %s." % ("promoted, for a %s bonus" % _cr(int(goal["reward"])) if outcome == "up" else "missed: no promotion this time"), 14, UiKit.LIME if outcome == "up" else UiKit.DIM)
+		goal_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(goal_note)
 	var left := int(Career.current()["contract"]["seasons_left"]) - 1
 	UiKit.spacer(box)
 	if left > 0:
@@ -543,6 +619,11 @@ func _league_table(parent: Control) -> void:
 		var item := UiKit.label(line, 12)
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(item)
+	UiKit.rule(box)
+	box.add_child(UiKit.mono("Career goals", UiKit.DIM, 11))
+	for goal: Dictionary in Career.career_goals():
+		var goal_line := UiKit.label(("Done: " if goal["done"] else "") + str(goal["text"]), 12, UiKit.LIME if goal["done"] else UiKit.DIM)
+		box.add_child(goal_line)
 	if Career.can_ask():
 		var ask := UiKit.outline_button("Ask for a lower cut", func() -> void:
 			_contract_notice = Career.ask_for_lower_cut()
@@ -1139,6 +1220,7 @@ func _play(fixture: Dictionary) -> void:
 	career["condition"] = (Career.current().get("condition", {}) as Dictionary).duplicate()
 	career["upgrades"] = Career.mech_upgrades()
 	career["tactics"] = Career.has_tactics()
+	career["weather"] = str(Career.week().get("weather", ""))
 	career["team_names"] = [str(Career.my_team()["name"]), str(Career.team(str(fixture["opponent"]))["name"])]
 	career["title"] = "%s, season %d, match %d" % [Career.league()["name"], int(Career.season()["number"]), int(fixture["index"]) + 1]
 	LaunchConfig.mode = LaunchConfig.PRACTICE

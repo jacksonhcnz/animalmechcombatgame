@@ -132,6 +132,9 @@ func _build_world(rules: Ruleset) -> void:
 		Arena.build_match_arena(_world)
 	else:
 		Arena.build_canyon(_world, rules.map)
+	# Story mode's weather for the week: night or fog.
+	if _career() and str(LaunchConfig.career.get("weather", "")) != "":
+		Arena.apply_weather(_world, str(LaunchConfig.career["weather"]))
 
 
 ## A new map (the rotation moved on): the old one goes at once, so nothing lands on it.

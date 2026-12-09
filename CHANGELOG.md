@@ -2,6 +2,24 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.38.0
+
+- **Story mode: events between matches.** After about a third of league matches, something comes up before the next one, shown in the garage:
+  - **Injury:** a teammate is out for one to three matches, and a stand-in flies in their seat.
+  - **Sponsor challenge:** win the next match without a part destroyed for half a win's prize; failing costs a little trust.
+  - **The owner is short of money:** let the team take 20% more of the next prize (+10 trust), do without team repairs until the next match (+5 trust), or say no (-10 trust).
+  - **Black market:** a prototype gun from a league or two up, at 60% of the shop price. You can't sell it, and the team loses 10 trust.
+  - **Weather:** night or thick fog on the next match's map.
+  - **Press day:** humble (+5 trust), confident (+5 rank points) or quiet.
+  - An event you don't answer lapses at the next match. The next-match card lists what's on for this week.
+- **Season goals** for the first three seasons, shown on the next-match card:
+  - Season 1: promotion, for a bonus of one and a half wins' prizes.
+  - Season 2: beat your league's strongest team, for a sponsor's bonus of a win's prize.
+  - Season 3: a bigger team tries to buy out your contract.
+- **Career goals** in the garage: win the Championship, max every part upgrade, reach Legend.
+- Careers from 0.37 load as before.
+- Plays online with 0.26.x to 0.37.x: story mode is offline only.
+
 ## 0.37.0
 
 - **Story mode: teammates with personalities.**

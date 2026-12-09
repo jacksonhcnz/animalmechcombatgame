@@ -171,7 +171,19 @@ The garage shows your contract's services and how you fit your team.
 - **Leaving.** At the end of a season a teammate may leave for another team, where you may meet them, or retire. A new pilot takes the seat. Joining a new team brings its pilots, and chemistry starts over.
 - **Orders.** Teams with a **tactics coach** let you give each teammate an order before a match: attack, defend the start, support me (the default) or follow me. During the match, **T** sends them after the enemy you're aiming at and **V** pulls them back to you. Both keys can be changed in Options.
 
-The career is saved on your PC (`career.json` in the game's user folder, so it works in the browser version too) and kept apart from online play: story matches earn no weapon XP, don't count in your player stats, and don't use your online loadouts or upgrades. **Retire** in the garage deletes the career (it asks twice). Still to come: teammates and events, special ammo and more mechs (see the Story Mode design doc).
+**Events and goals.** After about a third of league matches, something comes up before the next one, shown in the garage:
+- **Injury:** a teammate is out for one to three matches, and a stand-in flies instead.
+- **Sponsor challenge:** win the next match without a part destroyed for half a win's prize; failing costs a little trust.
+- **Owner short of money:** let the team take 20% more of the next prize (+10 trust), do without team repairs until the next match (+5), or say no (-10).
+- **Black market:** a dealer offers a gun from a league or two up at 60% of the shop price. You can't sell it, and the team loses 10 trust.
+- **Weather:** night or thick fog for the next match.
+- **Press day:** humble earns trust, confident earns rank points, quiet changes nothing.
+
+An event you don't answer lapses at the next match.
+
+The first three seasons have **season goals**: promotion (a bonus of one and a half wins' prizes), then beating your league's strongest team (a sponsor's bonus of a win's prize), then a bigger team's offer to buy you out. The garage also lists the **career goals**: win the Championship, max every part upgrade, and reach Legend.
+
+The career is saved on your PC (`career.json` in the game's user folder, so it works in the browser version too) and kept apart from online play: story matches earn no weapon XP, don't count in your player stats, and don't use your online loadouts or upgrades. **Retire** in the garage deletes the career (it asks twice). Still to come: special ammo, more mechs and visible part upgrades (see the Story Mode design doc).
 
 ### Map editor
 

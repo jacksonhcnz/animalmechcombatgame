@@ -273,7 +273,7 @@ static func _new_season(number: int) -> Dictionary:
 	var standings := {str(my_team_id()): {"w": 0, "l": 0}}
 	for id in opponents:
 		standings[id] = {"w": 0, "l": 0}
-	return {"number": number, "schedule": schedule, "played": [], "standings": standings, "first_map": first_map}
+	return {"number": number, "schedule": schedule, "played": [], "standings": standings, "first_map": first_map, "goal": _goal_for(number, opponents)}
 
 
 static func my_team_id() -> String:
@@ -404,7 +404,7 @@ static func payout(won: bool, forfeit: bool = false, stage: String = "") -> Dict
 		if stage == "final" and won and not forfeit:
 			bonus = int(l["prize_win"]) * int(playoffs["title_bonus_wins"])
 			prize += bonus
-	var cut := int(round(prize * float(_data["contract"]["team_cut"])))
+	var cut := int(round(prize * minf(1.0, float(_data["contract"]["team_cut"]) + float(week().get("cut_up", 0.0)))))
 	var win_bonus := int(round(int(l["prize_win"]) * float(service("win_bonus", 0.0)))) if won and not forfeit else 0
 	return {"prize": prize, "team_cut": cut, "paid": prize - cut + win_bonus, "title_bonus": bonus, "win_bonus": win_bonus}
 
@@ -435,6 +435,8 @@ static func record_result(won: bool, rounds: Array, kills: int, deaths: int, for
 	# A poaching offer not taken before the season's first match lapses.
 	_data["poach"] = {}
 	_apply_extra(result, won, forfeit)
+	_apply_week(result, won, forfeit, wear)
+	_apply_goal(result, won, forfeit)
 	if not forfeit:
 		_grow_chemistry(won)
 	# An independent pays the pilots it hired.
@@ -465,6 +467,10 @@ static func record_result(won: bool, rounds: Array, kills: int, deaths: int, for
 	else:
 		_playoff_result(stage, my_team_id() if won else str(fixture["opponent"]))
 	_data["last"] = result
+	# Something may come up before the next match.
+	_data["event"] = {}
+	if stage == "" and not regular_over():
+		_roll_event()
 	save()
 	return result
 
@@ -684,6 +690,13 @@ static func finish_season() -> void:
 	_data["joined"] = joined
 	if moved == "up":
 		_add_rank_points(Contracts.rank_points("promotion"))
+	var goal: Dictionary = s.get("goal", {})
+	if str(goal.get("kind", "")) == "promotion":
+		goal["done"] = moved == "up"
+		if goal["done"]:
+			_data["credits"] = int(_data["credits"]) + int(goal["reward"])
+			_data["earned"] = int(_data["earned"]) + int(goal["reward"])
+	(_data["seasons_done"] as Array)[-1]["goal"] = goal.duplicate()
 	# How the season went with the team: its trust in you, and the contract's clause.
 	var all_done: Array = _data["seasons_done"]
 	var rank_before := int(all_done[-2].get("rank", 0)) if all_done.size() > 1 else 0
@@ -729,7 +742,9 @@ static func finish_season() -> void:
 	if contract_expired():
 		_data["offers"] = _make_offers(not released)
 	else:
-		_roll_poach(int(rank()["index"]) > rank_before)
+		_roll_poach(int(rank()["index"]) > rank_before or str(season().get("goal", {}).get("kind", "")) == "offer")
+	_data["event"] = {}
+	_data["week"] = {}
 	save()
 
 
@@ -781,6 +796,10 @@ static func services() -> Dictionary:
 	_ensure()
 	var raw: Variant = _data.get("contract", {}).get("services", {})
 	var result: Dictionary = (raw as Dictionary).duplicate(true) if raw is Dictionary else {}
+	if bool(week().get("no_team_repairs", false)):
+		result["repair_share"] = 0.0
+		result["insurance"] = 0.0
+		return result
 	for perk: Dictionary in loyalty_perks():
 		if perk.has("repair_share"):
 			result["repair_share"] = minf(1.0, float(result.get("repair_share", 0.0)) + float(perk["repair_share"]))
@@ -919,6 +938,250 @@ static func former_on(team_id: String) -> Dictionary:
 		if str(gone.get("team", "")) == team_id:
 			return gone
 	return {}
+
+
+## --- Events between matches ---
+## After a league match, something may come up before the next (`events`): a teammate is injured
+## and a stand-in flies for a match or three; a sponsor's challenge (win without a part destroyed,
+## for a bonus); the owner is short of money (a bigger cut this match, no team repairs this week,
+## or say no); a black-market dealer with a gun from a league up (cheap, can't be sold, and the
+## team doesn't like it); the weather (night or fog for the next match); or a press day (humble
+## for trust, confident for fame, or quiet). An unanswered event lapses at the next match. What
+## the answers set for the next match is `week`, cleared once it's played.
+
+static func event() -> Dictionary:
+	_ensure()
+	return _data.get("event", {})
+
+
+static func week() -> Dictionary:
+	_ensure()
+	return _data.get("week", {})
+
+
+static func _roll_event() -> void:
+	var e: Dictionary = table().get("events", {})
+	if e.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(_data.get("seed", 0)) * 1709 + int(season().get("number", 1)) * 97 + (season().get("played", []) as Array).size()
+	if rng.randf() >= float(e["chance"]):
+		return
+	var kinds: Dictionary = e["kinds"]
+	var total := 0.0
+	for kind: String in kinds:
+		total += float(kinds[kind].get("weight", 1.0))
+	var roll := rng.randf() * total
+	var picked := ""
+	for kind: String in kinds:
+		roll -= float(kinds[kind].get("weight", 1.0))
+		if roll <= 0.0 and picked == "":
+			picked = kind
+	_data["event"] = _make_event(picked if picked != "" else str(kinds.keys()[0]), rng)
+
+
+## An event of a kind, with what it needs: {"kind", ...}. {} if it can't happen now.
+static func _make_event(kind: String, rng: RandomNumberGenerator) -> Dictionary:
+	var e: Dictionary = table()["events"]
+	var k: Dictionary = e["kinds"].get(kind, {})
+	var prize := int(league()["prize_win"])
+	match kind:
+		"injury":
+			var crew: Array = _data.get("crew", [])
+			var fit: Array = []
+			for i in crew.size():
+				if int(crew[i].get("injured", 0)) <= 0:
+					fit.append(i)
+			if fit.is_empty():
+				return {}
+			var who: int = fit[rng.randi() % fit.size()]
+			var matches: Array = k["matches"]
+			var names: Array = e["stand_ins"]
+			crew[who]["injured"] = rng.randi_range(int(matches[0]), int(matches[1]))
+			crew[who]["stand_in"] = str(names[rng.randi() % names.size()])
+			return {"kind": "injury", "name": crew[who]["name"], "matches": crew[who]["injured"], "stand_in": crew[who]["stand_in"]}
+		"challenge":
+			return {"kind": "challenge", "sponsor": str((table()["contracts"]["extras"]["sponsor"]["names"] as Array)[rng.randi() % (table()["contracts"]["extras"]["sponsor"]["names"] as Array).size()]), "bonus": int(round(prize * float(k["bonus_wins"])))}
+		"owner":
+			return {"kind": "owner"}
+		"black_market":
+			var guns: Array = []
+			var mech_id := str(_data.get("mech", ""))
+			for item: Dictionary in shop_items():
+				var above := league_rank(str(item["league"])) - league_rank(str(_data["league"]))
+				if item["kind"] == "weapon" and above >= 1 and above <= 2 and not owns("weapon", str(item["id"])) and Loadout.options("primary", mech_id).has(item["id"]):
+					guns.append(item)
+			if guns.is_empty():
+				return {}
+			var gun: Dictionary = guns[rng.randi() % guns.size()]
+			return {"kind": "black_market", "weapon": str(gun["id"]), "price": int(round(int(gun["price"]) * float(k["price_mult"])))}
+		"weather":
+			var list: Array = k["kinds"]
+			var weather := str(list[rng.randi() % list.size()])
+			_data["week"] = {"weather": weather}
+			return {"kind": "weather", "weather": weather, "map": str(next_fixture().get("map", ""))}
+		"press":
+			return {"kind": "press"}
+	return {}
+
+
+## The choices an event offers ([] for news that needs no answer): [{"id", "text"}, ...].
+static func event_choices(e: Dictionary = {}) -> Array:
+	if e.is_empty():
+		e = event()
+	match str(e.get("kind", "")):
+		"challenge":
+			return [{"id": "accept", "text": "Take it on"}, {"id": "decline", "text": "No thanks"}]
+		"owner":
+			return [{"id": "share", "text": "Take a smaller share this match"}, {"id": "repairs", "text": "Do without team repairs this week"}, {"id": "refuse", "text": "Say no"}]
+		"black_market":
+			return [{"id": "buy", "text": "Buy it (%s)" % _credits_text(int(e["price"]))}, {"id": "decline", "text": "Walk away"}]
+		"press":
+			return [{"id": "humble", "text": "Humble"}, {"id": "confident", "text": "Confident"}, {"id": "quiet", "text": "Keep it quiet"}]
+	return []
+
+
+## Answers the event. Returns what happened, in a line.
+static func answer_event(choice: String) -> String:
+	_ensure()
+	var e := event()
+	var k: Dictionary = table()["events"]["kinds"].get(str(e.get("kind", "")), {})
+	if e.is_empty() or bool(e.get("answered", false)):
+		return ""
+	var said := ""
+	var w: Dictionary = _data.get("week", {})
+	match str(e["kind"]) + "/" + choice:
+		"challenge/accept":
+			w["challenge"] = int(e["bonus"])
+			said = "Challenge on: win the next match without a part destroyed for %s." % _credits_text(int(e["bonus"]))
+		"owner/share":
+			w["cut_up"] = float(k["cut_up"])
+			_change_trust_by(int(k["share_trust"]))
+			said = "The team takes %d%% more of the next prize, and won't forget it." % roundi(float(k["cut_up"]) * 100.0)
+		"owner/repairs":
+			w["no_team_repairs"] = true
+			_change_trust_by(int(k["repairs_trust"]))
+			said = "No team repairs until the next match: the bills are all yours."
+		"owner/refuse":
+			_change_trust_by(int(k["refuse_trust"]))
+			said = "The owner isn't happy."
+		"black_market/buy":
+			if int(_data["credits"]) < int(e["price"]):
+				return "You need %s more." % _credits_text(int(e["price"]) - int(_data["credits"]))
+			_data["credits"] = int(_data["credits"]) - int(e["price"])
+			_data["spent"] = int(_data.get("spent", 0)) + int(e["price"])
+			(_data["owned"]["weapon"] as Array).append(str(e["weapon"]))
+			if not _data.has("hot"):
+				_data["hot"] = []
+			(_data["hot"] as Array).append(str(e["weapon"]))
+			_change_trust_by(int(k["trust"]))
+			said = "The %s is yours. It can't be sold on, and the team has heard about it." % _weapon_name(str(e["weapon"]))
+		"press/humble":
+			_change_trust_by(int(k["humble_trust"]))
+			said = "The team likes a humble pilot."
+		"press/confident":
+			_add_rank_points(int(k["confident_points"]))
+			said = "The fans love it: your name gets around."
+		_:
+			said = ""
+	_data["week"] = w
+	e["answered"] = true
+	e["said"] = said
+	save()
+	return said
+
+
+## What the week's answers do to a match: the challenge's bonus (or the sponsor's upset). Clears
+## the week and counts down injuries.
+static func _apply_week(result: Dictionary, won: bool, forfeit: bool, wear: Dictionary) -> void:
+	var w := week()
+	if w.has("challenge"):
+		var lost_part := false
+		for part: String in wear:
+			lost_part = lost_part or float(wear[part]) <= 0.0
+		if won and not forfeit and not lost_part:
+			result["challenge_bonus"] = int(w["challenge"])
+			result["paid"] = int(result["paid"]) + int(w["challenge"])
+		else:
+			result["challenge_failed"] = true
+			_change_trust_by(int(table()["events"]["kinds"]["challenge"]["fail_trust"]))
+	if w.has("cut_up"):
+		result["cut_up"] = float(w["cut_up"])
+	result["weather"] = str(w.get("weather", ""))
+	for mate: Dictionary in _data.get("crew", []):
+		if int(mate.get("injured", 0)) > 0:
+			mate["injured"] = int(mate["injured"]) - 1
+	_data["week"] = {}
+
+
+## --- Season goals ---
+## The first three seasons each have a goal (`goals.seasons`): promotion (a bonus if you go up),
+## beating the league's strongest team (a sponsor's bonus the first time), and then a bigger team's
+## offer to buy you out. Later seasons have the career goals: the Championship title, a fully
+## upgraded mech and Legend rank.
+
+static func _goal_for(number: int, opponents: Array) -> Dictionary:
+	var list: Array = table().get("goals", {}).get("seasons", [])
+	if number < 1 or number > list.size():
+		return {}
+	var g: Dictionary = (list[number - 1] as Dictionary).duplicate()
+	var prize := int(league()["prize_win"])
+	g["done"] = false
+	match str(g["kind"]):
+		"promotion":
+			if league_index() >= leagues().size() - 1:
+				return {}
+			g["reward"] = int(round(prize * float(g["reward_wins"])))
+		"beat_team":
+			var best := ""
+			for id in opponents:
+				if best == "" or float(team(str(id)).get("strength", 0.0)) > float(team(best).get("strength", 0.0)):
+					best = str(id)
+			if best == "":
+				return {}
+			g["team"] = best
+			g["reward"] = int(round(prize * float(g["reward_wins"])))
+	return g
+
+
+static func season_goal() -> Dictionary:
+	_ensure()
+	return season().get("goal", {})
+
+
+static func goal_text(g: Dictionary) -> String:
+	match str(g.get("kind", "")):
+		"promotion":
+			return "Get promoted: finish in the top %d for a %s bonus" % [int(table()["promotion"]), _credits_text(int(g["reward"]))]
+		"beat_team":
+			return "%s's ace has called you out: beat them for a %s sponsor bonus" % [team(str(g["team"])).get("name", "?"), _credits_text(int(g["reward"]))]
+		"offer":
+			return "Word is a bigger team wants you: stay loyal, or move up?"
+	return ""
+
+
+static func _apply_goal(result: Dictionary, won: bool, forfeit: bool) -> void:
+	var g := season_goal()
+	if str(g.get("kind", "")) == "beat_team" and not bool(g.get("done", false)) and won and not forfeit and str(result["opponent"]) == str(g["team"]):
+		g["done"] = true
+		result["goal_bonus"] = int(g["reward"])
+		result["paid"] = int(result["paid"]) + int(g["reward"])
+
+
+## The long-term goals: [{"text", "done"}].
+static func career_goals() -> Array:
+	_ensure()
+	var champion := false
+	for done: Dictionary in _data.get("seasons_done", []):
+		champion = champion or (str(done.get("league", "")) == str(leagues()[-1]["id"]) and str(done.get("playoffs", "")) == "champion")
+	var maxed := true
+	for info: Dictionary in upgrade_tracks():
+		maxed = maxed and int(info["level"]) >= int(info["max"])
+	return [
+		{"text": "Win the Championship", "done": champion},
+		{"text": "Max every part upgrade", "done": maxed},
+		{"text": "Reach Legend pilot rank", "done": str(rank()["id"]) == str(Contracts.ranks()[-1]["id"])},
+	]
 
 
 ## --- Team orders ---
@@ -1198,7 +1461,14 @@ static func teammates() -> Array:
 	_ensure()
 	if is_independent():
 		return _hired_pilots()
-	return _data.get("crew", [])
+	var list: Array = []
+	for mate: Dictionary in _data.get("crew", []):
+		if int(mate.get("injured", 0)) > 0:
+			list.append({"name": str(mate.get("stand_in", "Stand-in")), "mech": mate["mech"], "personality": "steady", "skill": -1,
+				"chemistry": 0, "seasons": 0, "about": "Standing in for %s (injured, %d more %s)" % [mate["name"], int(mate["injured"]), "match" if int(mate["injured"]) == 1 else "matches"], "stand_in": true})
+		else:
+			list.append(mate)
+	return list
 
 
 ## Your teammates' AI level: the league's, your team's own if higher, or better with the service.
@@ -1475,7 +1745,7 @@ static func _roll_poach(ranked_up: bool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(_data.get("seed", 0)) * 6151 + (_data.get("seasons_done", []) as Array).size() * 29
 	var chance := float(chances[mini(level, chances.size() - 1)])
-	if level == 0 or (not ranked_up and rng.randf() >= chance):
+	if (level == 0 and not ranked_up) or (not ranked_up and rng.randf() >= chance):
 		return
 	var here := league_index()
 	var mine := float(my_team().get("strength", 0.5))
@@ -1659,7 +1929,7 @@ static func sell(kind: String, id: String) -> String:
 	_ensure()
 	if not owns(kind, id) or id == "none":
 		return "You don't own it."
-	if shop_entry(kind, id).is_empty():
+	if shop_entry(kind, id).is_empty() or (_data.get("hot", []) as Array).has(id):
 		return "That can't be sold."
 	if equipped(kind, id):
 		return "Take it off your mech first."
