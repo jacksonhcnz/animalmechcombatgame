@@ -2,6 +2,21 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.37.0
+
+- **Story mode: teammates with personalities.**
+  - **Personalities.** Your two teammates are a cocky ace, a steady veteran or a nervous rookie (Rook Hale is steady, Pip Navarro nervous).
+    - A cocky ace flies boldly.
+    - A steady veteran covers you, and retires after six seasons.
+    - A nervous rookie starts a level below the team.
+    - Each has lines before and after matches, shown in the garage, which now puts your teammates under the next match.
+  - **Growth.** After a good season (half the league matches won or more), each teammate grows a level, up to one above the team's; the rookie always grows.
+  - **Chemistry.** It builds as you play together (6 a win, 2 a loss). At 50 a teammate aims 5% quicker in matches, and at 80 they aim 10% quicker with 5% tighter spread.
+  - **Teammates move.** At the end of a season a teammate may leave for another team, where you may meet them (the next-match card says so), or retire. A pilot from the pool takes the seat. Joining a new team brings its pilots, and chemistry starts over.
+- **Team orders.** Teams with a tactics coach (eight of them, from Mesa Wardens up) let you order each teammate before a match: attack, defend the start, support me or follow me. In the match, **T** sends them after the enemy you're aiming at and **V** regroups them on you, and both can be rebound in Options.
+- Careers from 0.36 load as before, with Rook and Pip as they were.
+- Plays online with 0.26.x to 0.36.x: story mode is offline only.
+
 ## 0.36.0
 
 - **Story mode: clause surprises, loyalty perks and going independent.**

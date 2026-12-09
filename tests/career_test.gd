@@ -58,6 +58,8 @@ func _run() -> void:
 	_fresh()
 	await _step6_rest()
 	_fresh()
+	await _teammates()
+	_fresh()
 	_old_save()
 	_fresh()
 	await _session()
@@ -220,7 +222,7 @@ func _leagues() -> void:
 		opponents[fixture["opponent"]] = true
 	_check(opponents.has("granite_guard") and not opponents.has("rustbucket"), "against the Regional Circuit's teams")
 	var roster := Career.match_roster(Career.next_fixture())
-	_check(roster[0]["loadout"]["equipment"] == "armor_plating" and roster[0]["level"] == "normal", "your teammates are kitted out for the league")
+	_check(roster[0]["loadout"]["equipment"] == "armor_plating" and Career.teammate_level() == "normal" and roster[0]["level"] == Career.mate_level(Career.teammates()[0]), "your teammates are kitted out for the league, at their own skill")
 	for item: Dictionary in Career.shop_items():
 		if item["id"] == "aa_gun":
 			regional_gun = item
@@ -670,6 +672,96 @@ func _step6_rest() -> void:
 	_check(hub._title.text == "Vex Independent" and hub.find_child("HireLevel", true, false) != null, "your own outfit's garage, hiring pilots for the match")
 	hub.queue_free()
 	await process_frame
+	Career.retire()
+
+
+func _teammates() -> void:
+	Career.start("Vex", "lion", 95)
+	var crew := Career.teammates()
+	_check(crew.size() == 2 and crew[0]["personality"] == "steady" and crew[1]["personality"] == "nervous", "Rook is a steady veteran, Pip a nervous rookie")
+	_check(Career.mate_level(crew[0]) == "normal" and Career.mate_level(crew[1]) == "easy", "the rookie flies a level below the team")
+	var roster := Career.match_roster(Career.next_fixture())
+	_check(roster[1]["level"] == "easy" and roster[0]["careful"] and roster[0]["order"] == "", "and so in a match; no orders without a tactics coach")
+	crew[0]["personality"] = "cocky"
+	_check(not Career.match_roster(Career.next_fixture())[0]["careful"], "a cocky ace doesn't hold back")
+	crew[0]["personality"] = "steady"
+	_check(Career.mate_line(crew[0]) != "" and Career.mate_line(crew[1]) != Career.mate_line(crew[0]), "each has something to say before the match")
+	var before_line := Career.mate_line(crew[1])
+	for i in 9:
+		Career.record_result(true, [3, 0], 0, 0)
+	_check(int(crew[0]["chemistry"]) == 54 and Career.chemistry_bonus(crew[0]) == {"aim_mult": 0.05}, "9 wins together: chemistry 54, quicker aim")
+	roster = Career.match_roster(Career.next_fixture())
+	_check(is_equal_approx(float(roster[0]["upgrades"]["tuning"]["aim_mult"]), 0.05), "which they take into the match")
+	var lines: Array = Career.table()["crew"]["personalities"]["nervous"]["lines"]["win"]
+	_check(lines.has(Career.mate_line(crew[1])), "after a win they talk about the win")
+	# A season's end: the rookie grows; an old hand retires.
+	crew[0]["seasons"] = 5
+	Career.record_result(true, [3, 0], 0, 0)
+	while not Career.season_over():
+		Career.record_result(true, [3, 0], 0, 0)
+	Career.finish_season()
+	crew = Career.teammates()
+	var kinds := {}
+	for item: Dictionary in Career.crew_news():
+		kinds[item["kind"]] = item
+	_check(kinds.has("grew") and Career.mate_level(crew[1]) == Career.teammate_level(), "after a good season the rookie grows into a team-level pilot")
+	_check(kinds.has("retired") and kinds["retired"]["name"] == "Rook Hale" and crew[0]["name"] == kinds["retired"]["new"] and int(crew[0]["chemistry"]) == 0, "Rook Hale retires after six seasons; %s takes the seat" % crew[0]["name"])
+	# A teammate who left turns up on another team.
+	var fixture := Career.next_fixture()
+	Career.current()["former"] = [{"name": "Rook Hale", "mech": "lion", "team": str(fixture["opponent"])}]
+	roster = Career.match_roster(fixture)
+	_check(roster[2]["name"] == "Rook Hale" and Career.former_on(str(fixture["opponent"]))["name"] == "Rook Hale", "a former teammate flies against you")
+	# Orders.
+	Career.current()["contract"]["services"]["tactics"] = true
+	_check(Career.has_tactics() and Career.order_for(str(crew[0]["name"])) == "support", "with a tactics coach your teammates support you by default")
+	Career.set_order(str(crew[0]["name"]), "follow")
+	Career.set_order(str(crew[0]["name"]), "nonsense")
+	_check(Career.match_roster(fixture)[0]["order"] == "follow", "an order you give goes into the match")
+	var s := NetSession.new()
+	root.add_child(s)
+	await process_frame
+	s.start_offline("practice_match", {"name": "Vex", "mech": "lion", "loadout": Career.current()["loadout"]}, 3, "", str(fixture["map"]), Career.match_roster(fixture))
+	_check(s._slots[-1].pilot.order == "follow" and s._slots[-2].pilot.order == "support" and s._slots[-3].pilot.order == "", "the pilots get their orders (opponents get none)")
+	_check(s.order_teammates("regroup") == 0, "no orders without your mech in the match")
+	s.free()
+	Career.retire()
+	# The AI under orders.
+	var rules := Ruleset.load_id("standard")
+	var me := Mech.create("lion", rules)
+	var mate := Mech.create("lion", rules)
+	root.add_child(me)
+	root.add_child(mate)
+	me.global_position = Vector3(5000, 0, 5000)
+	mate.global_position = Vector3(5060, 0, 5000)
+	var pilot := AiPilot.new("normal")
+	pilot.leader = me
+	pilot._home = Vector3(5060, 0, 5000)
+	_check(pilot._goal(mate) == null, "with no orders a pilot fights where it likes")
+	pilot.order = "follow"
+	_check(pilot._goal(mate) == me.global_position, "following, it heads back to you")
+	pilot.order = "defend"
+	_check(pilot._goal(mate) == null, "defending, it stays near its start")
+	mate.global_position = Vector3(5000, 0, 5040)
+	_check(pilot._goal(mate) == Vector3(5060, 0, 5000), "and goes back there if it strays")
+	pilot.order = "attack"
+	pilot.regroup_left = 5.0
+	_check(pilot._goal(mate) == me.global_position, "told to regroup, it comes back to you")
+	me.free()
+	mate.free()
+	# An old save gets a crew.
+	Career.start("Vex", "lion", 96)
+	var data := Career.current().duplicate(true)
+	data.erase("crew")
+	var file := FileAccess.open(_file, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	Career.reset()
+	_check(Career.teammates().size() == 2 and Career.teammates()[0]["name"] == "Rook Hale" and Career.teammates()[0].has("chemistry"), "a career from before personalities gets Rook and Pip as they were")
+	# Joining a team brings its pilots.
+	Career.current()["contract"]["seasons_left"] = 0
+	Career.current()["offers"] = [Career._offer("ironhide", false, RandomNumberGenerator.new())]
+	Career.sign(0)
+	_check(Career.teammates()[0]["name"] == Career.team("ironhide")["pilots"][0] and int(Career.teammates()[0]["chemistry"]) == 0, "a new team: its pilots, and chemistry starts over")
 	Career.retire()
 
 

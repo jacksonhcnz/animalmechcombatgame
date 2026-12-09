@@ -614,12 +614,14 @@
 			{
 				"name": "Rook Hale",
 				"mech": "lion",
-				"about": "Steady veteran who covers you"
+				"about": "Steady veteran who covers you",
+				"personality": "steady"
 			},
 			{
 				"name": "Pip Navarro",
 				"mech": "velociraptor",
-				"about": "Nervous rookie, quick on his feet"
+				"about": "Nervous rookie, quick on his feet",
+				"personality": "nervous"
 			}
 		],
 		"mechs": [
@@ -897,7 +899,8 @@
 						"base_cut": 0.35,
 						"services": {
 							"repair_share": 0.9,
-							"insurance": 0.5
+							"insurance": 0.5,
+							"tactics": true
 						}
 					}
 				},
@@ -1068,7 +1071,8 @@
 							"parts_discount": {
 								"armour": 0.3
 							},
-							"teammates": "hard"
+							"teammates": "hard",
+							"tactics": true
 						}
 					}
 				},
@@ -1138,7 +1142,8 @@
 						"services": {
 							"repair_share": 0.6,
 							"insurance": 0.5,
-							"salvage": 0.05
+							"salvage": 0.05,
+							"tactics": true
 						}
 					}
 				},
@@ -1386,7 +1391,8 @@
 							"insurance": 0.6,
 							"parts_discount": {
 								"armour": 0.3
-							}
+							},
+							"tactics": true
 						}
 					}
 				},
@@ -1422,7 +1428,8 @@
 							"scouting": true,
 							"parts_discount": {
 								"fire_control": 0.3
-							}
+							},
+							"tactics": true
 						}
 					}
 				},
@@ -1635,7 +1642,8 @@
 							"win_bonus": 0.1,
 							"parts_discount": {
 								"armour": 0.3
-							}
+							},
+							"tactics": true
 						}
 					}
 				},
@@ -1792,7 +1800,8 @@
 							"repair_share": 0.9,
 							"fame": 1.5,
 							"scouting": true,
-							"insurance": 0.5
+							"insurance": 0.5,
+							"tactics": true
 						}
 					}
 				},
@@ -1828,11 +1837,149 @@
 							"parts_discount": {
 								"all": 0.15
 							},
-							"salvage": 0.05
+							"salvage": 0.05,
+							"tactics": true
 						}
 					}
 				}
 			]
 		}
-	]
+	],
+	"crew": {
+		"personalities": {
+			"cocky": {
+				"name": "Cocky ace",
+				"careful": false,
+				"start_skill": 0,
+				"leave_chance": 0.25,
+				"retire_after": 0,
+				"lines": {
+					"before": [
+						"Just keep up, I'll do the hard part.",
+						"Watch this.",
+						"They don't stand a chance."
+					],
+					"win": [
+						"Told you. Easy.",
+						"Did you see that last shot?",
+						"Too easy."
+					],
+					"loss": [
+						"Bad luck. Next time I go in first.",
+						"They got lucky.",
+						"I was carrying you out there."
+					]
+				}
+			},
+			"steady": {
+				"name": "Steady veteran",
+				"careful": true,
+				"start_skill": 0,
+				"leave_chance": 0.08,
+				"retire_after": 6,
+				"lines": {
+					"before": [
+						"Stay close. I'll cover you.",
+						"One target at a time.",
+						"Keep your head and we'll be fine."
+					],
+					"win": [
+						"Good work. Same again next week.",
+						"That's how it's done.",
+						"Clean match."
+					],
+					"loss": [
+						"We'll learn from that one.",
+						"Shake it off. Repairs, then practice.",
+						"Not our day."
+					]
+				}
+			},
+			"nervous": {
+				"name": "Nervous rookie",
+				"careful": true,
+				"start_skill": -1,
+				"leave_chance": 0.1,
+				"retire_after": 0,
+				"lines": {
+					"before": [
+						"I, uh... I'll try not to get in the way.",
+						"Is it hot in here or is it just me?",
+						"Okay. Okay. I can do this."
+					],
+					"win": [
+						"We won? We won!",
+						"I hit something! I think I hit something!",
+						"That was amazing."
+					],
+					"loss": [
+						"Sorry. That was my fault.",
+						"I'll be better next time, promise.",
+						"I froze up out there."
+					]
+				}
+			}
+		},
+		"chemistry": {
+			"win": 6,
+			"loss": 2,
+			"bonuses": [
+				{
+					"at": 50,
+					"aim_mult": 0.05
+				},
+				{
+					"at": 80,
+					"aim_mult": 0.1,
+					"spread_mult": -0.05
+				}
+			]
+		},
+		"growth": {
+			"max_above": 1,
+			"min_win_rate": 0.5
+		},
+		"pool": [
+			{
+				"name": "Juno Vale",
+				"mech": "velociraptor",
+				"personality": "cocky"
+			},
+			{
+				"name": "Otto Brandt",
+				"mech": "lion",
+				"personality": "steady"
+			},
+			{
+				"name": "Kit Moreno",
+				"mech": "velociraptor",
+				"personality": "nervous"
+			},
+			{
+				"name": "Rhea Castell",
+				"mech": "lion",
+				"personality": "cocky"
+			},
+			{
+				"name": "Bram Holloway",
+				"mech": "lion",
+				"personality": "steady"
+			},
+			{
+				"name": "Tess Ono",
+				"mech": "velociraptor",
+				"personality": "nervous"
+			},
+			{
+				"name": "Gale Whitlock",
+				"mech": "lion",
+				"personality": "steady"
+			},
+			{
+				"name": "Nico Sauer",
+				"mech": "velociraptor",
+				"personality": "cocky"
+			}
+		]
+	}
 }

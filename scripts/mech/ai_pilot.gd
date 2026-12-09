@@ -39,6 +39,14 @@ var level: Dictionary
 ## Looks after its mech (story mode, where repairs cost money): the more worn it is, the further
 ## back it fights; it won't charge in to melee hurt, and badly damaged it backs off.
 var careful: bool = false
+## Story mode's team orders (Career.ORDERS): "" (none), "attack", "defend", "support" or "follow".
+var order: String = ""
+## The player this pilot takes orders from, and the enemy they were told to focus.
+var leader: Mech
+var focus: Mech
+## Seconds left of a "regroup" order: back to the leader.
+var regroup_left: float = 0.0
+var _home := Vector3.INF
 var _rng := RandomNumberGenerator.new()
 var _target: Mech
 var _retarget_left: float = 0.0
@@ -75,8 +83,18 @@ func think(mech: Mech, enemies: Array[Mech], delta: float) -> void:
 	if mech.is_dead():
 		return
 	_retarget_left -= delta
-	if _target == null or not is_instance_valid(_target) or _target.is_dead() or _retarget_left <= 0.0:
-		_target = _nearest(mech, enemies)
+	regroup_left = maxf(0.0, regroup_left - delta)
+	if _home == Vector3.INF:
+		_home = mech.global_position
+	if focus != null and (not is_instance_valid(focus) or focus.is_dead()):
+		focus = null
+	if focus != null:
+		if _target != focus:
+			_target = focus
+			_seen_for = 0.0
+	elif _target == null or not is_instance_valid(_target) or _target.is_dead() or _retarget_left <= 0.0:
+		# A supporting pilot takes on what's nearest you; the rest what's nearest them.
+		_target = _nearest(leader if order == "support" and _leader_ok() else mech, enemies)
 		_retarget_left = 0.7
 		_seen_for = 0.0
 	if _target == null:
@@ -93,6 +111,23 @@ func think(mech: Mech, enemies: Array[Mech], delta: float) -> void:
 		_fly(mech, c, delta)
 	else:
 		_walk(mech, c, delta)
+
+
+func _leader_ok() -> bool:
+	return leader != null and is_instance_valid(leader) and not leader.is_dead()
+
+
+## Where orders send a ground pilot this frame (null to fight freely): back to the leader when
+## regrouping, following or too far off in support, or back to the start when defending.
+func _goal(mech: Mech) -> Variant:
+	var at := mech.global_position
+	if _leader_ok():
+		var gap := at.distance_to(leader.global_position)
+		if (regroup_left > 0.0 and gap > 15.0) or (order == "follow" and gap > 22.0) or (order == "support" and gap > 40.0):
+			return leader.global_position
+	if order == "defend" and _home != Vector3.INF and at.distance_to(_home) > 28.0:
+		return _home
+	return null
 
 
 ## The height a flyer keeps above: the open-field floor, or clear of the canyon rim.
@@ -527,12 +562,15 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 
 	# Steer the body round to face the enemy (or the next point on the way round the rock), and keep a
 	# sensible distance from it.
-	var steer := _steer_point(mech, point, delta)
+	var goal: Variant = _goal(mech)
+	var steer := _steer_point(mech, point if goal == null else goal, delta)
 	var detour := steer != point
 	var body_yaw := yaw_to if not detour else wrapf(atan2(-(steer.x - origin.x), -(steer.z - origin.z)) - mech.rotation.y, -PI, PI)
 	if absf(body_yaw) > FACING_DEADZONE:
 		c.turn = -clampf(body_yaw * 2.5, -1.0, 1.0)
 	var ideal := clampf(_longest_range(mech) * 0.4, 18.0, 80.0)
+	if order == "attack":
+		ideal *= 0.7
 	var melee := _has_melee(mech)
 	var health := mech.damage.total_ratio()
 	var weakest := _weakest_part(mech)
@@ -540,7 +578,15 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 		ideal *= 1.0 + (1.0 - health) * 1.5
 	if melee and distance < 45.0 and not (careful and (health < 0.65 or weakest < 0.35)):
 		ideal = 6.0
-	if detour:
+	if goal != null:
+		# Under orders: go to the leader or back to the start, facing the way there.
+		var to_goal := Vector2((goal as Vector3).x - origin.x, (goal as Vector3).z - origin.z).length()
+		body_yaw = wrapf(atan2(-(steer.x - origin.x), -(steer.z - origin.z)) - mech.rotation.y, -PI, PI)
+		c.turn = -clampf(body_yaw * 2.5, -1.0, 1.0) if absf(body_yaw) > FACING_DEADZONE else 0.0
+		if absf(body_yaw) < deg_to_rad(70.0):
+			c.throttle = 1.0
+			c.sprint = to_goal > 40.0
+	elif detour:
 		# No way through yet: just get round the rock.
 		if absf(body_yaw) < deg_to_rad(70.0):
 			c.throttle = 1.0

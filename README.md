@@ -161,6 +161,16 @@ The garage shows your contract's services and how you fit your team.
 - **Loyalty perks.** Each time you re-sign with the same team you unlock one, for as long as you stay: first +10% on the repair share, then 10% off part upgrades, then naming your mech (shown in the garage).
 - **Going independent.** Once you're a Veteran, the offers include going independent: your own outfit in the league you're in, with no team cut and no services, a season at a time. You hire two pilots for each match (Easy, Normal or Hard, at a fee per match that rises with the league), picked on the next-match card.
 
+**Teammates.** Your two teammates are pilots with a personality, shown in the garage under the next match with what they have to say before and after matches.
+- **Personalities:**
+  - A **cocky ace** flies boldly, without holding back to save their mech.
+  - A **steady veteran** covers you, and retires after six seasons.
+  - A **nervous rookie** starts a level below the team.
+- **Growth.** After a season with at least half the league matches won, each teammate grows a level (up to one above the team's), and the rookie always does.
+- **Chemistry.** Playing together builds chemistry: 6 for a win, 2 for a loss, up to 100. At 50 a teammate aims 5% quicker in matches, and at 80 they aim 10% quicker with 5% tighter spread.
+- **Leaving.** At the end of a season a teammate may leave for another team, where you may meet them, or retire. A new pilot takes the seat. Joining a new team brings its pilots, and chemistry starts over.
+- **Orders.** Teams with a **tactics coach** let you give each teammate an order before a match: attack, defend the start, support me (the default) or follow me. During the match, **T** sends them after the enemy you're aiming at and **V** pulls them back to you. Both keys can be changed in Options.
+
 The career is saved on your PC (`career.json` in the game's user folder, so it works in the browser version too) and kept apart from online play: story matches earn no weapon XP, don't count in your player stats, and don't use your online loadouts or upgrades. **Retire** in the garage deletes the career (it asks twice). Still to come: teammates and events, special ammo and more mechs (see the Story Mode design doc).
 
 ### Map editor

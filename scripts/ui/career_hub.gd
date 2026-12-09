@@ -186,11 +186,11 @@ func _render_hub() -> void:
 		_season_summary(left)
 	else:
 		_next_match(left, Career.next_fixture())
+	_teammates_panel(left, Career.teammates(), true)
 	_league_table(row)
 	var right := UiKit.vbox(row, 16)
 	right.custom_minimum_size = Vector2(300, 0)
 	_loadout_panel(right, data)
-	_teammates_panel(right, Career.teammates())
 
 	var footer := UiKit.hbox(_body, 0)
 	var fill := Control.new()
@@ -267,6 +267,14 @@ func _season_news() -> String:
 			bits.append("You met your clause (%s)." % Career.clause_text(clause).to_lower())
 		"penalty":
 			bits.append("You missed your clause (%s): the team's cut goes up to %d%%." % [Career.clause_text(clause).to_lower(), roundi(float(Career.current()["contract"]["team_cut"]) * 100.0)])
+	for item: Dictionary in Career.crew_news():
+		match str(item.get("kind", "")):
+			"grew":
+				bits.append("%s has grown as a pilot." % item["name"])
+			"retired":
+				bits.append("%s has retired; %s takes the seat." % [item["name"], item["new"]])
+			"left":
+				bits.append("%s has left for %s; %s takes the seat." % [item["name"], Career.team(str(item["team"])).get("name", "another team"), item["new"]])
 	var change := int(last.get("trust", 0))
 	if change != 0:
 		bits.append("%s's trust in you %s by %d (now %s)." % [Career.my_team()["name"], "rose" if change > 0 else "fell", absi(change), Career.trust_name(Career.trust()).to_lower()])
@@ -344,12 +352,19 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	var stage := str(fixture.get("playoff", ""))
 	box.add_child(UiKit.mono({"semi": "Playoff semi-final / 3v3, best of 5", "final": "Playoff final / for the league title"}.get(stage, "Next match / 3v3, best of 5")))
 	box.add_child(UiKit.heading("vs %s" % them.get("name", "?"), 30))
+	var former := Career.former_on(str(fixture["opponent"]))
+	if not former.is_empty():
+		var old := UiKit.mono("%s, your old teammate, flies for them now" % former["name"], UiKit.LIME)
+		old.name = "FormerTag"
+		box.add_child(old)
 	if Career.is_rival(str(fixture["opponent"])):
 		var rival := UiKit.mono("Rivals: you left them for another team", UiKit.LIME)
 		rival.name = "RivalTag"
 		box.add_child(rival)
 	var lineup: Array[String] = []
-	var pilots: Array = them.get("pilots", [])
+	var pilots: Array = (them.get("pilots", []) as Array).duplicate()
+	if not Career.former_on(str(fixture["opponent"])).is_empty() and not pilots.is_empty():
+		pilots[0] = Career.former_on(str(fixture["opponent"]))["name"]
 	var mechs: Array = them.get("mechs", [])
 	for i in mechs.size():
 		lineup.append("%s (%s)" % [pilots[i] if i < pilots.size() else "?", _mech_name(str(mechs[i]))])
@@ -1068,19 +1083,52 @@ static func _first_sentence(text: String) -> String:
 	return text if end < 0 else text.left(end + 1)
 
 
-func _teammates_panel(parent: Control, mates: Array) -> void:
-	var panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 18)
+func _teammates_panel(parent: Control, mates: Array, wide: bool = false) -> void:
+	var panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 16 if wide else 18)
+	panel.name = "TeammatesPanel"
 	panel.custom_minimum_size = Vector2(300, 0)
-	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if not wide:
+		panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(panel)
-	var box := UiKit.vbox(panel, 6)
-	box.add_child(UiKit.mono("Teammates", UiKit.DIM, 11))
-	for mate: Dictionary in mates:
+	var outer := UiKit.vbox(panel, 6)
+	outer.add_child(UiKit.mono("Teammates", UiKit.DIM, 11))
+	var columns: BoxContainer = UiKit.hbox(outer, 20) if wide else outer
+	for i in mates.size():
+		var mate: Dictionary = mates[i]
+		var box: BoxContainer = UiKit.vbox(columns, 4) if wide else outer
+		if wide:
+			box.custom_minimum_size = Vector2(300, 0)
 		box.add_child(UiKit.label("%s  /  %s" % [mate["name"], _mech_name(str(mate["mech"]))], 15))
-		if str(mate.get("about", "")) != "":
-			var about := UiKit.label(str(mate["about"]), 12, UiKit.DIM)
-			about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			box.add_child(about)
+		var about := str(mate.get("about", ""))
+		if mate.has("chemistry") and Career.has_career():
+			about = "%s, %s pilot, chemistry %d" % [about, Career.mate_level(mate).capitalize(), int(mate["chemistry"])]
+		if about != "":
+			var about_label := UiKit.label(about, 12, UiKit.DIM)
+			about_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			if wide:
+				about_label.custom_minimum_size = Vector2(300, 0)
+			box.add_child(about_label)
+		if mate.has("chemistry") and Career.has_career():
+			var said := Career.mate_line(mate)
+			if said != "":
+				var quote := UiKit.label("\u201c%s\u201d" % said, 12, UiKit.TEXT)
+				quote.name = "MateLine_%d" % i
+				quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				if wide:
+					quote.custom_minimum_size = Vector2(300, 0)
+				box.add_child(quote)
+			if Career.has_tactics() and not Career.season_over():
+				var pick := OptionButton.new()
+				pick.name = "Order_%d" % i
+				for order in Career.ORDERS:
+					pick.add_item("Order: %s" % {"attack": "attack", "defend": "defend the start", "support": "support me", "follow": "follow me"}[order])
+					pick.set_item_metadata(pick.item_count - 1, order)
+					if order == Career.order_for(str(mate["name"])):
+						pick.select(pick.item_count - 1)
+				UiKit.style_input(pick)
+				var mate_name := str(mate["name"])
+				pick.item_selected.connect(func(index: int) -> void: Career.set_order(mate_name, str(pick.get_item_metadata(index))))
+				box.add_child(pick)
 
 
 func _play(fixture: Dictionary) -> void:
@@ -1090,6 +1138,7 @@ func _play(fixture: Dictionary) -> void:
 	career["roster"] = Career.match_roster(fixture)
 	career["condition"] = (Career.current().get("condition", {}) as Dictionary).duplicate()
 	career["upgrades"] = Career.mech_upgrades()
+	career["tactics"] = Career.has_tactics()
 	career["team_names"] = [str(Career.my_team()["name"]), str(Career.team(str(fixture["opponent"]))["name"])]
 	career["title"] = "%s, season %d, match %d" % [Career.league()["name"], int(Career.season()["number"]), int(fixture["index"]) + 1]
 	LaunchConfig.mode = LaunchConfig.PRACTICE

@@ -189,6 +189,13 @@ func _career_process(delta: float) -> void:
 		return
 	if session.choice_window() and session.has_local_pilot() and session.phase != NetSession.Phase.FINISHED:
 		session.press_ready()
+	# Orders to your teammates, with a tactics coach.
+	if bool(LaunchConfig.career.get("tactics", false)) and not _pause.is_open():
+		for command in ["focus", "regroup"]:
+			if InputMap.has_action("order_" + command) and Input.is_action_just_pressed("order_" + command):
+				var heard := session.order_teammates(command)
+				if hud != null:
+					hud.flash("Orders: %s" % ("focus that target" if command == "focus" else "regroup on me") if heard > 0 else "No target in your sights" if command == "focus" else "Nobody to order")
 	if session.phase == NetSession.Phase.FINISHED and _career_result.is_empty():
 		var me := session.my_result()
 		var ours := int(session.team_wins[0 if int(me.get("team", 1)) == 1 else 1])

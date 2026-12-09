@@ -272,8 +272,10 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 				bot.loadout["equipment"] = "air_bomb"
 			bot.pilot = AiPilot.new(str(entry.get("level", level)))
 			bot.pilot.grid = grid
-			# Story-mode pilots pay for their own repairs, so they look after their mechs.
-			bot.pilot.careful = true
+			# Story-mode pilots pay for their own repairs, so they look after their mechs (a cocky
+			# teammate less so), and your teammates may be under your orders.
+			bot.pilot.careful = bool(entry.get("careful", true))
+			bot.pilot.order = str(entry.get("order", ""))
 			bot.upgrades = _as_dict(entry.get("upgrades", {}))
 			bot.paint = str(entry.get("paint", ""))
 	var names := ["Ash", "Briar", "Cinder", "Dusk", "Ember"]
@@ -535,6 +537,8 @@ func _run_pilots(delta: float) -> void:
 		for other: Slot in _slots.values():
 			if other.team != slot.team and other.mech != null and is_instance_valid(other.mech) and not other.mech.is_dead():
 				enemies.append(other.mech)
+		if slot.pilot.order != "" and _slots.has(my_id):
+			slot.pilot.leader = _slots[my_id].mech
 		slot.pilot.think(slot.mech, enemies, delta)
 
 
@@ -1100,6 +1104,37 @@ func _safest_spawn(slot: Slot) -> int:
 			best_distance = nearest
 			best_index = index
 	return best_index
+
+
+## Story mode's in-match orders to your teammates (those under orders): "focus" sends them at the
+## enemy nearest your aim, "regroup" pulls them back to you for a while. Returns how many listened.
+func order_teammates(command: String) -> int:
+	var me: Slot = _slots.get(my_id)
+	if me == null or me.mech == null or not is_instance_valid(me.mech):
+		return 0
+	var aimed: Mech = null
+	if command == "focus":
+		var best := 0.97
+		var origin := me.mech.aim_origin()
+		var direction := me.mech.aim_direction()
+		for slot: Slot in _slots.values():
+			if slot.team != me.team and slot.mech != null and is_instance_valid(slot.mech) and not slot.mech.is_dead():
+				var to := (slot.mech.global_position + Vector3.UP * 2.0 - origin).normalized()
+				if to.dot(direction) > best:
+					best = to.dot(direction)
+					aimed = slot.mech
+		if aimed == null:
+			return 0
+	var count := 0
+	for slot: Slot in _slots.values():
+		if slot.pilot != null and slot.team == me.team and slot.pilot.order != "":
+			if command == "focus":
+				slot.pilot.focus = aimed
+			else:
+				slot.pilot.focus = null
+				slot.pilot.regroup_left = 12.0
+			count += 1
+	return count
 
 
 ## The paint a pilot's mech wears: their scheme for that mech ("" keeps the mech's own colours).

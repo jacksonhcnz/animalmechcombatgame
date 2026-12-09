@@ -75,6 +75,11 @@ static func _ensure() -> void:
 				_data["rank_points"] = 0
 			if not _data.has("offers"):
 				_data["offers"] = []
+			# Careers from before teammates had personalities: the team's two pilots, as they are.
+			if not _data.has("crew"):
+				_data["crew"] = []
+				if not is_independent():
+					_data["crew"] = _crew_for(my_team_id())
 			# Careers from before teams moved between leagues: the starting line-ups, with your team
 			# swapped into the league it had reached.
 			if not _data.has("rosters"):
@@ -163,6 +168,7 @@ static func start(pilot: String, mech_id: String, seed: int = -1) -> void:
 	}
 	_data["rosters"] = _starting_rosters()
 	_data["joined"] = []
+	_data["crew"] = _crew_for(my_team_id())
 	_data["season"] = _new_season(1)
 	save()
 
@@ -351,10 +357,23 @@ static func match_roster(fixture: Dictionary) -> Array:
 	if not (service("tuning", {}) as Dictionary).is_empty():
 		team_tuned["tuning"] = (service("tuning", {}) as Dictionary).duplicate()
 	for mate: Dictionary in teammates():
-		roster.append({"name": mate["name"], "mech": mate["mech"], "team": 1, "level": teammate_level(), "loadout": teammate_loadout(), "upgrades": team_tuned, "paint": _team_paint(mine)})
+		# Each teammate's own skill, style and chemistry with you; the orders you gave.
+		var mate_tuned := team_tuned.duplicate(true)
+		var bonus := chemistry_bonus(mate)
+		if not bonus.is_empty():
+			var tuning: Dictionary = mate_tuned.get("tuning", {})
+			for key: String in bonus:
+				tuning[key] = float(tuning.get(key, 0.0)) + float(bonus[key])
+			mate_tuned["tuning"] = tuning
+		roster.append({"name": mate["name"], "mech": mate["mech"], "team": 1, "level": mate_level(mate), "loadout": teammate_loadout(), "upgrades": mate_tuned, "paint": _team_paint(mine),
+			"careful": bool(_personality(mate).get("careful", true)), "order": order_for(str(mate["name"]))})
 	var them := team(str(fixture.get("opponent", "")))
 	var mechs: Array = them.get("mechs", [])
-	var pilots: Array = them.get("pilots", [])
+	var pilots: Array = (them.get("pilots", []) as Array).duplicate()
+	# A teammate who left you may be flying for them now.
+	var former := former_on(str(fixture.get("opponent", "")))
+	if not former.is_empty() and not pilots.is_empty():
+		pilots[0] = former["name"]
 	for i in mechs.size():
 		roster.append({"name": str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1), "mech": mechs[i], "team": 2, "level": team_level(them), "loadout": them.get("loadout", {}), "upgrades": tuned, "paint": _team_paint(them)})
 	return roster
@@ -416,6 +435,8 @@ static func record_result(won: bool, rounds: Array, kills: int, deaths: int, for
 	# A poaching offer not taken before the season's first match lapses.
 	_data["poach"] = {}
 	_apply_extra(result, won, forfeit)
+	if not forfeit:
+		_grow_chemistry(won)
 	# An independent pays the pilots it hired.
 	if is_independent():
 		result["hire_fee"] = hire_fee()
@@ -699,6 +720,7 @@ static func finish_season() -> void:
 	contract["seasons_left"] = 0 if released else maxi(0, int(contract["seasons_left"]) - 1)
 	done["released"] = released
 	_data["released"] = released
+	_crew_season(rate)
 	_data["season"] = _new_season(number + 1)
 	_data["last"] = {}
 	_data["moved"] = {}
@@ -767,6 +789,166 @@ static func services() -> Dictionary:
 			discount["all"] = maxf(float(discount.get("all", 0.0)), float(perk["parts_discount"]))
 			result["parts_discount"] = discount
 	return result
+
+
+## --- Your teammates ---
+## Your two teammates (`crew` in the save) are pilots with a personality (`crew.personalities`):
+## a cocky ace flies boldly, a steady veteran covers you, a nervous rookie starts a level down and
+## grows. Each has a skill (levels above or below the team's) that grows after a good season, a
+## chemistry with you (0 to 100) that playing together builds and that gives small bonuses in a
+## match (`crew.chemistry`), and lines for the garage. At the end of a season a teammate may leave
+## (or retire, for an old hand); a new pilot from the pool takes the seat, and the one who left
+## turns up on another team, which may be one you meet.
+
+static func _crew_for(team_id: String) -> Array:
+	var crew: Array = []
+	var kinds: Array = (table()["crew"]["personalities"] as Dictionary).keys()
+	for mate: Dictionary in teammates_of(team_id):
+		var kind := str(mate.get("personality", kinds[absi(hash(str(mate["name"]))) % kinds.size()]))
+		crew.append(_new_mate(str(mate["name"]), str(mate["mech"]), kind, str(mate.get("about", ""))))
+	return crew
+
+
+static func _new_mate(name: String, mech_id: String, kind: String, about: String = "") -> Dictionary:
+	var info: Dictionary = table()["crew"]["personalities"].get(kind, {})
+	return {"name": name, "mech": mech_id, "personality": kind, "about": about if about != "" else str(info.get("name", "")),
+		"skill": int(info.get("start_skill", 0)), "chemistry": 0, "seasons": 0}
+
+
+static func _personality(mate: Dictionary) -> Dictionary:
+	return table()["crew"]["personalities"].get(str(mate.get("personality", "")), {})
+
+
+## A teammate's AI level: the team's (teammate_level) moved by their own skill.
+static func mate_level(mate: Dictionary) -> String:
+	var order: Array = (GameData.ai_table()["levels"] as Dictionary).keys()
+	var index := clampi(order.find(teammate_level()) + int(mate.get("skill", 0)), 0, order.size() - 1)
+	return str(order[index])
+
+
+## The in-match bonus a teammate's chemistry with you gives (stat changes, as tuning).
+static func chemistry_bonus(mate: Dictionary) -> Dictionary:
+	var best := {}
+	for step: Dictionary in table()["crew"]["chemistry"]["bonuses"]:
+		if int(mate.get("chemistry", 0)) >= int(step["at"]):
+			best = step.duplicate()
+			best.erase("at")
+	return best
+
+
+static func _grow_chemistry(won: bool) -> void:
+	var c: Dictionary = table()["crew"]["chemistry"]
+	for mate: Dictionary in _data.get("crew", []):
+		mate["chemistry"] = mini(100, int(mate.get("chemistry", 0)) + int(c["win" if won else "loss"]))
+
+
+## A teammate's line for the garage: before the match, or about the last one.
+static func mate_line(mate: Dictionary) -> String:
+	var lines: Dictionary = _personality(mate).get("lines", {})
+	var last: Dictionary = _data.get("last", {})
+	var key := "before" if last.is_empty() else ("win" if bool(last.get("won", false)) else "loss")
+	var list: Array = lines.get(key, [])
+	if list.is_empty():
+		return ""
+	var index := absi(hash(str(mate["name"]))) + (season().get("played", []) as Array).size() + int(season().get("number", 1)) * 3
+	return str(list[index % list.size()])
+
+
+## At the end of a season: teammates who did well grow, everyone's a season older, and some move
+## on (`leave_chance`, or retiring after `retire_after` seasons); a pilot from the pool replaces
+## each, and the leaver joins another team. The changes are kept as news for the garage.
+static func _crew_season(rate: float) -> void:
+	var c: Dictionary = table()["crew"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(_data.get("seed", 0)) * 3301 + (_data.get("seasons_done", []) as Array).size() * 13
+	var news: Array = []
+	var crew: Array = _data.get("crew", [])
+	for i in crew.size():
+		var mate: Dictionary = crew[i]
+		var info := _personality(mate)
+		mate["seasons"] = int(mate.get("seasons", 0)) + 1
+		if rate >= float(c["growth"]["min_win_rate"]) or int(mate.get("skill", 0)) < 0:
+			if int(mate.get("skill", 0)) < int(c["growth"]["max_above"]):
+				mate["skill"] = int(mate.get("skill", 0)) + 1
+				news.append({"kind": "grew", "name": mate["name"]})
+		var retire_after := int(info.get("retire_after", 0))
+		var retiring := retire_after > 0 and int(mate["seasons"]) >= retire_after
+		if retiring or rng.randf() < float(info.get("leave_chance", 0.0)):
+			var taken: Array = []
+			for other: Dictionary in crew:
+				taken.append(other["name"])
+			for gone: Dictionary in _data.get("former", []):
+				taken.append(gone["name"])
+			var fresh: Array = []
+			for entry: Dictionary in c["pool"]:
+				if not taken.has(entry["name"]):
+					fresh.append(entry)
+			if fresh.is_empty():
+				continue
+			var pick: Dictionary = fresh[rng.randi() % fresh.size()]
+			var replacement := _new_mate(str(pick["name"]), str(mate["mech"]), str(pick["personality"]))
+			if retiring:
+				news.append({"kind": "retired", "name": mate["name"], "new": replacement["name"]})
+			else:
+				var teams: Array = []
+				for league_id: String in rosters():
+					if league_rank(league_id) >= league_rank(str(_data["league"])) - 1:
+						for id in rosters()[league_id]:
+							if str(id) != my_team_id() and str(id) != str(table().get("independent_team", {}).get("id", "")):
+								teams.append(str(id))
+				var to := str(teams[rng.randi() % teams.size()]) if not teams.is_empty() else ""
+				if not _data.has("former"):
+					_data["former"] = []
+				(_data["former"] as Array).append({"name": mate["name"], "mech": mate["mech"], "team": to})
+				news.append({"kind": "left", "name": mate["name"], "team": to, "new": replacement["name"]})
+			crew[i] = replacement
+	_data["crew_news"] = news
+
+
+## News about your teammates from the end of last season: [{"kind": "grew" / "left" / "retired",
+## "name", "team" (where a leaver went), "new" (who took the seat)}].
+static func crew_news() -> Array:
+	_ensure()
+	return _data.get("crew_news", [])
+
+
+## A former teammate now flying for a team ({} if none).
+static func former_on(team_id: String) -> Dictionary:
+	_ensure()
+	for gone: Dictionary in _data.get("former", []):
+		if str(gone.get("team", "")) == team_id:
+			return gone
+	return {}
+
+
+## --- Team orders ---
+## With the tactics coach service, you give each teammate an order before a match: attack (bold,
+## up close), defend (hold near the start), support (stay near you and take on what's near you) or
+## follow (stay with you). In the match, "focus" sends them at what you're aiming at and "regroup"
+## pulls them back to you for a while.
+
+const ORDERS: Array[String] = ["attack", "defend", "support", "follow"]
+
+
+static func has_tactics() -> bool:
+	return bool(service("tactics", false))
+
+
+static func order_for(mate_name: String) -> String:
+	_ensure()
+	if not has_tactics():
+		return ""
+	return str((_data.get("orders", {}) as Dictionary).get(mate_name, "support"))
+
+
+static func set_order(mate_name: String, order: String) -> void:
+	_ensure()
+	if not ORDERS.has(order):
+		return
+	if not _data.has("orders"):
+		_data["orders"] = {}
+	_data["orders"][mate_name] = order
+	save()
 
 
 ## --- Loyalty ---
@@ -1013,9 +1195,10 @@ static func teammates_of(team_id: String) -> Array:
 
 
 static func teammates() -> Array:
+	_ensure()
 	if is_independent():
 		return _hired_pilots()
-	return teammates_of(my_team_id())
+	return _data.get("crew", [])
 
 
 ## Your teammates' AI level: the league's, your team's own if higher, or better with the service.
@@ -1176,6 +1359,9 @@ static func _take(offer: Dictionary) -> void:
 		_data["moved"] = {"from": before, "league": str(_data["league"])}
 		_data["league"] = league_of(str(offer["team"]))
 		_data["joined"] = []
+		_data["crew"] = []
+		if not bool(offer.get("independent", false)):
+			_data["crew"] = _crew_for(str(offer["team"]))
 		_data["season"] = _new_season(int(season().get("number", 1)))
 
 

@@ -16,8 +16,9 @@ extends RefCounted
 ##   scouting         true: the opponent's guns and gear are shown before each match
 ##   tuning           free stat changes on your mech and your teammates' ({"speed_mult": 0.05})
 ##   fame             pilot rank points are multiplied by this
+##   tactics          true: a tactics coach, so you can give your teammates orders
 
-const SERVICE_KEYS: Array[String] = ["repair_share", "parts_discount", "win_bonus", "salvage", "insurance", "teammates", "scouting", "tuning", "fame"]
+const SERVICE_KEYS: Array[String] = ["repair_share", "parts_discount", "win_bonus", "salvage", "insurance", "teammates", "scouting", "tuning", "fame", "tactics"]
 
 
 static func table() -> Dictionary:
@@ -188,6 +189,8 @@ static func describe(services: Dictionary) -> Array[String]:
 		for key: String in tuning:
 			bits.append("%s%d%% %s" % ["+" if float(tuning[key]) > 0 else "", roundi(float(tuning[key]) * 100.0), names.get(key, key)])
 		lines.append("Mechanic tuning: %s for the whole team" % ", ".join(bits))
+	if bool(services.get("tactics", false)):
+		lines.append("Tactics coach: give your teammates orders")
 	if float(services.get("fame", 1.0)) > 1.0:
 		lines.append("Media team: pilot rank grows %d%% faster" % roundi((float(services["fame"]) - 1.0) * 100.0))
 	return lines
