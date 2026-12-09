@@ -2,6 +2,19 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.39.0
+
+- **Story mode: part upgrades show on your mech.** Each level adds parts you can see, on any mech:
+  - **Armour:** plates on the body's sides, then on top of it, on the legs and on the head.
+  - **Actuators:** hydraulic rams on the legs (on the wings for the Pterodactyl), with collars and side rams at higher levels.
+  - **Servos:** caps on the joints, bigger each level.
+  - **Reactor:** one exhaust stack a level on the back, glowing orange.
+  - **Fire control:** an antenna on the head, then a dish, a sensor and a second antenna.
+- The computer teams' mechs show their league's upgrades too, so the Championship's mechs look the part.
+- The paint screen's preview shows your mech's upgrades, and frames the whole mech (the Pterodactyl's wings fit now).
+- The new pieces are only for show: they don't change hitboxes.
+- Plays online with 0.26.x to 0.38.x: story mode is offline only.
+
 ## 0.38.0
 
 - **Story mode: events between matches.** After about a third of league matches, something comes up before the next one, shown in the garage:

@@ -36,12 +36,12 @@ func _init() -> void:
 	_viewport.add_child(camera)
 
 
-## Shows a mech with a loadout and paint scheme, built again from scratch.
-func show_mech(mech: String, loadout: Dictionary, scheme: String) -> void:
+## Shows a mech with a loadout, paint scheme and part upgrades, built again from scratch.
+func show_mech(mech: String, loadout: Dictionary, scheme: String, upgrades: Dictionary = {}) -> void:
 	mech_id = mech
 	if _mech != null and is_instance_valid(_mech):
 		_mech.free()
-	_mech = Mech.create(mech, Ruleset.load_id("standard"), loadout, scheme)
+	_mech = Mech.create(mech, Ruleset.load_id("standard"), loadout, scheme, upgrades)
 	# Only for show: it doesn't move, fall or think.
 	_mech.process_mode = Node.PROCESS_MODE_DISABLED
 	_mech.collision_layer = 0
@@ -51,7 +51,14 @@ func show_mech(mech: String, loadout: Dictionary, scheme: String) -> void:
 	var size := Vector3(collider.get("size", [4, 4, 6])[0], collider.get("size", [4, 4, 6])[1], collider.get("size", [4, 4, 6])[2])
 	var center := Vector3(collider.get("center", [0, 2, 0])[0], collider.get("center", [0, 2, 0])[1], collider.get("center", [0, 2, 0])[2])
 	_mech.position = -center
-	var reach := maxf(size.length(), 4.0)
+	# Frame the whole mech: its parts can reach past its body box (a flyer's wings).
+	var span := size
+	for part: Dictionary in _mech.def.get("parts", []):
+		var at: Array = part.get("pos", [0, 0, 0])
+		var extent: Array = part.get("size", [0, 0, 0])
+		span.x = maxf(span.x, (absf(float(at[0])) + float(extent[0]) * 0.5) * 2.0)
+		span.z = maxf(span.z, (absf(float(at[2] - center.z)) + float(extent[2]) * 0.5) * 2.0)
+	var reach := maxf(span.length() * 0.6, 4.0)
 	var camera := _viewport.get_node("Camera") as Camera3D
 	camera.position = Vector3(0.0, reach * 0.35, reach * 1.75)
 	camera.look_at(Vector3.ZERO)

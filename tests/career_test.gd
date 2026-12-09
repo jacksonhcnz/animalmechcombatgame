@@ -331,6 +331,25 @@ func _part_upgrades() -> void:
 	_check(is_equal_approx(float(tuned["spread_mult"]), 0.92) and is_equal_approx(float(tuned["lock_mult"]), 0.9), "fire control 1: -8% spread, -10% lock-on time")
 	_check(PartUpgrades.describe("armour", 2) == "+16% armour" and PartUpgrades.describe("fire_control", 1) == "-8% spread, -10% lock-on time", "the garage describes them: %s" % PartUpgrades.describe("fire_control", 1))
 	_check(PartUpgrades.all_at(9)["servos"] == 3 and PartUpgrades.all_at(0).is_empty(), "a league level is capped at each track's top")
+	# Upgrades show on the mech.
+	var lion_parts: Array = GameData.get_entry("mechs", "lion")["parts"]
+	var torso: Dictionary = lion_parts.filter(func(p: Dictionary) -> bool: return p["id"] == "torso")[0]
+	var head: Dictionary = lion_parts.filter(func(p: Dictionary) -> bool: return p["id"] == "head")[0]
+	var leg: Dictionary = lion_parts.filter(func(p: Dictionary) -> bool: return p["id"] == "leg_fl")[0]
+	_check(UpgradeLook.pieces_for(torso, {}, "hips").is_empty(), "stock parts look stock")
+	_check(UpgradeLook.pieces_for(torso, {"armour": 1}, "hips").size() == 2 and UpgradeLook.pieces_for(torso, {"armour": 3}, "hips").size() == 3, "armour adds plates to the body, more at higher levels")
+	_check(UpgradeLook.rear_torso(lion_parts) == "hips" and UpgradeLook.pieces_for(torso, {"reactor": 2}, "hips").is_empty() and UpgradeLook.pieces_for(lion_parts[2], {"reactor": 2}, "hips").size() == 4, "reactor exhausts go on the rearmost body part, two stacks at level 2")
+	_check(UpgradeLook.pieces_for(head, {"fire_control": 1}, "hips").size() == 1 and UpgradeLook.pieces_for(head, {"fire_control": 4}, "hips").size() == 4, "fire control: an antenna, then a dish, a sensor and a second antenna")
+	_check(UpgradeLook.pieces_for(leg, {"actuators": 1}, "hips").size() == 1 and UpgradeLook.pieces_for(leg, {"actuators": 4, "armour": 4}, "hips").size() == 5, "actuators put rams on the legs; top armour plates them too")
+	var rules := Ruleset.load_id("standard")
+	var stock := Mech.create("lion", rules)
+	var built := Mech.create("lion", rules, {}, "", {"armour": 5, "reactor": 4})
+	var stock_mesh := stock.find_child("Part_hips", true, false).find_child("Pieces", true, false) as MeshInstance3D
+	var built_mesh := built.find_child("Part_hips", true, false).find_child("Pieces", true, false) as MeshInstance3D
+	_check(built_mesh.mesh.get_faces().size() > stock_mesh.mesh.get_faces().size(), "and they're built into the mech's parts")
+	_check(built.damage.part_ratio("hips") == 1.0 and built.find_child("Hitbox_hips", true, false) != null, "without changing its hitboxes")
+	stock.free()
+	built.free()
 	Career.start("Vex", "lion", 61)
 	_check(Career.upgrade_levels().is_empty() and Career.upgrade_tracks()[0]["level"] == 0, "a new career starts on stock parts")
 	_check(Career.buy_upgrade("armour").begins_with("You need"), "upgrades cost credits")

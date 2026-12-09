@@ -856,13 +856,13 @@ func _render_paint() -> void:
 	preview.name = "MechPreview"
 	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stage.add_child(preview)
-	preview.show_mech(mech_id, data["loadout"], LoadoutStore.paint(mech_id))
+	preview.show_mech(mech_id, data["loadout"], LoadoutStore.paint(mech_id), Career.mech_upgrades())
 	var side := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 18)
 	side.custom_minimum_size = Vector2(500, 0)
 	row.add_child(side)
 	var panel := PaintPanel.new(mech_id)
 	panel.name = "PaintPanel"
-	panel.changed.connect(func(scheme: String) -> void: preview.show_mech(mech_id, Career.current()["loadout"], scheme))
+	panel.changed.connect(func(scheme: String) -> void: preview.show_mech(mech_id, Career.current()["loadout"], scheme, Career.mech_upgrades()))
 	side.add_child(panel)
 
 

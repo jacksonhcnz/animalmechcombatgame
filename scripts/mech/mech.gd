@@ -1492,6 +1492,9 @@ func _build_body() -> void:
 
 	var palette: Dictionary = def["palette"]
 	var parts: Array = def["parts"]
+	# Story mode's part upgrades show on the mech (UpgradeLook).
+	var levels: Dictionary = def.get("part_upgrades", {})
+	var rear := UpgradeLook.rear_torso(parts)
 	for part in parts:
 		_part_defs[part["id"]] = part
 	var hip_world := Vector3.ZERO
@@ -1553,7 +1556,10 @@ func _build_body() -> void:
 			# The part is drawn as a set of shaped pieces instead of its plain box. Its hitbox
 			# still uses `size`, so the look can change without changing gameplay.
 			mesh_node.mesh = null
-			_build_visual(part_id, mesh_node, part["visual"], palette)
+			var pieces: Array = part["visual"]
+			if not levels.is_empty():
+				pieces = pieces + UpgradeLook.pieces_for(part, levels, rear)
+			_build_visual(part_id, mesh_node, pieces, palette)
 		pivots[part_id].add_child(mesh_node)
 		_part_meshes[part_id] = mesh_node
 		_base_colors[part_id] = color
