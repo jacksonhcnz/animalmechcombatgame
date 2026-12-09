@@ -10,6 +10,7 @@ var _minutes := 8.0
 ## Optional third argument: every bot flies this mech (as a story-mode roster), e.g. pterodactyl,
 ## or "lion/pterodactyl": your side's mech (carrying AA guns) / the other side's.
 var _all_mech := ""
+var _phys_sum := 0.0
 
 
 func _initialize() -> void:
@@ -69,6 +70,7 @@ func _run() -> void:
 		last = now
 		worst_us = max(worst_us, spent)
 		total_us += spent
+		_phys_sum += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
 		if f % sample == 0:
 			var counts := {}
 			_census(scene, counts)
@@ -97,6 +99,8 @@ func _run() -> void:
 				Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 				total_us / 1000.0 / sample,
 				worst_us / 1000.0, ", ".join(grew)])
+			print("  physics step avg=%.2fms" % (_phys_sum * 1000.0 / sample))
+			_phys_sum = 0.0
 			worst_us = 0
 			total_us = 0
 	quit(0)

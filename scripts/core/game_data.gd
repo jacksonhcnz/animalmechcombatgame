@@ -16,6 +16,7 @@ static var _cache: Dictionary = {}
 
 static func clear_cache() -> void:
 	_cache.clear()
+	_json_cache.clear()
 
 
 static func balance_version() -> int:
@@ -76,12 +77,26 @@ static func get_entry(kind: String, id: String) -> Dictionary:
 	return _cache[key]
 
 
+## The game's own data files (res://), each read once. Flight, sprint, AI and career numbers are
+## looked up many times a frame, and reading the file every time made fights with flyers crawl.
+## They are shared and read-only: duplicate one before changing it.
+static var _json_cache: Dictionary = {}
+
+
 static func read_json(path: String) -> Dictionary:
+	var cached: Variant = _json_cache.get(path)
+	if cached != null:
+		return cached
 	if not FileAccess.file_exists(path):
 		return {}
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if parsed is Dictionary:
-		return parsed
+		var data: Dictionary = parsed
+		# Files the player can change (their own maps) are read fresh each time.
+		if path.begins_with("res://"):
+			data.make_read_only()
+			_json_cache[path] = data
+		return data
 	push_error("Invalid JSON object in %s" % path)
 	return {}
 

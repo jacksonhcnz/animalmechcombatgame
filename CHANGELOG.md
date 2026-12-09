@@ -2,6 +2,11 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.40.3
+
+- **Fixed: big slowdowns in fights with flying mechs.** The flight controls looked up their handling numbers by reading a data file from disk, about 20 times per flyer, 60 times a second. With three flyers up, that alone could take most of each physics step, and the game fell to 15 to 25 fps. Game data files are now read once and kept in memory. The same fix speeds up sprint, crouch, AI and career lookups. In a 3v3 test against flyers, each physics step went from about 15 ms to about 9 ms here, and the saving should be bigger on Windows.
+- Plays online with 0.26.x to 0.40.2.
+
 ## 0.40.2
 
 - **Story mode: no "Choose your mech" prompt between rounds.** You fly the mech you own, so the break now shows only the round result.
