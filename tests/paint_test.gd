@@ -87,7 +87,18 @@ func _go() -> void:
 	_check(scheme["accent"] == "#d8443a" and scheme["primary"] != "", "picking a trim swatch paints the trim and fixes the others")
 	(panel.find_child("FactoryColours", true, false) as Button).pressed.emit()
 	await process_frame
+	await process_frame
 	_check(LoadoutStore.paint("velociraptor") == "", "and factory colours puts it back")
+	# The custom colour picker: closing its popup used to free the picker mid-close and crash.
+	for round in 2:
+		var picker := panel.find_child("Custom_dark", true, false) as ColorPickerButton
+		picker.get_popup().popup_centered()
+		await process_frame
+		picker.color = Color(0.1, 0.4 + 0.3 * round, 0.2)
+		picker.get_popup().hide()
+		for i in 3:
+			await process_frame
+	_check(PaintScheme.parse(LoadoutStore.paint("velociraptor"))["dark"] == "#" + Color(0.1, 0.7, 0.2).to_html(false), "a custom colour from the picker, twice over, without a crash")
 	panel.free()
 	for file in [LoadoutStore.paint_path, LoadoutStore.old_paint_path]:
 		if FileAccess.file_exists(file):

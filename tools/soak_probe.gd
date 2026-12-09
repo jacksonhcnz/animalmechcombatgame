@@ -2,7 +2,7 @@ extends SceneTree
 ## Plays a long 3v3 practice match and prints, every 30 s of game time, what might grow over
 ## time: nodes, objects, memory, per-frame cost, which node types pile up in the match, and (when
 ## rendering) draw calls and sounds playing. Run with:
-##   godot --headless --path . --fixed-fps 60 --script tools/soak_probe.gd -- [minutes]
+##   godot --headless --path . --fixed-fps 60 --script tools/soak_probe.gd -- [minutes] [map]
 ## or rendered as the browser game is (Compatibility renderer):
 ##   xvfb-run -a godot --path . --rendering-method gl_compatibility --fixed-fps 60 --script tools/soak_probe.gd -- [minutes]
 
@@ -13,6 +13,8 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty() and args[0].is_valid_float():
 		_minutes = float(args[0])
+	if args.size() > 1:
+		LaunchConfig.map = args[1]
 	_run()
 
 

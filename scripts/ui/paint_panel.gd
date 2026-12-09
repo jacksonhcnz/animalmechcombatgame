@@ -53,7 +53,7 @@ func rebuild() -> void:
 				box.set_border_width_all(3 if chosen else 1)
 				box.border_color = UiKit.LIME if chosen else UiKit.BORDER
 				swatch.add_theme_stylebox_override(state, box)
-			swatch.pressed.connect(_pick.bind(tone, hex))
+			swatch.pressed.connect(func() -> void: _pick.call_deferred(tone, hex))
 			row.add_child(swatch)
 		var picker := ColorPickerButton.new()
 		picker.name = "Custom_%s" % tone
@@ -61,17 +61,19 @@ func rebuild() -> void:
 		picker.edit_alpha = false
 		picker.color = Color.html(str(shown[tone]))
 		picker.tooltip_text = "Any colour"
-		picker.popup_closed.connect(func() -> void: _pick(tone, "#" + picker.color.to_html(false)))
+		# The picker's popup is still closing when this fires, so the picker itself is kept (freeing
+		# it then crashes the game): the paint changes, and the panel is redrawn next time.
+		picker.popup_closed.connect(func() -> void: _pick.call_deferred(tone, "#" + picker.color.to_html(false), false))
 		row.add_child(picker)
 	var reset := UiKit.link_button("Factory colours", UiKit.DIM, func() -> void:
 		LoadoutStore.set_paint(mech_id, "")
-		rebuild()
-		changed.emit(""), true)
+		rebuild.call_deferred()
+		changed.emit.call_deferred(""), true)
 	reset.name = "FactoryColours"
 	add_child(reset)
 
 
-func _pick(tone: String, hex: String) -> void:
+func _pick(tone: String, hex: String, redraw: bool = true) -> void:
 	var colours := PaintScheme.parse(LoadoutStore.paint(mech_id))
 	# Painting one colour fixes the other two where they are, so they don't jump.
 	var shown := PaintScheme.shown(mech_id, LoadoutStore.paint(mech_id))
@@ -79,6 +81,9 @@ func _pick(tone: String, hex: String) -> void:
 		if colours[other] == "":
 			colours[other] = shown[other]
 	colours[tone] = hex
+	if PaintScheme.make(colours) == LoadoutStore.paint(mech_id):
+		return
 	LoadoutStore.set_paint(mech_id, PaintScheme.make(colours))
-	rebuild()
+	if redraw:
+		rebuild()
 	changed.emit(LoadoutStore.paint(mech_id))

@@ -2,6 +2,15 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.40.1
+
+- **Fixed: a crash when choosing a custom colour while painting.** Picking a colour in the colour picker, or clicking out of it, closed the game. It now closes the picker and applies the colour.
+- **Smoother busy fights.** The 3v3 slowdown on Mesa came largely from how many shots, trails and sounds were active at once:
+  - Each kind of shot is drawn as one shared model, and shots no longer cast shadows. In a busy 3v3 test this cut the draw calls by about 40%.
+  - Rocket smoke trails and blasts share one model each, with fewer smoke puffs per trail.
+  - Sounds are capped at 6 copies of the same sound and 32 in all. Sounds too far away to hear are skipped.
+- Plays online with 0.26.x to 0.40.0.
+
 ## 0.40.0
 
 - **Story mode: special ammo.** Each gun in the garage has an ammo picker:

@@ -415,17 +415,22 @@ func _end(exploded: bool) -> void:
 	queue_free()
 
 
+static var _blast_mesh: SphereMesh
+
+
 ## A quick expanding burst, used where a rocket or grenade lands.
 static func spawn_explosion(parent: Node, pos: Vector3, radius: float, tint: Color) -> void:
 	if parent == null or not parent.is_inside_tree() or radius <= 0.0:
 		return
 	var ball := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 1.0
-	sphere.height = 2.0
-	sphere.radial_segments = 12
-	sphere.rings = 6
-	ball.mesh = sphere
+	if _blast_mesh == null:
+		_blast_mesh = SphereMesh.new()
+		_blast_mesh.radius = 1.0
+		_blast_mesh.height = 2.0
+		_blast_mesh.radial_segments = 12
+		_blast_mesh.rings = 6
+	ball.mesh = _blast_mesh
+	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(1.0, 0.6, 0.2, 0.85).lerp(tint, 0.25)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -443,20 +448,93 @@ static func spawn_explosion(parent: Node, pos: Vector3, radius: float, tint: Col
 
 # ---- models
 
+## Each kind of shot (and colour of tracer) is drawn as one mesh, built once and shared: its
+## shaded and glowing pieces are two surfaces, coloured per vertex. A burst of machine-gun fire
+## or a salvo of rockets is then a handful of draw calls, not several per shot, and shots cast no
+## shadows.
+static var _models: Dictionary = {}
+static var _shaded: StandardMaterial3D
+static var _glowing: StandardMaterial3D
+var _recording: Array = []
+
+
 func _build_model() -> void:
-	match model:
-		"rocket":
-			_build_rocket()
-		"grenade":
-			_build_grenade()
-		"bomb":
-			_build_bomb()
-		"pellet":
-			_add_mesh(_sphere(0.34), Vector3.ZERO, Vector3.ZERO, color, true)
-		_:
-			var length := 1.4
-			_add_mesh(_box(Vector3(0.16, 0.16, length)), Vector3.ZERO, Vector3.ZERO, color, true)
-			_add_mesh(_box(Vector3(0.07, 0.07, length * 1.5)), Vector3.ZERO, Vector3.ZERO, Color.WHITE, true)
+	var key := "%s:%s" % [model, color.to_html(false) if model == "bullet" or model == "pellet" else ""]
+	if not _models.has(key):
+		_recording = []
+		match model:
+			"rocket":
+				_build_rocket()
+			"grenade":
+				_build_grenade()
+			"bomb":
+				_build_bomb()
+			"pellet":
+				_add_mesh(_sphere(0.34), Vector3.ZERO, Vector3.ZERO, color, true)
+			_:
+				var length := 1.4
+				_add_mesh(_box(Vector3(0.16, 0.16, length)), Vector3.ZERO, Vector3.ZERO, color, true)
+				_add_mesh(_box(Vector3(0.07, 0.07, length * 1.5)), Vector3.ZERO, Vector3.ZERO, Color.WHITE, true)
+		_models[key] = _merge(_recording)
+		_recording = []
+	elif model == "rocket":
+		_add_trail()
+	var node := MeshInstance3D.new()
+	node.name = "Model"
+	node.mesh = _models[key]
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+## Joins recorded pieces into one mesh: a surface for the shaded ones, one for the glowing ones.
+static func _merge(pieces: Array) -> ArrayMesh:
+	var joined := ArrayMesh.new()
+	for glow in [false, true]:
+		var vertices := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var colors := PackedColorArray()
+		for piece: Array in pieces:
+			if bool(piece[3]) != glow:
+				continue
+			var mesh: Mesh = piece[0]
+			var place: Transform3D = piece[1]
+			var arrays := mesh.surface_get_arrays(0)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			var order: PackedInt32Array = index
+			if order.is_empty():
+				order.resize(verts.size())
+				for i in verts.size():
+					order[i] = i
+			for i in order:
+				vertices.append(place * verts[i])
+				normals.append((place.basis * norms[i]).normalized())
+				colors.append(piece[2])
+		if vertices.is_empty():
+			continue
+		var surface := []
+		surface.resize(Mesh.ARRAY_MAX)
+		surface[Mesh.ARRAY_VERTEX] = vertices
+		surface[Mesh.ARRAY_NORMAL] = normals
+		surface[Mesh.ARRAY_COLOR] = colors
+		joined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface)
+		joined.surface_set_material(joined.get_surface_count() - 1, _material(glow))
+	return joined
+
+
+static func _material(glow: bool) -> StandardMaterial3D:
+	if (_glowing if glow else _shaded) == null:
+		var material := StandardMaterial3D.new()
+		material.vertex_color_use_as_albedo = true
+		material.vertex_color_is_srgb = true
+		material.roughness = 1.0
+		if glow:
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_glowing = material
+		else:
+			_shaded = material
+	return _glowing if glow else _shaded
 
 
 func _build_rocket() -> void:
@@ -469,8 +547,16 @@ func _build_rocket() -> void:
 	_add_mesh(_box(Vector3(0.05, 0.9, 0.45)), Vector3(0, 0, 0.7), Vector3.ZERO, red, false)
 	_add_mesh(_cylinder(0.3, 0.3, 0.2), Vector3(0, 0, 0.9), Vector3(90, 0, 0), Color("#555a60"), false)
 	_add_mesh(_cylinder(0.0, 0.26, 1.1), Vector3(0, 0, 1.5), Vector3(90, 0, 0), Color(1.0, 0.7, 0.2), true)
+	_add_trail()
+
+
+static var _puff: SphereMesh
+
+
+## A rocket's smoke trail (its puff mesh and material shared by every rocket).
+func _add_trail() -> void:
 	var trail := CPUParticles3D.new()
-	trail.amount = 28
+	trail.amount = 18
 	trail.lifetime = 0.7
 	trail.local_coords = false
 	trail.position = Vector3(0, 0, 1.2)
@@ -479,17 +565,19 @@ func _build_rocket() -> void:
 	trail.initial_velocity_min = 0.0
 	trail.initial_velocity_max = 0.6
 	trail.gravity = Vector3.ZERO
-	var puff := SphereMesh.new()
-	puff.radius = 0.22
-	puff.height = 0.44
-	puff.radial_segments = 8
-	puff.rings = 4
-	var puff_material := StandardMaterial3D.new()
-	puff_material.vertex_color_use_as_albedo = true
-	puff_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	puff_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	puff.material = puff_material
-	trail.mesh = puff
+	if _puff == null:
+		_puff = SphereMesh.new()
+		_puff.radius = 0.22
+		_puff.height = 0.44
+		_puff.radial_segments = 6
+		_puff.rings = 3
+		var puff_material := StandardMaterial3D.new()
+		puff_material.vertex_color_use_as_albedo = true
+		puff_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		puff_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_puff.material = puff_material
+	trail.mesh = _puff
+	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ramp := Gradient.new()
 	ramp.set_color(0, Color(1.0, 0.75, 0.3, 0.9))
 	ramp.set_color(1, Color(0.6, 0.6, 0.62, 0.0))
@@ -516,18 +604,10 @@ func _build_bomb() -> void:
 	_add_mesh(_cylinder(0.0, 0.5, 0.5), Vector3(0, 0, -1.05), Vector3(-90, 0, 0), Color("#c0392b"), false)
 
 
+## Records a piece of the shot's model (merged by _build_model).
 func _add_mesh(mesh: Mesh, pos: Vector3, rot_deg: Vector3, tint: Color, unshaded: bool) -> void:
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = tint
-	material.roughness = 1.0
-	if unshaded:
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	node.material_override = material
-	node.position = pos
-	node.rotation_degrees = rot_deg
-	add_child(node)
+	var place := Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot_deg.x), deg_to_rad(rot_deg.y), deg_to_rad(rot_deg.z))), pos)
+	_recording.append([mesh, place, tint, unshaded])
 
 
 static func _box(size: Vector3) -> BoxMesh:
