@@ -2,6 +2,29 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.33.0
+
+- **Story mode: contracts, offers and team perks.**
+  - **Pilot rank.** Your results earn rank points: 3 a win, 1 a loss, 1 a kill, 10 for a league title and 8 for promotion. The ranks are Rookie, then Veteran at 60, Ace at 180 and Legend at 400, and the garage shows yours.
+  - **Roles.** Your mech and gear give your build a role: Tank, Striker, Marksman, Support or Air. A Lion reads as a Tank until you load it with sniper gear, and the garage shows the role.
+  - **Team profiles.** Every team has a theme, a mech requirement, a role it needs, a base cut and its own services. For example, Ironhide Works is a ground-mechs-only foundry that needs a Tank and gives 30% off armour upgrades.
+  - **Contract offers.** When your contract runs out, your team and three others make offers. They come from your league, and from the league above once you're a Veteran. Each offer has a length, a team cut, a signing bonus and the team's services.
+  - **How the cut is set.** The cut drops 15 points for a perfect fit (right mech and right role) and rises 10 for no fit. Your rank and re-signing take a little more off.
+  - **Moving teams.** Signing with another team moves you to its league, with two of its pilots as your teammates and its kit on them. Cinder Valley plays on without you.
+  - **Services:**
+    - a share of repairs;
+    - part upgrade discounts;
+    - a win bonus;
+    - salvage rights (credits per kill);
+    - insurance on destroyed parts;
+    - better teammates;
+    - scouting reports (the opponent's guns and gear before the match);
+    - mechanic tuning (for example +5% speed for a raptor pack);
+    - a media team (faster rank).
+  - The garage shows your contract's services and how your build fits the team. The last match's result shows win bonuses, salvage and rank points.
+- Careers from 0.32 load as before: on the rookie contract's terms, as a Rookie.
+- Plays online with 0.26.x to 0.32.x: story mode is offline only.
+
 ## 0.32.0
 
 - **Story mode: part upgrades.** Part upgrades in the garage improve your mech for good, on five tracks:

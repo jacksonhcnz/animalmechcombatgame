@@ -200,10 +200,131 @@
 		"seasons": 3,
 		"team_cut": 0.4,
 		"signing_bonus": 0,
-		"services": [
-			"Basic repairs"
+		"services": {
+			"repair_share": 0.5
+		}
+	},
+	"pilot_ranks": {
+		"points": {
+			"win": 3,
+			"loss": 1,
+			"kill": 1,
+			"title": 10,
+			"promotion": 8
+		},
+		"ranks": [
+			{
+				"id": "rookie",
+				"name": "Rookie",
+				"points": 0
+			},
+			{
+				"id": "veteran",
+				"name": "Veteran",
+				"points": 60
+			},
+			{
+				"id": "ace",
+				"name": "Ace",
+				"points": 180
+			},
+			{
+				"id": "legend",
+				"name": "Legend",
+				"points": 400
+			}
+		]
+	},
+	"roles": {
+		"roles": [
+			{
+				"id": "tank",
+				"name": "Tank",
+				"job": "Holds the front, draws fire, protects teammates"
+			},
+			{
+				"id": "striker",
+				"name": "Striker",
+				"job": "Deals most of the damage up close or at mid range"
+			},
+			{
+				"id": "marksman",
+				"name": "Marksman",
+				"job": "Picks targets off from range"
+			},
+			{
+				"id": "support",
+				"name": "Support",
+				"job": "Shields, resupplies and blinds the enemy"
+			},
+			{
+				"id": "air",
+				"name": "Air",
+				"job": "Fights from above, spots targets and bombs"
+			}
 		],
-		"repair_share": 0.5
+		"mech_weight": 1.5,
+		"tags": {
+			"mech": {
+				"lion": "tank",
+				"velociraptor": "striker",
+				"pterodactyl": "air"
+			},
+			"weapon": {
+				"shotgun": "striker",
+				"autocannon": "striker",
+				"side_blades": "striker",
+				"rocket_pod": "striker",
+				"sniper_cannon": "marksman",
+				"ion_cannon": "marksman",
+				"energy_shield": "tank",
+				"grenade_launcher": "tank",
+				"lockon_rockets": "support",
+				"aa_gun": "support",
+				"laser_rockets": "air",
+				"air_bomb": "air"
+			},
+			"equipment": {
+				"armor_plating": "tank",
+				"smoke_screen": "support",
+				"ammo_crate": "support",
+				"flares": "support",
+				"sniper_rifle": "marksman",
+				"targeting_computer": "marksman",
+				"booster": "striker",
+				"air_bomb": "air"
+			},
+			"perk": {
+				"hardened": "tank",
+				"sprinter": "striker",
+				"sharpshooter": "marksman",
+				"silent_stride": "marksman"
+			}
+		}
+	},
+	"contracts": {
+		"fit_cut": {
+			"perfect": -0.15,
+			"partial": 0.0,
+			"none": 0.1
+		},
+		"rank_cut": -0.03,
+		"loyalty_cut": -0.05,
+		"min_cut": 0.05,
+		"max_cut": 0.6,
+		"offers": 3,
+		"bonus_wins": 0.25,
+		"bonus_wins_per_rank": 0.25,
+		"seasons": [
+			1,
+			3
+		],
+		"reach": [
+			0,
+			1,
+			1,
+			2
+		]
 	},
 	"shop": {
 		"sell_back": 0.5,
@@ -377,7 +498,27 @@
 				"mech": "velociraptor",
 				"about": "Nervous rookie, quick on his feet"
 			}
-		]
+		],
+		"mechs": [
+			"lion",
+			"velociraptor",
+			"lion"
+		],
+		"pilots": [
+			"Rook Hale",
+			"Pip Navarro",
+			"Ash Mercer"
+		],
+		"strength": 0.4,
+		"profile": {
+			"theme": "Struggling local outfit",
+			"requires": {},
+			"need": "any",
+			"base_cut": 0.4,
+			"services": {
+				"repair_share": 0.5
+			}
+		}
 	},
 	"leagues": [
 		{
@@ -417,6 +558,21 @@
 						"secondary": "shotgun",
 						"equipment": "none",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Scrapyard brawlers",
+						"requires": {
+							"mechs": [
+								"lion",
+								"velociraptor"
+							]
+						},
+						"need": "striker",
+						"base_cut": 0.15,
+						"services": {
+							"repair_share": 0.0,
+							"salvage": 0.08
+						}
 					}
 				},
 				{
@@ -440,6 +596,23 @@
 						"secondary": "machine_gun",
 						"equipment": "none",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Heavy-armour foundry",
+						"requires": {
+							"mechs": [
+								"lion",
+								"velociraptor"
+							]
+						},
+						"need": "tank",
+						"base_cut": 0.4,
+						"services": {
+							"repair_share": 0.6,
+							"parts_discount": {
+								"armour": 0.3
+							}
+						}
 					}
 				},
 				{
@@ -463,6 +636,21 @@
 						"secondary": "rocket_pod",
 						"equipment": "none",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Air racing outfit",
+						"requires": {
+							"mechs": [
+								"pterodactyl"
+							]
+						},
+						"need": "air",
+						"base_cut": 0.3,
+						"services": {
+							"repair_share": 0.3,
+							"win_bonus": 0.15,
+							"scouting": true
+						}
 					}
 				},
 				{
@@ -486,6 +674,22 @@
 						"secondary": "machine_gun",
 						"equipment": "none",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Raptor hunting pack",
+						"requires": {
+							"mechs": [
+								"velociraptor"
+							]
+						},
+						"need": "striker",
+						"base_cut": 0.3,
+						"services": {
+							"repair_share": 0.4,
+							"tuning": {
+								"speed_mult": 0.05
+							}
+						}
 					}
 				},
 				{
@@ -509,6 +713,21 @@
 						"secondary": "machine_gun",
 						"equipment": "none",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Long-range specialists",
+						"requires": {
+							"gear": [
+								"sniper_cannon",
+								"sniper_rifle"
+							]
+						},
+						"need": "marksman",
+						"base_cut": 0.3,
+						"services": {
+							"repair_share": 0.4,
+							"scouting": true
+						}
 					}
 				},
 				{
@@ -532,6 +751,16 @@
 						"secondary": "machine_gun",
 						"equipment": "none",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Defensive militia",
+						"requires": {},
+						"need": "support",
+						"base_cut": 0.35,
+						"services": {
+							"repair_share": 0.9,
+							"insurance": 0.5
+						}
 					}
 				},
 				{
@@ -555,6 +784,16 @@
 						"secondary": "rocket_pod",
 						"equipment": "none",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Showmen chasing fame",
+						"requires": {},
+						"need": "any",
+						"base_cut": 0.25,
+						"services": {
+							"repair_share": 0.3,
+							"fame": 1.5
+						}
 					}
 				}
 			]
@@ -596,6 +835,23 @@
 						"secondary": "shotgun",
 						"equipment": "smoke_screen",
 						"perk": "sprinter"
+					},
+					"profile": {
+						"theme": "Raptor strike team",
+						"requires": {
+							"mechs": [
+								"velociraptor"
+							]
+						},
+						"need": "striker",
+						"base_cut": 0.35,
+						"services": {
+							"repair_share": 0.5,
+							"win_bonus": 0.1,
+							"tuning": {
+								"speed_mult": 0.04
+							}
+						}
 					}
 				},
 				{
@@ -619,6 +875,23 @@
 						"secondary": "rocket_pod",
 						"equipment": "none",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Storm-flying air wing",
+						"requires": {
+							"mechs": [
+								"pterodactyl"
+							]
+						},
+						"need": "air",
+						"base_cut": 0.3,
+						"services": {
+							"repair_share": 0.5,
+							"scouting": true,
+							"tuning": {
+								"energy_mult": 0.1
+							}
+						}
 					}
 				},
 				{
@@ -642,6 +915,23 @@
 						"secondary": "grenade_launcher",
 						"equipment": "armor_plating",
 						"perk": "hardened"
+					},
+					"profile": {
+						"theme": "Heavy-armour foundry",
+						"requires": {
+							"mechs": [
+								"lion"
+							]
+						},
+						"need": "tank",
+						"base_cut": 0.45,
+						"services": {
+							"repair_share": 0.7,
+							"parts_discount": {
+								"armour": 0.3
+							},
+							"teammates": "hard"
+						}
 					}
 				},
 				{
@@ -665,6 +955,19 @@
 						"secondary": "machine_gun",
 						"equipment": "smoke_screen",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Speed-obsessed racers",
+						"requires": {},
+						"need": "striker",
+						"base_cut": 0.25,
+						"services": {
+							"repair_share": 0.4,
+							"tuning": {
+								"speed_mult": 0.05
+							},
+							"fame": 1.25
+						}
 					}
 				},
 				{
@@ -688,6 +991,17 @@
 						"secondary": "rocket_pod",
 						"equipment": "flares",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Mercenary company",
+						"requires": {},
+						"need": "support",
+						"base_cut": 0.35,
+						"services": {
+							"repair_share": 0.6,
+							"insurance": 0.5,
+							"salvage": 0.05
+						}
 					}
 				},
 				{
@@ -711,6 +1025,21 @@
 						"secondary": "grenade_launcher",
 						"equipment": "booster",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Desert raiders",
+						"requires": {
+							"mechs": [
+								"lion",
+								"velociraptor"
+							]
+						},
+						"need": "striker",
+						"base_cut": 0.2,
+						"services": {
+							"repair_share": 0.3,
+							"salvage": 0.1
+						}
 					}
 				},
 				{
@@ -734,6 +1063,19 @@
 						"secondary": "lockon_rockets",
 						"equipment": "none",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Mixed air-and-ground wing",
+						"requires": {},
+						"need": "air",
+						"base_cut": 0.3,
+						"services": {
+							"repair_share": 0.5,
+							"scouting": true,
+							"parts_discount": {
+								"reactor": 0.25
+							}
+						}
 					}
 				},
 				{
@@ -757,6 +1099,19 @@
 						"secondary": "grenade_launcher",
 						"equipment": "smoke_screen",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Forest rangers",
+						"requires": {},
+						"need": "marksman",
+						"base_cut": 0.3,
+						"services": {
+							"repair_share": 0.6,
+							"scouting": true,
+							"parts_discount": {
+								"fire_control": 0.25
+							}
+						}
 					}
 				}
 			]
@@ -798,6 +1153,23 @@
 						"secondary": "lockon_rockets",
 						"equipment": "booster",
 						"perk": "sprinter"
+					},
+					"profile": {
+						"theme": "Raptor hunting pack",
+						"requires": {
+							"mechs": [
+								"velociraptor"
+							]
+						},
+						"need": "striker",
+						"base_cut": 0.45,
+						"services": {
+							"repair_share": 0.75,
+							"win_bonus": 0.1,
+							"tuning": {
+								"speed_mult": 0.05
+							}
+						}
 					}
 				},
 				{
@@ -821,6 +1193,23 @@
 						"secondary": "machine_gun",
 						"equipment": "flares",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Elite air squadron",
+						"requires": {
+							"mechs": [
+								"pterodactyl"
+							]
+						},
+						"need": "air",
+						"base_cut": 0.4,
+						"services": {
+							"repair_share": 0.75,
+							"scouting": true,
+							"parts_discount": {
+								"all": 0.15
+							}
+						}
 					}
 				},
 				{
@@ -844,6 +1233,23 @@
 						"secondary": "rocket_pod",
 						"equipment": "armor_plating",
 						"perk": "hardened"
+					},
+					"profile": {
+						"theme": "Heavy-armour foundry",
+						"requires": {
+							"mechs": [
+								"lion"
+							]
+						},
+						"need": "tank",
+						"base_cut": 0.5,
+						"services": {
+							"repair_share": 0.9,
+							"insurance": 0.6,
+							"parts_discount": {
+								"armour": 0.3
+							}
+						}
 					}
 				},
 				{
@@ -867,6 +1273,19 @@
 						"secondary": "laser_rockets",
 						"equipment": "smoke_screen",
 						"perk": "sharpshooter"
+					},
+					"profile": {
+						"theme": "Long-range specialists",
+						"requires": {},
+						"need": "marksman",
+						"base_cut": 0.4,
+						"services": {
+							"repair_share": 0.7,
+							"scouting": true,
+							"parts_discount": {
+								"fire_control": 0.3
+							}
+						}
 					}
 				},
 				{
@@ -890,6 +1309,22 @@
 						"secondary": "side_blades",
 						"equipment": "armor_plating",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Close-quarters brawlers",
+						"requires": {
+							"mechs": [
+								"lion",
+								"velociraptor"
+							]
+						},
+						"need": "striker",
+						"base_cut": 0.3,
+						"services": {
+							"repair_share": 0.5,
+							"salvage": 0.08,
+							"win_bonus": 0.1
+						}
 					}
 				},
 				{
@@ -913,6 +1348,22 @@
 						"secondary": "rocket_pod",
 						"equipment": "targeting_computer",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Anti-air battery",
+						"requires": {
+							"mechs": [
+								"lion",
+								"velociraptor"
+							]
+						},
+						"need": "support",
+						"base_cut": 0.35,
+						"services": {
+							"repair_share": 0.7,
+							"insurance": 0.5,
+							"scouting": true
+						}
 					}
 				},
 				{
@@ -936,6 +1387,17 @@
 						"secondary": "aa_gun",
 						"equipment": "flares",
 						"perk": "none"
+					},
+					"profile": {
+						"theme": "Showmen chasing fame",
+						"requires": {},
+						"need": "air",
+						"base_cut": 0.35,
+						"services": {
+							"repair_share": 0.6,
+							"fame": 1.5,
+							"win_bonus": 0.1
+						}
 					}
 				},
 				{
@@ -959,6 +1421,25 @@
 						"secondary": "machine_gun",
 						"equipment": "flares",
 						"perk": "sprinter"
+					},
+					"profile": {
+						"theme": "Air racing outfit",
+						"requires": {
+							"mechs": [
+								"pterodactyl"
+							]
+						},
+						"need": "air",
+						"base_cut": 0.4,
+						"services": {
+							"repair_share": 0.75,
+							"tuning": {
+								"energy_mult": 0.1
+							},
+							"parts_discount": {
+								"all": 0.1
+							}
+						}
 					}
 				}
 			]
@@ -1000,6 +1481,24 @@
 						"secondary": "ion_cannon",
 						"equipment": "armor_plating",
 						"perk": "hardened"
+					},
+					"profile": {
+						"theme": "The reigning heavyweights",
+						"requires": {
+							"mechs": [
+								"lion"
+							]
+						},
+						"need": "tank",
+						"base_cut": 0.5,
+						"services": {
+							"repair_share": 1.0,
+							"insurance": 0.75,
+							"win_bonus": 0.1,
+							"parts_discount": {
+								"armour": 0.3
+							}
+						}
 					}
 				},
 				{
@@ -1023,6 +1522,24 @@
 						"secondary": "lockon_rockets",
 						"equipment": "flares",
 						"perk": "sharpshooter"
+					},
+					"profile": {
+						"theme": "Elite air squadron",
+						"requires": {
+							"mechs": [
+								"pterodactyl"
+							]
+						},
+						"need": "air",
+						"base_cut": 0.45,
+						"services": {
+							"repair_share": 0.9,
+							"scouting": true,
+							"fame": 1.5,
+							"tuning": {
+								"energy_mult": 0.1
+							}
+						}
 					}
 				},
 				{
@@ -1046,6 +1563,24 @@
 						"secondary": "rocket_pod",
 						"equipment": "armor_plating",
 						"perk": "hardened"
+					},
+					"profile": {
+						"theme": "Heavy-armour foundry",
+						"requires": {
+							"mechs": [
+								"lion",
+								"velociraptor"
+							]
+						},
+						"need": "tank",
+						"base_cut": 0.45,
+						"services": {
+							"repair_share": 0.9,
+							"insurance": 0.6,
+							"parts_discount": {
+								"all": 0.2
+							}
+						}
 					}
 				},
 				{
@@ -1069,6 +1604,23 @@
 						"secondary": "lockon_rockets",
 						"equipment": "targeting_computer",
 						"perk": "sprinter"
+					},
+					"profile": {
+						"theme": "Raptor strike team",
+						"requires": {
+							"mechs": [
+								"velociraptor"
+							]
+						},
+						"need": "striker",
+						"base_cut": 0.45,
+						"services": {
+							"repair_share": 0.9,
+							"win_bonus": 0.15,
+							"tuning": {
+								"speed_mult": 0.05
+							}
+						}
 					}
 				},
 				{
@@ -1092,6 +1644,18 @@
 						"secondary": "autocannon",
 						"equipment": "smoke_screen",
 						"perk": "sharpshooter"
+					},
+					"profile": {
+						"theme": "All-round champions",
+						"requires": {},
+						"need": "support",
+						"base_cut": 0.4,
+						"services": {
+							"repair_share": 0.9,
+							"fame": 1.5,
+							"scouting": true,
+							"insurance": 0.5
+						}
 					}
 				},
 				{
@@ -1115,6 +1679,19 @@
 						"secondary": "autocannon",
 						"equipment": "armor_plating",
 						"perk": "hardened"
+					},
+					"profile": {
+						"theme": "Veteran all-rounders",
+						"requires": {},
+						"need": "any",
+						"base_cut": 0.35,
+						"services": {
+							"repair_share": 0.8,
+							"parts_discount": {
+								"all": 0.15
+							},
+							"salvage": 0.05
+						}
 					}
 				}
 			]

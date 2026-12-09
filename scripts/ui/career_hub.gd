@@ -54,6 +54,8 @@ func render() -> void:
 		_render_repairs()
 	elif _upgrades_open:
 		_render_upgrades()
+	elif Career.awaiting_offers():
+		_render_offers()
 	else:
 		_render_hub()
 
@@ -112,7 +114,7 @@ func _render_contract() -> void:
 	_pair(grid, "Length", "%d seasons of %d matches" % [int(rookie["seasons"]), int(t["season_matches"])])
 	_pair(grid, "Team cut", "%d%% of every prize" % roundi(cut * 100.0))
 	_pair(grid, "Signing bonus", _cr(int(rookie.get("signing_bonus", 0))))
-	_pair(grid, "Services", ", ".join(rookie.get("services", [])))
+	_pair(grid, "Services", "\n".join(Contracts.describe(rookie.get("services", {}))))
 	_pair(grid, "League", str(league["name"]))
 	_pair(grid, "A win pays", "%s, you keep %s" % [_cr(int(league["prize_win"])), _cr(int(league["prize_win"]) - roundi(int(league["prize_win"]) * cut))])
 	_pair(grid, "A loss pays", "%s, you keep %s" % [_cr(int(league["prize_loss"])), _cr(int(league["prize_loss"]) - roundi(int(league["prize_loss"]) * cut))])
@@ -127,7 +129,7 @@ func _render_contract() -> void:
 	buttons.add_child(UiKit.outline_button("Pick another mech", func() -> void:
 		_picked = ""
 		render()))
-	_teammates_panel(row, team)
+	_teammates_panel(row, team.get("teammates", []))
 
 
 ## --- The hub ---
@@ -158,6 +160,8 @@ func _render_hub() -> void:
 		_stat(stats, "League place", _ordinal(Career.position()), "of %d teams" % (season["standings"] as Dictionary).size())
 	var contract_season := int(contract["seasons"]) - int(contract["seasons_left"]) + 1
 	_stat(stats, "Contract", "Season %d of %d" % [mini(contract_season, int(contract["seasons"])), int(contract["seasons"])], "Team cut %d%%" % roundi(float(contract["team_cut"]) * 100.0))
+	var rank := Career.rank()
+	_stat(stats, "Pilot rank", str(rank["name"]), "%d points%s" % [int(rank["points"]), ", %s at %d" % [rank["next"], int(rank["next_points"])] if str(rank["next"]) != "" else ""])
 
 	var row := UiKit.hbox(_body, 16)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -166,6 +170,8 @@ func _render_hub() -> void:
 	left.size_flags_stretch_ratio = 1.3
 	if not (data.get("last", {}) as Dictionary).is_empty():
 		_last_result(left, data["last"])
+	elif played == 0 and not Career.moved().is_empty():
+		_moved_banner(left)
 	elif played == 0 and not Career.joined().is_empty():
 		_new_faces(left)
 	if Career.season_over():
@@ -176,7 +182,7 @@ func _render_hub() -> void:
 	var right := UiKit.vbox(row, 16)
 	right.custom_minimum_size = Vector2(300, 0)
 	_loadout_panel(right, data)
-	_teammates_panel(right, team)
+	_teammates_panel(right, Career.teammates())
 
 	var footer := UiKit.hbox(_body, 0)
 	var fill := Control.new()
@@ -197,10 +203,29 @@ func _last_result(parent: Control, last: Dictionary) -> void:
 	var stage: String = {"semi": "Playoff semi-final / ", "final": "Playoff final / "}.get(str(last.get("playoff", "")), "Last match / ")
 	box.add_child(UiKit.mono("%s%s" % [stage, outcome], UiKit.LIME if won else UiKit.DIM))
 	box.add_child(UiKit.heading("%s %d - %d vs %s" % [outcome, int(rounds[0]), int(rounds[1]), Career.team(str(last["opponent"])).get("name", last["opponent"])], 22))
-	var line := "Prize %s, team cut %s, you earned %s.   Your kills %d, deaths %d." % [_cr(int(last["prize"])), _cr(int(last["team_cut"])), _cr(int(last["paid"])), int(last.get("kills", 0)), int(last.get("deaths", 0))]
+	var extras: Array[String] = []
+	if int(last.get("win_bonus", 0)) > 0:
+		extras.append("%s win bonus" % _cr(int(last["win_bonus"])))
+	if int(last.get("salvage", 0)) > 0:
+		extras.append("%s salvage" % _cr(int(last["salvage"])))
+	var line := "Prize %s, team cut %s, you earned %s%s.   Your kills %d, deaths %d.   +%d rank points." % [_cr(int(last["prize"])), _cr(int(last["team_cut"])), _cr(int(last["paid"])), " (with %s)" % " and ".join(extras) if not extras.is_empty() else "", int(last.get("kills", 0)), int(last.get("deaths", 0)), int(last.get("rank_points", 0))]
 	if int(last.get("title_bonus", 0)) > 0:
 		line = "League title! The prize includes a %s title bonus. " % _cr(int(last["title_bonus"])) + line
 	var text := UiKit.label(line, 13, UiKit.DIM)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(text)
+
+
+## At the start of a season with a new team: where you came from.
+func _moved_banner(parent: Control) -> void:
+	var panel := UiKit.panel(UiKit.LIME_SOFT, UiKit.LIME, 16)
+	parent.add_child(panel)
+	var box := UiKit.vbox(panel, 4)
+	box.add_child(UiKit.mono("New team", UiKit.LIME))
+	var mates: Array[String] = []
+	for mate: Dictionary in Career.teammates():
+		mates.append(str(mate["name"]))
+	var text := UiKit.label("You've left %s and signed with %s in the %s. Your new teammates are %s." % [Career.team(str(Career.moved()["from"])).get("name", "?"), Career.my_team().get("name", "?"), Career.league()["name"], " and ".join(mates)], 14)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(text)
 
@@ -239,6 +264,13 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	box.add_child(who)
 	UiKit.rule(box)
 	var grid := _grid(box, 2)
+	if bool(Career.service("scouting", false)):
+		var kit: Array[String] = []
+		var their: Dictionary = them.get("loadout", {})
+		for slot in Loadout.SLOTS:
+			if str(their.get(slot, "none")) != "none":
+				kit.append(_item_name(slot, str(their[slot])))
+		_pair(grid, "Scouting", ", ".join(kit) if not kit.is_empty() else "Starter guns only")
 	_pair(grid, "Map", str(GameData.get_entry("maps", str(fixture["map"])).get("name", fixture["map"])))
 	var win := Career.payout(true, false, stage)
 	var loss := Career.payout(false, false, stage)
@@ -311,13 +343,12 @@ func _season_summary(parent: Control) -> void:
 		next.name = "NextSeason"
 		box.add_child(next)
 	else:
-		box.add_child(UiKit.label("This was the last season of your contract.", 14))
-		var renew := UiKit.primary_button("Re-sign with %s" % Career.my_team().get("name", "the team"), func() -> void:
+		box.add_child(UiKit.label("This was the last season of your contract: teams are making offers.", 14))
+		var offers := UiKit.primary_button("See contract offers", func() -> void:
 			Career.finish_season()
-			Career.renew()
 			render())
-		renew.name = "Renew"
-		box.add_child(renew)
+		offers.name = "SeeOffers"
+		box.add_child(offers)
 
 
 func _league_table(parent: Control) -> void:
@@ -346,6 +377,19 @@ func _league_table(parent: Control) -> void:
 	var key := UiKit.label("Top %d go up a league, bottom %d go down." % [int(t["promotion"]), int(t["relegation"])], 12, UiKit.DIM)
 	key.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(key)
+	# Your contract's services, and how your build fits the team.
+	UiKit.rule(box)
+	box.add_child(UiKit.mono("Your contract", UiKit.DIM, 11))
+	var team := Career.my_team()
+	var need := str(Contracts.profile(team).get("need", "any"))
+	var fit := UiKit.label("%s needs %s; your build reads as %s (%s)." % [team.get("name", "Your team"), "any role" if need == "any" else Contracts.role_name(need), Contracts.role_name(Career.role()), Contracts.fit_name(Career.fit_with(Career.my_team_id())).to_lower()], 12, UiKit.DIM)
+	fit.name = "FitLine"
+	fit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(fit)
+	for line in Contracts.describe(Career.current()["contract"].get("services", {})):
+		var item := UiKit.label(line, 12)
+		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(item)
 
 
 const SLOT_KINDS := {"primary": "weapon", "secondary": "weapon", "equipment": "equipment", "perk": "perk"}
@@ -387,7 +431,9 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 	for line in melee:
 		if line.begins_with("Built in"):
 			box.add_child(UiKit.label(line, 13, UiKit.DIM))
-	box.add_child(UiKit.label("Weight %d of %d" % [roundi(Loadout.weight(mech, loadout)), roundi(Points.carry_capacity(mech))], 13, UiKit.DIM))
+	var role := UiKit.label("Weight %d of %d  /  Role: %s" % [roundi(Loadout.weight(mech, loadout)), roundi(Points.carry_capacity(mech)), Contracts.role_name(Career.role())], 13, UiKit.DIM)
+	role.name = "RoleLine"
+	box.add_child(role)
 	var tuned: Array[String] = []
 	for info: Dictionary in Career.upgrade_tracks():
 		if int(info["level"]) > 0:
@@ -448,7 +494,7 @@ func _pick_gear(index: int, slot: String, pick: OptionButton) -> void:
 
 func _render_repairs() -> void:
 	var data := Career.current()
-	var share := float(data["contract"].get("repair_share", 0.0))
+	var share := float(Career.service("repair_share", 0.0))
 	_title.text = "Repairs"
 	_subtitle.text = "Condition %d%%.  Repairs put a part back to 100%%; the worse the damage, the steeper the bill. Your team pays %d%%. Credits: %s." % [roundi(Career.overall_condition() * 100.0), roundi(share * 100.0), _cr(int(data["credits"]))]
 	var top := UiKit.hbox(_body, 12)
@@ -519,6 +565,78 @@ func _replace(part_id: String, part_name: String) -> void:
 	render()
 
 
+## --- Contract offers ---
+
+func _render_offers() -> void:
+	var data := Career.current()
+	var rank := Career.rank()
+	_title.text = "Contract offers"
+	_subtitle.text = "Your contract with %s is up. You're %s %s pilot flying a %s: pick your next team." % [Career.my_team().get("name", "your team"), "an" if str(rank["name"]).left(1) in "AEIOU" else "a", rank["name"], Contracts.role_name(Career.role())]
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	_body.add_child(scroll)
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 14)
+	scroll.add_child(cards)
+	var offers := Career.offers()
+	for i in offers.size():
+		_offer_card(cards, i, offers[i])
+
+
+func _offer_card(parent: Control, index: int, offer: Dictionary) -> void:
+	var team := Career.team(str(offer["team"]))
+	var prof := Contracts.profile(team)
+	var league: Dictionary = Career.leagues()[Career.league_index(str(offer["league"]))]
+	var width := 250
+	var panel := UiKit.panel(UiKit.LIME_SOFT if bool(offer["loyal"]) else UiKit.PANEL, UiKit.LIME if offer["fit"] == "perfect" else UiKit.BORDER, 16)
+	panel.custom_minimum_size = Vector2(width + 32, 0)
+	parent.add_child(panel)
+	var box := UiKit.vbox(panel, 6)
+	box.add_child(UiKit.mono(("Re-sign  /  " if bool(offer["loyal"]) else "") + str(league["name"]), UiKit.LIME if Career.league_index(str(offer["league"])) > Career.league_index() else UiKit.DIM, 10))
+	var name := UiKit.heading(str(team.get("name", offer["team"])), 22)
+	name.custom_minimum_size = Vector2(width, 0)
+	box.add_child(name)
+	var about := UiKit.label("%s.  %s, needs %s." % [prof.get("theme", ""), Contracts.requirement_text(team), "any role" if str(prof.get("need", "any")) == "any" else Contracts.role_name(str(prof["need"]))], 13, UiKit.DIM)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size = Vector2(width, 0)
+	box.add_child(about)
+	box.add_child(UiKit.label(Contracts.fit_name(str(offer["fit"])), 14, UiKit.LIME if offer["fit"] == "perfect" else (UiKit.TEXT if offer["fit"] == "partial" else UiKit.DIM)))
+	UiKit.rule(box)
+	var cut := float(offer["team_cut"])
+	var win := int(league["prize_win"])
+	for pair in [
+		["Length", _count(int(offer["seasons"]), "season", "seasons")],
+		["Team cut", "%d%%: a win pays %s, you keep %s" % [roundi(cut * 100.0), _cr(win), _cr(win - roundi(win * cut))]],
+		["Signing bonus", _cr(int(offer["signing_bonus"]))],
+	]:
+		var line := UiKit.label("%s: %s" % pair, 13)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size = Vector2(width, 0)
+		box.add_child(line)
+	UiKit.rule(box)
+	box.add_child(UiKit.mono("Services", UiKit.DIM, 10))
+	for text in Contracts.describe(offer["services"]):
+		var line := UiKit.label(text, 12)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size = Vector2(width, 0)
+		box.add_child(line)
+	UiKit.rule(box)
+	box.add_child(UiKit.mono("Teammates", UiKit.DIM, 10))
+	for mate: Dictionary in Career.teammates_of(str(offer["team"])):
+		box.add_child(UiKit.label("%s  /  %s" % [mate["name"], _mech_name(str(mate["mech"]))], 13))
+	UiKit.spacer(box)
+	var sign := UiKit.primary_button("Re-sign" if bool(offer["loyal"]) else "Sign with " + str(team.get("name", "")), func() -> void:
+		_notice = ""
+		Career.sign(index)
+		render())
+	sign.name = "Sign_%d" % index
+	sign.clip_text = true
+	sign.custom_minimum_size = Vector2(width, 0)
+	box.add_child(sign)
+
+
 ## --- Part upgrades ---
 
 func _render_upgrades() -> void:
@@ -580,7 +698,8 @@ func _render_upgrades() -> void:
 			action = UiKit.outline_button("Unlocks in %s" % info["league_name"], func() -> void: pass)
 			action.disabled = true
 		else:
-			action = UiKit.primary_button("Upgrade for %s" % _cr(int(info["price"])), _buy_upgrade.bind(str(info["id"]), str(info["name"])))
+			var off := " (%d%% off)" % roundi(float(info["discount"]) * 100.0) if float(info["discount"]) > 0.0 else ""
+			action = UiKit.primary_button("Upgrade for %s%s" % [_cr(int(info["price"])), off], _buy_upgrade.bind(str(info["id"]), str(info["name"])))
 			action.disabled = int(data["credits"]) < int(info["price"])
 		action.name = "Upgrade_" + str(info["id"])
 		action.custom_minimum_size = Vector2(230, 0)
@@ -693,18 +812,19 @@ static func _first_sentence(text: String) -> String:
 	return text if end < 0 else text.left(end + 1)
 
 
-func _teammates_panel(parent: Control, team: Dictionary) -> void:
+func _teammates_panel(parent: Control, mates: Array) -> void:
 	var panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 18)
 	panel.custom_minimum_size = Vector2(300, 0)
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 6)
 	box.add_child(UiKit.mono("Teammates", UiKit.DIM, 11))
-	for mate: Dictionary in team.get("teammates", []):
+	for mate: Dictionary in mates:
 		box.add_child(UiKit.label("%s  /  %s" % [mate["name"], _mech_name(str(mate["mech"]))], 15))
-		var about := UiKit.label(str(mate.get("about", "")), 12, UiKit.DIM)
-		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(about)
+		if str(mate.get("about", "")) != "":
+			var about := UiKit.label(str(mate["about"]), 12, UiKit.DIM)
+			about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			box.add_child(about)
 
 
 func _play(fixture: Dictionary) -> void:
@@ -713,7 +833,7 @@ func _play(fixture: Dictionary) -> void:
 	var career := fixture.duplicate()
 	career["roster"] = Career.match_roster(fixture)
 	career["condition"] = (Career.current().get("condition", {}) as Dictionary).duplicate()
-	career["upgrades"] = Career.upgrade_levels().duplicate()
+	career["upgrades"] = Career.mech_upgrades()
 	career["team_names"] = [str(Career.my_team()["name"]), str(Career.team(str(fixture["opponent"]))["name"])]
 	career["title"] = "%s, season %d, match %d" % [Career.league()["name"], int(Career.season()["number"]), int(fixture["index"]) + 1]
 	LaunchConfig.mode = LaunchConfig.PRACTICE

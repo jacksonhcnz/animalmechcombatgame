@@ -41,6 +41,12 @@ static func mults(levels: Dictionary) -> Dictionary:
 		var level := clampi(int(levels.get(entry["id"], 0)), 0, max_level(entry["id"]))
 		for key: String in entry.get("per_level", {}):
 			result[key] = float(result.get(key, 1.0)) + float(entry["per_level"][key]) * level
+	# A team's mechanic tuning comes as {"tuning": {stat: change}} alongside the levels.
+	var tuning: Variant = levels.get("tuning", {})
+	if tuning is Dictionary:
+		for key: String in tuning:
+			if result.has(key):
+				result[key] = float(result[key]) + float(tuning[key])
 	for key in result:
 		result[key] = maxf(0.1, float(result[key]))
 	return result

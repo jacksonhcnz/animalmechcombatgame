@@ -52,6 +52,8 @@ func _run() -> void:
 	_fresh()
 	await _part_upgrades()
 	_fresh()
+	await _contracts()
+	_fresh()
 	_old_save()
 	_fresh()
 	await _session()
@@ -157,8 +159,9 @@ func _seasons() -> void:
 	_check(Career.contract_expired(), "after 3 seasons the contract has run out")
 	_check(Career.current()["seasons_done"][1]["moved"] == "down" and Career.current()["league"] == "scrap", "losing every match drops you back to the Scrap League")
 	_check(Career.current()["seasons_done"][2]["moved"] == "stay", "and the bottom league has no further to fall")
-	Career.renew()
-	_check(int(Career.current()["contract"]["seasons_left"]) == 3, "re-signing gives 3 more seasons")
+	_check(Career.awaiting_offers() and Career.offers()[0]["loyal"] and Career.offers()[0]["team"] == Career.my_team_id(), "and offers are on the table, your own team's first")
+	var resign: Dictionary = Career.offers()[0]
+	_check(Career.sign(0) == "" and int(Career.current()["contract"]["seasons_left"]) == int(resign["seasons"]) and not Career.awaiting_offers(), "re-signing gives %d more seasons" % int(resign["seasons"]))
 	Career.retire()
 	_check(not Career.has_career() and not FileAccess.file_exists(_file), "retiring deletes the career")
 
@@ -275,7 +278,7 @@ func _playoffs() -> void:
 
 func _repairs() -> void:
 	Career.start("Vex", "lion", 51)
-	_check(Career.overall_condition() == 1.0 and Career.can_play() and int(Career.current()["contract"]["repair_share"] * 100) == 50, "a new mech is like new, and the rookie contract has the team pay half of repairs")
+	_check(Career.overall_condition() == 1.0 and Career.can_play() and int(Career.service("repair_share", 0.0) * 100) == 50, "a new mech is like new, and the rookie contract has the team pay half of repairs")
 	Career.record_result(false, [1, 3], 0, 3, false, {"torso": 0.0, "leg_fl": 0.5, "head": 0.9, "tail": 1.0})
 	_check(Career.condition_of("torso") == 0.0 and Career.condition_of("leg_fl") == 0.5 and Career.condition_of("tail") == 1.0, "damage carries over from the match")
 	_check(not Career.can_play() and Career.destroyed_parts() == ["torso"], "a destroyed part has to be fixed before the next match")
@@ -358,6 +361,102 @@ func _part_upgrades() -> void:
 	Career.retire()
 
 
+func _contracts() -> void:
+	# Pilot rank, roles and fit.
+	_check(Contracts.rank_for(0)["name"] == "Rookie" and Contracts.rank_for(60)["name"] == "Veteran" and Contracts.rank_for(500)["next"] == "", "pilot ranks: Rookie, Veteran at 60 points, Legend at the top")
+	_check(Contracts.role_of("lion", {"primary": "machine_gun", "secondary": "shotgun"}) == "tank", "a starter Lion reads as a Tank")
+	_check(Contracts.role_of("velociraptor", {"primary": "shotgun", "secondary": "machine_gun"}) == "striker", "a starter Raptor as a Striker")
+	_check(Contracts.role_of("pterodactyl", {"primary": "machine_gun", "secondary": "machine_gun"}) == "air", "a Pterodactyl as Air")
+	_check(Contracts.role_of("lion", {"primary": "sniper_cannon", "secondary": "machine_gun", "equipment": "targeting_computer"}) == "marksman", "a Lion with a sniper cannon and targeting computer as a Marksman")
+	var lion_kit := {"primary": "machine_gun", "secondary": "shotgun"}
+	_check(Contracts.fit(Career.team("ironhide"), "lion", lion_kit) == "perfect", "a Lion Tank is a perfect fit for Ironhide Works")
+	_check(Contracts.fit(Career.team("mesa_wardens"), "lion", lion_kit) == "partial", "a partial fit for Mesa Wardens (any mech, needs Support)")
+	_check(Contracts.fit(Career.team("skyline"), "lion", lion_kit) == "none", "and no fit for Skyline Cartel (Pterodactyls, Air)")
+	_check(Contracts.requirement_text(Career.team("talon_pack")) == "Velociraptors only" and Contracts.requirement_text(Career.team("ironhide")) == "Ground mechs only", "requirements in words: %s" % Contracts.requirement_text(Career.team("talon_pack")))
+	Career.start("Vex", "lion", 71)
+	_check(Career.rank()["name"] == "Rookie" and Career.role() == "tank" and Career.fit_with(Career.my_team_id()) == "perfect", "a new career: a Rookie flying a Tank, a perfect fit for Cinder Valley (any mech, any role)")
+	_check(Contracts.describe(Career.current()["contract"]["services"]) == ["Repairs: the team pays 50%"], "the rookie contract's service: half your repairs")
+	# Services.
+	Career.current()["contract"]["services"] = {"repair_share": 0.5, "win_bonus": 0.1, "salvage": 0.05, "insurance": 0.5, "parts_discount": {"armour": 0.3}, "tuning": {"speed_mult": 0.05}, "fame": 1.5, "scouting": true, "teammates": "hard"}
+	_check(Career.payout(true)["paid"] == 700 and Career.payout(true)["win_bonus"] == 100 and Career.payout(false)["paid"] == 150, "a win bonus: +100 CR on a win")
+	var result := Career.record_result(true, [3, 0], 2, 0)
+	_check(int(result["salvage"]) == 100 and int(result["paid"]) == 800, "salvage rights: 50 CR a kill")
+	_check(int(result["rank_points"]) == 8 and Career.rank()["points"] == 8, "a win and 2 kills: 5 rank points, 8 with the media team")
+	Career.current()["condition"] = {"torso": 0.0}
+	var torso := Career.repair_cost("torso")
+	_check(torso["you"] == 62 and torso["insured"] == 63 and torso["replace"] == 100, "insurance pays half your bill for a destroyed part: %s" % torso)
+	_check(Career.upgrade_tracks()[0]["price"] == 1050 and Career.upgrade_tracks()[1]["price"] == 1200, "30% off armour upgrades, and only armour")
+	var levels := Career.mech_upgrades()
+	var lion := Loadout.apply(GameData.get_entry("mechs", "lion"), {})
+	_check(is_equal_approx(float(PartUpgrades.apply(lion, levels)["base"]["speed"]), float(lion["base"]["speed"]) * 1.05), "mechanic tuning: +5% speed on your mech")
+	var roster := Career.match_roster(Career.next_fixture())
+	_check(roster[0]["level"] == "hard" and roster[0]["upgrades"].get("tuning", {}).get("speed_mult", 0.0) == 0.05 and roster[3]["upgrades"].is_empty(), "and your teammates fly Hard with it, the opponents without")
+	# Offers when the contract runs out.
+	Career.current()["contract"]["services"] = {"repair_share": 0.5}
+	Career.current()["contract"]["seasons_left"] = 1
+	Career.current()["rank_points"] = 65
+	while not Career.season_over():
+		Career.record_result(true, [3, 0], 1, 0)
+	Career.finish_season()
+	var offers := Career.offers()
+	_check(Career.awaiting_offers() and offers.size() == 4, "a Veteran gets 4 offers: your team's and 3 more")
+	var leagues_ok := true
+	var cuts_ok := true
+	var c: Dictionary = Career.table()["contracts"]
+	for i in offers.size():
+		var offer: Dictionary = offers[i]
+		leagues_ok = leagues_ok and Career.league_index(str(offer["league"])) <= Career.league_index() + 1 and Career.league_index(str(offer["league"])) >= Career.league_index()
+		var team := Career.team(str(offer["team"]))
+		var expected := float(team["profile"]["base_cut"]) + float(c["fit_cut"][offer["fit"]]) + float(c["rank_cut"]) * int(Career.rank()["index"]) + (float(c["loyalty_cut"]) if offer["loyal"] else 0.0)
+		cuts_ok = cuts_ok and is_equal_approx(float(offer["team_cut"]), snappedf(clampf(expected, float(c["min_cut"]), float(c["max_cut"])), 0.01))
+		cuts_ok = cuts_ok and int(offer["seasons"]) >= 1 and int(offer["seasons"]) <= 3 and offer["fit"] == Career.fit_with(str(offer["team"]))
+	_check(leagues_ok, "from your league and the one above (a Veteran's reach)")
+	_check(cuts_ok, "each cut is the team's base, less for a better fit, your rank and loyalty")
+	Career.reset()
+	_check(Career.offers().size() == offers.size() and Career.offers()[2]["team"] == offers[2]["team"] and int(Career.offers()[2]["signing_bonus"]) == int(offers[2]["signing_bonus"]), "the offers are saved")
+	offers = Career.offers()
+	var pick := 1
+	var offer: Dictionary = offers[pick]
+	var credits := int(Career.current()["credits"])
+	_check(Career.sign(9) != "" and Career.awaiting_offers(), "only offers on the table can be signed")
+	_check(Career.sign(pick) == "", "signing with %s" % Career.team(str(offer["team"]))["name"])
+	_check(Career.my_team_id() == offer["team"] and Career.current()["league"] == offer["league"] and int(Career.current()["credits"]) == credits + int(offer["signing_bonus"]), "moves you to the team and its league, with the signing bonus")
+	_check(float(Career.current()["contract"]["team_cut"]) == float(offer["team_cut"]) and Career.current()["contract"]["services"] == offer["services"], "on its terms and services")
+	var them := Career.team(str(offer["team"]))
+	_check(Career.teammates()[0]["name"] == them["pilots"][0] and Career.teammates()[1]["mech"] == them["mechs"][1], "its first two pilots are your teammates now")
+	roster = Career.match_roster(Career.next_fixture())
+	_check(roster[0]["name"] == them["pilots"][0] and roster[0]["loadout"] == them["loadout"] and roster.size() == 5, "and fly with you in its colours")
+	_check((Career.season()["played"] as Array).is_empty() and Career.season()["standings"].has(Career.my_team_id()) and not Career.league_teams().has(them), "the season starts there")
+	_check(Career.league_of("cinder_valley") != "" and Career.moved()["from"] == "cinder_valley", "and Cinder Valley plays on without you")
+	_check(not Career.awaiting_offers() and Career.sign(0) != "", "the offers are gone")
+	_check(Career.validate().is_empty(), "the data still checks out")
+	# The offers screen.
+	Career.current()["contract"]["seasons_left"] = 1
+	Career.current()["contract"]["team"] = "cinder_valley"
+	Career.retire()
+	Career.start("Vex", "lion", 72)
+	Career.current()["contract"]["seasons_left"] = 1
+	while not Career.season_over():
+		Career.record_result(true, [3, 0], 1, 0)
+	var hub: CareerHub = load("res://scenes/career_hub.tscn").instantiate()
+	root.add_child(hub)
+	await process_frame
+	await process_frame
+	(hub.find_child("SeeOffers", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	_check(hub._title.text == "Contract offers" and hub.find_child("Sign_0", true, false) != null and hub.find_child("Sign_%d" % (Career.offers().size() - 1), true, false) != null, "the last season's end opens the contract offers")
+	var leaving: Dictionary = Career.offers()[1]
+	(hub.find_child("Sign_1", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	_check(hub._title.text == str(Career.team(str(leaving["team"]))["name"]) and hub.find_child("PlayMatch", true, false) != null, "signing one opens your new team's garage")
+	_check(hub.find_child("FitLine", true, false) != null and hub.find_child("RoleLine", true, false) != null, "which shows your contract, fit and role")
+	hub.queue_free()
+	await process_frame
+	Career.retire()
+
+
 func _pyramid() -> void:
 	Career.start("Vex", "lion", 41)
 	var sizes := {}
@@ -402,12 +501,17 @@ func _old_save() -> void:
 	data.erase("rosters")
 	data.erase("joined")
 	data.erase("upgrades")
+	data.erase("rank_points")
+	data.erase("offers")
+	data["contract"]["services"] = ["Basic repairs"]
+	data["contract"]["repair_share"] = 0.5
 	var file := FileAccess.open(_file, FileAccess.WRITE)
 	file.store_string(JSON.stringify(data))
 	file.close()
 	Career.reset()
 	_check(Career.owns("weapon", "machine_gun") and Career.owns("weapon", "shotgun") and int(Career.current()["spent"]) == 0, "a 0.27 career loads, owning its mech's gear")
 	_check(Career.upgrade_levels().is_empty() and Career.buy_upgrade("servos").begins_with("You need"), "on stock parts")
+	_check(Career.current()["contract"]["services"] == {"repair_share": 0.5} and Career.rank()["points"] == 0 and Career.service("repair_share", 0.0) == 0.5, "with the rookie contract's services, as a Rookie")
 	_check((Career.rosters()["scrap"] as Array).has(Career.my_team_id()) and (Career.rosters()["scrap"] as Array).size() == 8, "and gets the league line-ups, with your team in its league")
 	Career.retire()
 
