@@ -216,9 +216,12 @@ static func validate() -> Array[String]:
 			if not role_ids.has(str(tags[kind][id])):
 				p.append("career.json: roles.tags.%s.%s has unknown role '%s'" % [kind, id, tags[kind][id]])
 	var c: Dictionary = t.get("contracts", {})
-	for key in ["fit_cut", "min_cut", "max_cut", "offers", "seasons", "reach"]:
+	for key in ["fit_cut", "min_cut", "max_cut", "offers", "seasons", "reach", "trust", "renegotiate", "poaching", "clauses"]:
 		if not c.has(key):
 			p.append("career.json: contracts.%s is missing" % key)
+	for kind: Dictionary in c.get("clauses", {}).get("kinds", []):
+		if not ["top", "win_rate"].has(str(kind.get("kind", ""))):
+			p.append("career.json: contracts.clauses has unknown kind '%s'" % kind.get("kind", ""))
 	var teams: Array = [t.get("player_team", {})]
 	for entry: Dictionary in t.get("leagues", []):
 		teams.append_array(entry.get("teams", []))

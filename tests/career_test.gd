@@ -54,6 +54,8 @@ func _run() -> void:
 	_fresh()
 	await _contracts()
 	_fresh()
+	await _contract_drama()
+	_fresh()
 	_old_save()
 	_fresh()
 	await _session()
@@ -407,7 +409,7 @@ func _contracts() -> void:
 		var offer: Dictionary = offers[i]
 		leagues_ok = leagues_ok and Career.league_index(str(offer["league"])) <= Career.league_index() + 1 and Career.league_index(str(offer["league"])) >= Career.league_index()
 		var team := Career.team(str(offer["team"]))
-		var expected := float(team["profile"]["base_cut"]) + float(c["fit_cut"][offer["fit"]]) + float(c["rank_cut"]) * int(Career.rank()["index"]) + (float(c["loyalty_cut"]) if offer["loyal"] else 0.0)
+		var expected := float(team["profile"]["base_cut"]) + float(c["fit_cut"][offer["fit"]]) + float(c["rank_cut"]) * int(Career.rank()["index"]) + (float(c["loyalty_cut"]) if offer["loyal"] else 0.0) - (float(c["clauses"]["cut_off"]) if not (offer["clause"] as Dictionary).is_empty() else 0.0)
 		cuts_ok = cuts_ok and is_equal_approx(float(offer["team_cut"]), snappedf(clampf(expected, float(c["min_cut"]), float(c["max_cut"])), 0.01))
 		cuts_ok = cuts_ok and int(offer["seasons"]) >= 1 and int(offer["seasons"]) <= 3 and offer["fit"] == Career.fit_with(str(offer["team"]))
 	_check(leagues_ok, "from your league and the one above (a Veteran's reach)")
@@ -452,6 +454,103 @@ func _contracts() -> void:
 	await process_frame
 	_check(hub._title.text == str(Career.team(str(leaving["team"]))["name"]) and hub.find_child("PlayMatch", true, false) != null, "signing one opens your new team's garage")
 	_check(hub.find_child("FitLine", true, false) != null and hub.find_child("RoleLine", true, false) != null, "which shows your contract, fit and role")
+	hub.queue_free()
+	await process_frame
+	Career.retire()
+
+
+func _win_season() -> void:
+	while not Career.season_over():
+		Career.record_result(true, [3, 0], 1, 0)
+	Career.finish_season()
+
+
+func _lose_season() -> void:
+	while not Career.season_over():
+		Career.record_result(false, [0, 3], 0, 1)
+	Career.finish_season()
+
+
+func _contract_drama() -> void:
+	_check(Career.clause_met({"kind": "top", "value": 4}, 4, 0.0) and not Career.clause_met({"kind": "top", "value": 4}, 5, 1.0), "a top-4 clause: 4th meets it, 5th doesn't")
+	_check(Career.clause_met({"kind": "win_rate", "value": 0.6}, 8, 0.6) and not Career.clause_met({"kind": "win_rate", "value": 0.6}, 1, 0.5), "a 60% clause: 6 wins in 10 meets it")
+	_check(Career.clause_text({"kind": "top", "value": 2}) == "Finish in the top 2", "clauses in words")
+	# Trust and asking for a lower cut.
+	Career.start("Vex", "lion", 81)
+	_check(Career.trust() == 50 and Career.trust_name(50) == "Steady" and not Career.can_ask(), "a new team's trust is steady (50), and there's nothing to ask yet")
+	_win_season()
+	var done: Dictionary = Career.current()["seasons_done"][-1]
+	_check(Career.trust() == 75 and int(done["trust"]) == 25, "a winning season, promotion and the title: +25 trust (%d)" % Career.trust())
+	_check(Career.can_ask(), "between seasons you can ask for a lower cut")
+	var said := Career.ask_for_lower_cut()
+	_check("agreed" in said and is_equal_approx(float(Career.current()["contract"]["team_cut"]), 0.35) and Career.trust() == 70, "after a winning season the team agrees: 35%, for a little trust")
+	_check(not Career.can_ask() and Career.ask_for_lower_cut() != "", "once a season")
+	Career.retire()
+	Career.start("Vex", "lion", 82)
+	_lose_season()
+	_check(Career.trust() == 45 and "said no" in Career.ask_for_lower_cut() and Career.trust() == 30 and float(Career.current()["contract"]["team_cut"]) == 0.4, "after a losing season the team says no, and trusts you less (30)")
+	Career.retire()
+	# A performance clause.
+	Career.start("Vex", "lion", 83)
+	Career.current()["contract"]["clause"] = {"kind": "top", "value": 2}
+	_lose_season()
+	done = Career.current()["seasons_done"][-1]
+	_check(done["clause"] == "penalty" and Career.trust() == 30 and is_equal_approx(float(Career.current()["contract"]["team_cut"]), 0.45), "missing a top-2 clause: -15 trust, and the cut goes up to 45%")
+	_lose_season()
+	done = Career.current()["seasons_done"][-1]
+	_check(done["released"] and Career.awaiting_offers() and bool(Career.current()["released"]), "missing it again with low trust: the team releases you")
+	var own := false
+	for offer: Dictionary in Career.offers():
+		own = own or offer["team"] == Career.my_team_id()
+	_check(not own and Career.offers().size() == 3, "and only other teams make offers")
+	Career.retire()
+	Career.start("Vex", "lion", 84)
+	Career.current()["contract"]["clause"] = {"kind": "win_rate", "value": 0.5}
+	_win_season()
+	_check(Career.current()["seasons_done"][-1]["clause"] == "met" and Career.trust() == 85, "meeting a clause: +10 trust")
+	Career.retire()
+	# Poaching and rivals.
+	Career.start("Vex", "lion", 85)
+	_lose_season()
+	_check(Career.rank()["name"] == "Rookie" and Career.poach().is_empty(), "nobody poaches a Rookie")
+	Career.retire()
+	Career.start("Vex", "lion", 86)
+	Career.current()["rank_points"] = 50
+	_win_season()
+	var offer := Career.poach()
+	_check(Career.rank()["name"] == "Veteran" and not offer.is_empty(), "making Veteran brings a poaching offer")
+	var them := str(offer.get("team", ""))
+	_check(Career.league_index(Career.league_of(them)) > Career.league_index() or float(Career.team(them)["strength"]) > float(Career.my_team()["strength"]), "from a higher league or a stronger team")
+	_check(int(offer["buyout"]) == 3000 * 2 * 2, "the buyout: two Regional wins for each of the 2 seasons left (12,000 CR)")
+	var copy := offer.duplicate(true)
+	Career.decline_poach()
+	_check(Career.poach().is_empty() and Career.trust() == 80, "turning it down: +5 trust (80)")
+	Career.current()["poach"] = copy.duplicate(true)
+	Career.current()["credits"] = 0
+	_check(Career.accept_poach().begins_with("You need"), "the buyout needs the credits (less their signing bonus)")
+	Career.current()["credits"] = 20000
+	_check(Career.accept_poach() == "", "taking the offer")
+	_check(Career.my_team_id() == them and int(Career.current()["credits"]) == 20000 - 12000 + int(copy["signing_bonus"]) and Career.is_rival("cinder_valley"), "moves you, pays the buyout, and Cinder Valley are rivals now")
+	_check(Career.trust() == 50 and Career.moved()["from"] == "cinder_valley" and not Career.can_ask(), "a new team: trust starts over, and no asking yet")
+	var rival := str(Career.next_fixture()["opponent"])
+	Career.current()["rivals"].append(rival)
+	var result := Career.record_result(true, [3, 0], 0, 0)
+	_check(result["rival"] and int(result["rival_bonus"]) == int(Career.league()["prize_win"]) / 2, "beating a rival pays half a win's prize more")
+	Career.current()["poach"] = copy.duplicate(true)
+	Career.record_result(true, [3, 0], 0, 0)
+	_check(Career.poach().is_empty(), "a poaching offer lapses once you play")
+	# The hub.
+	Career.current()["poach"] = copy.duplicate(true)
+	Career.current()["contract"]["clause"] = {"kind": "top", "value": 4}
+	var hub: CareerHub = load("res://scenes/career_hub.tscn").instantiate()
+	root.add_child(hub)
+	await process_frame
+	await process_frame
+	_check(hub.find_child("PoachOffer", true, false) != null and hub.find_child("TrustLine", true, false) != null and hub.find_child("ClauseLine", true, false) != null, "the garage shows the offer, your team's trust and your clause")
+	(hub.find_child("DeclinePoach", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	_check(hub.find_child("PoachOffer", true, false) == null and "turned" in (hub.find_child("ContractNotice", true, false) as Label).text, "turning it down there")
 	hub.queue_free()
 	await process_frame
 	Career.retire()

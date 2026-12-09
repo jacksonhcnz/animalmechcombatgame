@@ -16,6 +16,7 @@ var _repairs_open: bool = false
 var _upgrades_open: bool = false
 ## A line about the last thing tried in the shop or garage (bought, sold, too heavy...).
 var _notice: String = ""
+var _contract_notice: String = ""
 
 
 func _ready() -> void:
@@ -172,8 +173,12 @@ func _render_hub() -> void:
 		_last_result(left, data["last"])
 	elif played == 0 and not Career.moved().is_empty():
 		_moved_banner(left)
+	elif played == 0 and _season_news() != "":
+		_news_banner(left)
 	elif played == 0 and not Career.joined().is_empty():
 		_new_faces(left)
+	if not Career.poach().is_empty():
+		_poach_panel(left)
 	if Career.season_over():
 		_season_summary(left)
 	else:
@@ -208,6 +213,8 @@ func _last_result(parent: Control, last: Dictionary) -> void:
 		extras.append("%s win bonus" % _cr(int(last["win_bonus"])))
 	if int(last.get("salvage", 0)) > 0:
 		extras.append("%s salvage" % _cr(int(last["salvage"])))
+	if int(last.get("rival_bonus", 0)) > 0:
+		extras.append("a %s rival bonus" % _cr(int(last["rival_bonus"])))
 	var line := "Prize %s, team cut %s, you earned %s%s.   Your kills %d, deaths %d.   +%d rank points." % [_cr(int(last["prize"])), _cr(int(last["team_cut"])), _cr(int(last["paid"])), " (with %s)" % " and ".join(extras) if not extras.is_empty() else "", int(last.get("kills", 0)), int(last.get("deaths", 0)), int(last.get("rank_points", 0))]
 	if int(last.get("title_bonus", 0)) > 0:
 		line = "League title! The prize includes a %s title bonus. " % _cr(int(last["title_bonus"])) + line
@@ -228,6 +235,72 @@ func _moved_banner(parent: Control) -> void:
 	var text := UiKit.label("You've left %s and signed with %s in the %s. Your new teammates are %s." % [Career.team(str(Career.moved()["from"])).get("name", "?"), Career.my_team().get("name", "?"), Career.league()["name"], " and ".join(mates)], 14)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(text)
+
+
+## Between seasons: what the last one did to your contract (trust, the clause).
+func _season_news() -> String:
+	var done: Array = Career.current().get("seasons_done", [])
+	if done.is_empty():
+		return ""
+	var last: Dictionary = done[-1]
+	var bits: Array[String] = []
+	var clause: Dictionary = Career.current()["contract"].get("clause", {})
+	match str(last.get("clause", "")):
+		"met":
+			bits.append("You met your clause (%s)." % Career.clause_text(clause).to_lower())
+		"penalty":
+			bits.append("You missed your clause (%s): the team's cut goes up to %d%%." % [Career.clause_text(clause).to_lower(), roundi(float(Career.current()["contract"]["team_cut"]) * 100.0)])
+	var change := int(last.get("trust", 0))
+	if change != 0:
+		bits.append("%s's trust in you %s by %d (now %s)." % [Career.my_team()["name"], "rose" if change > 0 else "fell", absi(change), Career.trust_name(Career.trust()).to_lower()])
+	return " ".join(bits)
+
+
+func _news_banner(parent: Control) -> void:
+	var panel := UiKit.panel(UiKit.INNER, UiKit.BORDER, 16)
+	parent.add_child(panel)
+	var box := UiKit.vbox(panel, 4)
+	box.add_child(UiKit.mono("Between seasons", UiKit.DIM))
+	var text := UiKit.label(_season_news(), 14)
+	text.name = "SeasonNews"
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(text)
+
+
+## A higher team trying to buy out your contract before the season starts.
+func _poach_panel(parent: Control) -> void:
+	var offer := Career.poach()
+	var them := Career.team(str(offer["team"]))
+	var panel := UiKit.panel(UiKit.LIME_SOFT, UiKit.LIME, 16)
+	panel.name = "PoachOffer"
+	parent.add_child(panel)
+	var box := UiKit.vbox(panel, 6)
+	box.add_child(UiKit.mono("Offer / %s wants you" % Career.league_name(str(offer["league"])), UiKit.LIME))
+	var line := "%s (%s, %s) will buy out your contract: %s at a %d%% cut, %s signing bonus%s. Their services: %s. The buyout to %s is %s, and they'll be your rivals. Taking it lapses once you play a match." % [
+		them.get("name", "?"), Contracts.profile(them).get("theme", ""), Contracts.fit_name(str(offer["fit"])).to_lower(),
+		_count(int(offer["seasons"]), "season", "seasons"), roundi(float(offer["team_cut"]) * 100.0), _cr(int(offer["signing_bonus"])),
+		", with a clause: %s" % Career.clause_text(offer["clause"]).to_lower() if not (offer.get("clause", {}) as Dictionary).is_empty() else "",
+		"; ".join(Contracts.describe(offer["services"])).to_lower(), Career.my_team()["name"], _cr(int(offer["buyout"]))]
+	var text := UiKit.label(line, 13)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(text)
+	var buttons := UiKit.hbox(box, 8)
+	var accept := UiKit.primary_button("Join %s (pay %s)" % [them.get("name", "?"), _cr(int(offer["buyout"]))], func() -> void:
+		var problem := Career.accept_poach()
+		_contract_notice = problem
+		render())
+	accept.name = "AcceptPoach"
+	buttons.add_child(accept)
+	var decline := UiKit.outline_button("Turn it down", func() -> void:
+		Career.decline_poach()
+		_contract_notice = "You turned %s down. %s noticed." % [them.get("name", "?"), Career.my_team()["name"]]
+		render())
+	decline.name = "DeclinePoach"
+	buttons.add_child(decline)
+	if _contract_notice != "" and not Career.poach().is_empty():
+		var notice := UiKit.label(_contract_notice, 13, UiKit.LIME)
+		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(notice)
 
 
 ## At the start of a season: the teams that came up or down into your league.
@@ -254,6 +327,10 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	var stage := str(fixture.get("playoff", ""))
 	box.add_child(UiKit.mono({"semi": "Playoff semi-final / 3v3, best of 5", "final": "Playoff final / for the league title"}.get(stage, "Next match / 3v3, best of 5")))
 	box.add_child(UiKit.heading("vs %s" % them.get("name", "?"), 30))
+	if Career.is_rival(str(fixture["opponent"])):
+		var rival := UiKit.mono("Rivals: you left them for another team", UiKit.LIME)
+		rival.name = "RivalTag"
+		box.add_child(rival)
 	var lineup: Array[String] = []
 	var pilots: Array = them.get("pilots", [])
 	var mechs: Array = them.get("mechs", [])
@@ -276,6 +353,8 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	var loss := Career.payout(false, false, stage)
 	_pair(grid, "A win pays", "%s, you keep %s" % [_cr(int(win["prize"])), _cr(int(win["paid"]))])
 	_pair(grid, "A loss pays", "%s, you keep %s" % [_cr(int(loss["prize"])), _cr(int(loss["paid"]))])
+	if Career.is_rival(str(fixture["opponent"])):
+		_pair(grid, "Rival bonus", "%s more if you beat them" % _cr(roundi(int(Career.league()["prize_win"]) * float(Career.table()["contracts"].get("rival_bonus", 0.0)))))
 	if int(win.get("title_bonus", 0)) > 0:
 		_pair(grid, "Title bonus", "%s, in the win's prize" % _cr(int(win["title_bonus"])))
 	elif stage != "":
@@ -386,10 +465,31 @@ func _league_table(parent: Control) -> void:
 	fit.name = "FitLine"
 	fit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(fit)
+	var trust := Career.trust()
+	var trust_line := UiKit.label("Team trust: %s (%d of 100)" % [Career.trust_name(trust), trust], 12, UiKit.LIME if trust >= 75 else (UiKit.TEXT if trust >= 50 else UiKit.DIM))
+	trust_line.name = "TrustLine"
+	box.add_child(trust_line)
+	var clause: Dictionary = Career.current()["contract"].get("clause", {})
+	if not clause.is_empty():
+		var clause_line := UiKit.label("Clause: %s every season" % Career.clause_text(clause).to_lower(), 12, UiKit.LIME)
+		clause_line.name = "ClauseLine"
+		clause_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(clause_line)
 	for line in Contracts.describe(Career.current()["contract"].get("services", {})):
 		var item := UiKit.label(line, 12)
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(item)
+	if Career.can_ask():
+		var ask := UiKit.outline_button("Ask for a lower cut", func() -> void:
+			_contract_notice = Career.ask_for_lower_cut()
+			render())
+		ask.name = "AskCut"
+		box.add_child(ask)
+	if _contract_notice != "" and Career.poach().is_empty():
+		var notice := UiKit.label(_contract_notice, 12, UiKit.LIME)
+		notice.name = "ContractNotice"
+		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(notice)
 
 
 const SLOT_KINDS := {"primary": "weapon", "secondary": "weapon", "equipment": "equipment", "perk": "perk"}
@@ -571,7 +671,8 @@ func _render_offers() -> void:
 	var data := Career.current()
 	var rank := Career.rank()
 	_title.text = "Contract offers"
-	_subtitle.text = "Your contract with %s is up. You're %s %s pilot flying a %s: pick your next team." % [Career.my_team().get("name", "your team"), "an" if str(rank["name"]).left(1) in "AEIOU" else "a", rank["name"], Contracts.role_name(Career.role())]
+	var opening := "%s has released you after you missed your clause." % Career.my_team().get("name", "Your team") if bool(data.get("released", false)) else "Your contract with %s is up." % Career.my_team().get("name", "your team")
+	_subtitle.text = opening + " You're %s %s pilot flying a %s: pick your next team." % ["an" if str(rank["name"]).left(1) in "AEIOU" else "a", rank["name"], Contracts.role_name(Career.role())]
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -610,6 +711,7 @@ func _offer_card(parent: Control, index: int, offer: Dictionary) -> void:
 		["Length", _count(int(offer["seasons"]), "season", "seasons")],
 		["Team cut", "%d%%: a win pays %s, you keep %s" % [roundi(cut * 100.0), _cr(win), _cr(win - roundi(win * cut))]],
 		["Signing bonus", _cr(int(offer["signing_bonus"]))],
+		["Clause", Career.clause_text(offer.get("clause", {})) if not (offer.get("clause", {}) as Dictionary).is_empty() else "None"],
 	]:
 		var line := UiKit.label("%s: %s" % pair, 13)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

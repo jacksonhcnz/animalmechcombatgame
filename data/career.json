@@ -210,7 +210,8 @@
 			"loss": 1,
 			"kill": 1,
 			"title": 10,
-			"promotion": 8
+			"promotion": 8,
+			"rival_win": 2
 		},
 		"ranks": [
 			{
@@ -324,7 +325,60 @@
 			1,
 			1,
 			2
-		]
+		],
+		"trust": {
+			"start": 50,
+			"good_season": 10,
+			"bad_season": -5,
+			"promotion": 5,
+			"title": 10,
+			"resign": 10,
+			"turn_down": 5,
+			"clause_met": 10,
+			"clause_missed": -15,
+			"ask_granted": -5,
+			"ask_refused": -15,
+			"release_below": 30
+		},
+		"renegotiate": {
+			"min_trust": 60,
+			"min_win_rate": 0.6,
+			"cut_drop": 0.05
+		},
+		"poaching": {
+			"chance": [
+				0.0,
+				0.35,
+				0.6,
+				0.8
+			],
+			"buyout_wins": 2,
+			"buyout_bonus_mult": 3
+		},
+		"clauses": {
+			"chance": 0.35,
+			"cut_off": 0.05,
+			"penalty_cut": 0.05,
+			"kinds": [
+				{
+					"kind": "top",
+					"value": 4
+				},
+				{
+					"kind": "top",
+					"value": 2
+				},
+				{
+					"kind": "win_rate",
+					"value": 0.6
+				},
+				{
+					"kind": "win_rate",
+					"value": 0.5
+				}
+			]
+		},
+		"rival_bonus": 0.5
 	},
 	"shop": {
 		"sell_back": 0.5,

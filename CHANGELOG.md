@@ -2,6 +2,23 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.34.0
+
+- **Story mode: trust, clauses, poaching and rivals.**
+  - **Team trust.** Each team you play for has a trust in you, starting at 50 of 100. Winning seasons, promotion, titles, re-signing and turning down other teams raise it. Losing seasons, missed clauses and refused asks lower it. The garage shows it, and a note between seasons says how it changed.
+  - **Ask for a lower cut.** Once between seasons you can ask for 5 points less. The team agrees after a season of 60% wins or better if its trust is at least 60; if it says no, trust drops.
+  - **Performance clauses.** About a third of offers carry a clause (finish in the top 4 or top 2, or win 50% or 60% of league matches), with a cut 5 points lower. It's checked every season:
+    - Meeting it raises trust.
+    - Missing it costs trust and raises the team's cut 5 points.
+    - Missing it with trust below 30 gets you released, and only other teams make offers.
+  - **Poaching.** Once you're a Veteran, a stronger team or one from the league above may try to buy out your contract at the start of a season. It's likelier the higher your rank, and certain the season you rank up.
+    - The buyout is two league win prizes for each season left on your contract, or three times your signing bonus if that's more.
+    - Taking the offer moves you to the new team, and your old team becomes a **rival**.
+    - Turning it down raises trust, and the offer lapses once you play a match.
+  - **Rivals.** Rival matches are marked on the next-match card, and beating a rival pays half a win's prize more and 2 rank points.
+- Careers from 0.33 load as before.
+- Plays online with 0.26.x to 0.33.x: story mode is offline only.
+
 ## 0.33.0
 
 - **Story mode: contracts, offers and team perks.**

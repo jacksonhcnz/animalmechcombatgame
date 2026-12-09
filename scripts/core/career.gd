@@ -394,8 +394,15 @@ static func record_result(won: bool, rounds: Array, kills: int, deaths: int, for
 	result.merge(payout(won, forfeit, stage))
 	# Salvage rights pay per kill; your results build your pilot rank.
 	result["salvage"] = 0 if forfeit else kills * int(round(int(league()["prize_win"]) * float(service("salvage", 0.0))))
-	result["paid"] = int(result["paid"]) + int(result["salvage"])
+	# Beating a rival (a team you left for another) pays a bonus.
+	result["rival"] = is_rival(str(fixture["opponent"]))
+	result["rival_bonus"] = int(round(int(league()["prize_win"]) * float(table()["contracts"].get("rival_bonus", 0.0)))) if result["rival"] and won and not forfeit else 0
+	result["paid"] = int(result["paid"]) + int(result["salvage"]) + int(result["rival_bonus"])
+	# A poaching offer not taken before the season's first match lapses.
+	_data["poach"] = {}
 	var points := kills * Contracts.rank_points("kill")
+	if int(result["rival_bonus"]) > 0:
+		points += Contracts.rank_points("rival_win")
 	if not forfeit:
 		points += Contracts.rank_points("win" if won else "loss")
 	if stage == "final" and won:
@@ -636,13 +643,51 @@ static func finish_season() -> void:
 	_data["joined"] = joined
 	if moved == "up":
 		_add_rank_points(Contracts.rank_points("promotion"))
+	# How the season went with the team: its trust in you, and the contract's clause.
+	var all_done: Array = _data["seasons_done"]
+	var rank_before := int(all_done[-2].get("rank", 0)) if all_done.size() > 1 else 0
+	var games := int(mine["w"]) + int(mine["l"])
+	var rate := float(mine["w"]) / games if games > 0 else 0.0
+	var done: Dictionary = (_data["seasons_done"] as Array)[-1]
+	var trust_before := trust()
+	if rate >= float(table()["contracts"]["renegotiate"]["min_win_rate"]):
+		_change_trust("good_season")
+	elif rate < 0.4:
+		_change_trust("bad_season")
+	if moved == "up":
+		_change_trust("promotion")
+	if playoff_finish() == "champion":
+		_change_trust("title")
 	var contract: Dictionary = _data["contract"]
-	contract["seasons_left"] = maxi(0, int(contract["seasons_left"]) - 1)
+	var released := false
+	var clause: Dictionary = contract.get("clause", {})
+	if not clause.is_empty():
+		var met := clause_met(clause, int(done["position"]), rate)
+		done["clause"] = "met" if met else "missed"
+		if met:
+			_change_trust("clause_met")
+		else:
+			_change_trust("clause_missed")
+			var c: Dictionary = table()["contracts"]
+			if trust() < int(c["trust"]["release_below"]):
+				released = true
+			else:
+				contract["team_cut"] = snappedf(minf(float(contract["team_cut"]) + float(c["clauses"]["penalty_cut"]), float(c["max_cut"])), 0.01)
+				done["clause"] = "penalty"
+	done["trust"] = trust() - trust_before
+	done["rank"] = int(rank()["index"])
+	contract["seasons_left"] = 0 if released else maxi(0, int(contract["seasons_left"]) - 1)
+	done["released"] = released
+	_data["released"] = released
 	_data["season"] = _new_season(number + 1)
 	_data["last"] = {}
 	_data["moved"] = {}
+	_data["poach"] = {}
+	_data["asked"] = false
 	if contract_expired():
-		_data["offers"] = _make_offers()
+		_data["offers"] = _make_offers(not released)
+	else:
+		_roll_poach(int(rank()["index"]) > rank_before)
 	save()
 
 
@@ -779,7 +824,7 @@ static func awaiting_offers() -> bool:
 	return contract_expired() and not offers().is_empty()
 
 
-static func _make_offers() -> Array:
+static func _make_offers(include_own: bool = true) -> Array:
 	var c: Dictionary = table()["contracts"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(_data.get("seed", 0)) * 4021 + (_data.get("seasons_done", []) as Array).size() * 17
@@ -794,7 +839,7 @@ static func _make_offers() -> Array:
 			var score: float = {"perfect": 1.5, "partial": 0.75}.get(fit_with(str(id)), 0.0) + (index - here) * 0.5 + rng.randf() * 2.0
 			scored.append([score, str(id)])
 	scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	var list: Array = [_offer(my_team_id(), true, rng)]
+	var list: Array = [_offer(my_team_id(), true, rng)] if include_own else []
 	for i in mini(int(c["offers"]), scored.size()):
 		list.append(_offer(scored[i][1], false, rng))
 	return list
@@ -809,6 +854,13 @@ static func _offer(team_id: String, loyal: bool, rng: RandomNumberGenerator) -> 
 	var cut := float(prof.get("base_cut", 0.4)) + float(c["fit_cut"].get(fit, 0.0)) + float(c.get("rank_cut", 0.0)) * level
 	if loyal:
 		cut += float(c.get("loyalty_cut", 0.0))
+	# Some teams add a performance clause, and take a little less for it.
+	var clause := {}
+	var clauses: Dictionary = c.get("clauses", {})
+	if not clauses.is_empty() and rng.randf() < float(clauses["chance"]):
+		var kinds: Array = clauses["kinds"]
+		clause = (kinds[rng.randi() % kinds.size()] as Dictionary).duplicate()
+		cut -= float(clauses["cut_off"])
 	cut = snappedf(clampf(cut, float(c["min_cut"]), float(c["max_cut"])), 0.01)
 	var league_id := league_of(team_id)
 	var prize := int(leagues()[league_index(league_id)]["prize_win"])
@@ -820,6 +872,7 @@ static func _offer(team_id: String, loyal: bool, rng: RandomNumberGenerator) -> 
 		"team": team_id, "league": league_id, "seasons": rng.randi_range(int(lengths[0]), int(lengths[1])),
 		"team_cut": cut, "signing_bonus": int(round(bonus / 100.0)) * 100,
 		"services": (prof.get("services", {}) as Dictionary).duplicate(true), "fit": fit, "loyal": loyal,
+		"clause": clause,
 	}
 
 
@@ -834,22 +887,193 @@ static func sign(index: int) -> String:
 	if not (season().get("played", []) as Array).is_empty():
 		return "Offers are signed between seasons."
 	var offer: Dictionary = offers()[index]
+	if bool(offer.get("loyal", false)):
+		_change_trust("resign")
+	_take(offer)
+	_data["offers"] = []
+	_data["released"] = false
+	_data["asked"] = true
+	save()
+	return ""
+
+
+## Puts an offer's contract in place: its terms, its bonus, and a move if it's another team's.
+static func _take(offer: Dictionary) -> void:
 	var before := my_team_id()
 	_data["contract"] = {
 		"team": str(offer["team"]), "seasons": int(offer["seasons"]), "seasons_left": int(offer["seasons"]),
 		"team_cut": float(offer["team_cut"]), "signing_bonus": int(offer["signing_bonus"]),
 		"services": (offer["services"] as Dictionary).duplicate(true),
+		"clause": (offer.get("clause", {}) as Dictionary).duplicate(),
 	}
 	_data["credits"] = int(_data["credits"]) + int(offer["signing_bonus"])
 	_data["bonuses"] = int(_data.get("bonuses", 0)) + int(offer["signing_bonus"])
-	_data["offers"] = []
+	_data["poach"] = {}
 	if str(offer["team"]) != before:
 		_data["moved"] = {"from": before, "league": str(_data["league"])}
 		_data["league"] = league_of(str(offer["team"]))
 		_data["joined"] = []
 		_data["season"] = _new_season(int(season().get("number", 1)))
+
+
+## --- Trust, renegotiating, poaching, rivals and clauses ---
+## Each team you play for has a trust in you (0 to 100, from `contracts.trust.start`): good
+## seasons, promotion, titles, re-signing, turning down other teams and meeting your clause raise
+## it; bad seasons, missing your clause and pushy asks lower it. A performance clause (a top-N
+## finish or a win rate) is checked every season: missing it costs trust and raises the team's
+## cut, or, with trust too low, the team releases you and you're back to offers (without its own).
+## Between seasons you can ask for a lower cut once: the team agrees after a winning season if its
+## trust is high. Teams from higher leagues sometimes try to poach a ranked pilot at a season's
+## start: taking the offer means paying your team a buyout, and your old team becomes a rival
+## (beating it pays a bonus).
+
+static func trust(team_id: String = "") -> int:
+	_ensure()
+	if team_id == "":
+		team_id = my_team_id()
+	return int((_data.get("trust", {}) as Dictionary).get(team_id, int(table()["contracts"]["trust"]["start"])))
+
+
+static func _change_trust(event: String) -> void:
+	var now := clampi(trust() + int(table()["contracts"]["trust"].get(event, 0)), 0, 100)
+	if not _data.has("trust"):
+		_data["trust"] = {}
+	_data["trust"][my_team_id()] = now
+
+
+static func trust_name(value: int) -> String:
+	if value >= 75:
+		return "High"
+	if value >= 50:
+		return "Steady"
+	if value >= 30:
+		return "Shaky"
+	return "Low"
+
+
+## Whether a clause was met by a place in the table and a win rate.
+static func clause_met(clause: Dictionary, place: int, rate: float) -> bool:
+	if str(clause.get("kind", "")) == "top":
+		return place <= int(clause["value"])
+	if str(clause.get("kind", "")) == "win_rate":
+		return rate >= float(clause["value"]) - 0.0001
+	return true
+
+
+## A clause in words, e.g. "Finish in the top 4" or "Win 60% of league matches".
+static func clause_text(clause: Dictionary) -> String:
+	match str(clause.get("kind", "")):
+		"top":
+			return "Finish in the top %d" % int(clause["value"])
+		"win_rate":
+			return "Win %d%% of league matches" % roundi(float(clause["value"]) * 100.0)
+	return ""
+
+
+static func rivals() -> Array:
+	_ensure()
+	return _data.get("rivals", [])
+
+
+static func is_rival(team_id: String) -> bool:
+	return rivals().has(team_id)
+
+
+## Whether you can ask for a lower cut now: between seasons (none played yet), not in your first
+## season with the team, and not asked already.
+static func can_ask() -> bool:
+	_ensure()
+	return (season().get("played", []) as Array).is_empty() and not bool(_data.get("asked", false)) and moved().is_empty() and not (_data.get("seasons_done", []) as Array).is_empty() and not awaiting_offers()
+
+
+## Asks your team for a lower cut. It agrees if its trust is high enough and you won enough of
+## last season's league matches. Returns what it said.
+static func ask_for_lower_cut() -> String:
+	if not can_ask():
+		return "You can only ask between seasons, once."
+	var r: Dictionary = table()["contracts"]["renegotiate"]
+	var last: Dictionary = (_data["seasons_done"] as Array)[-1]
+	var games := int(last["w"]) + int(last["l"])
+	var rate := float(last["w"]) / games if games > 0 else 0.0
+	_data["asked"] = true
+	var contract: Dictionary = _data["contract"]
+	if trust() >= int(r["min_trust"]) and rate >= float(r["min_win_rate"]) and float(contract["team_cut"]) > float(table()["contracts"]["min_cut"]):
+		contract["team_cut"] = snappedf(maxf(float(contract["team_cut"]) - float(r["cut_drop"]), float(table()["contracts"]["min_cut"])), 0.01)
+		_change_trust("ask_granted")
+		save()
+		return "%s agreed: your cut is now %d%%." % [my_team()["name"], roundi(float(contract["team_cut"]) * 100.0)]
+	_change_trust("ask_refused")
+	save()
+	return "%s said no, and trusts you a little less." % my_team()["name"]
+
+
+## A poaching offer on the table this season ({} if none): an offer as `offers` has, plus
+## "buyout", what you'd pay your team to leave.
+static func poach() -> Dictionary:
+	_ensure()
+	return _data.get("poach", {})
+
+
+## At a season's start: a team from a higher league (or a stronger one in yours) may try to buy
+## out a ranked pilot's contract. Likelier the higher your rank, and certain when you've just
+## gone up a rank.
+static func _roll_poach(ranked_up: bool) -> void:
+	var c: Dictionary = table()["contracts"]
+	var chances: Array = c["poaching"]["chance"]
+	var level := int(rank()["index"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(_data.get("seed", 0)) * 6151 + (_data.get("seasons_done", []) as Array).size() * 29
+	var chance := float(chances[mini(level, chances.size() - 1)])
+	if level == 0 or (not ranked_up and rng.randf() >= chance):
+		return
+	var here := league_index()
+	var mine := float(my_team().get("strength", 0.5))
+	var picks: Array = []
+	for index in range(here, mini(here + 1, leagues().size() - 1) + 1):
+		for id in rosters().get(leagues()[index]["id"], []):
+			if str(id) != my_team_id() and not is_rival(str(id)) and (index > here or float(team(str(id)).get("strength", 0.5)) > mine):
+				picks.append(str(id))
+	if picks.is_empty():
+		return
+	var offer := _offer(picks[rng.randi() % picks.size()], false, rng)
+	var p: Dictionary = c["poaching"]
+	var base := maxi(int(_data["contract"].get("signing_bonus", 0)) * int(p["buyout_bonus_mult"]), int(league()["prize_win"]) * int(p["buyout_wins"]))
+	offer["buyout"] = base * maxi(1, int(_data["contract"]["seasons_left"]))
+	_data["poach"] = offer
+
+
+## Takes the poaching offer: pays the buyout (the new team's signing bonus comes first), moves you,
+## and makes your old team a rival. Returns why not ("" when done).
+static func accept_poach() -> String:
+	_ensure()
+	var offer := poach()
+	if offer.is_empty():
+		return "There's no offer to take."
+	if not (season().get("played", []) as Array).is_empty():
+		return "The offer has lapsed."
+	var cost := int(offer["buyout"]) - int(offer["signing_bonus"])
+	if int(_data["credits"]) < cost:
+		return "You need %d more CR for the buyout." % (cost - int(_data["credits"]))
+	var old := my_team_id()
+	_data["credits"] = int(_data["credits"]) - int(offer["buyout"])
+	_data["buyouts"] = int(_data.get("buyouts", 0)) + int(offer["buyout"])
+	_take(offer)
+	if not (_data.get("rivals", []) as Array).has(old):
+		if not _data.has("rivals"):
+			_data["rivals"] = []
+		(_data["rivals"] as Array).append(old)
 	save()
 	return ""
+
+
+## Turns the poaching offer down: your team notices.
+static func decline_poach() -> void:
+	_ensure()
+	if poach().is_empty():
+		return
+	_data["poach"] = {}
+	_change_trust("turn_down")
+	save()
 
 
 ## Where you moved from at the start of this season ({"from" (team), "league"}), or {}.
