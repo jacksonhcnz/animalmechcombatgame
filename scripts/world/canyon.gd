@@ -159,9 +159,9 @@ static func validate(map_id: String) -> Array[String]:
 	if def.get("id", "") != map_id:
 		p.append("%s: id must equal the file name" % tag)
 	if BlockMap.is_block_map(def):
+		# A map built in the map editor: its own checks cover its blocks and spawns.
 		p.append_array(BlockMap.validate(def, tag))
-		if not p.is_empty():
-			return p
+		return p
 	elif def.get("terrain", false):
 		p.append_array(Terrain.validate(def, tag))
 		if not p.is_empty():

@@ -110,7 +110,7 @@ func _start() -> void:
 	var maps := {}
 	for fixture: Dictionary in schedule:
 		maps[fixture["map"]] = true
-	_check(maps.size() == 3, "on all three maps")
+	_check(maps.size() == (Career.table()["maps"] as Array).size(), "on every map in the rotation")
 	_check((Career.season()["standings"] as Dictionary).size() == 8, "the table has 8 teams")
 	var again: Array = (Career.season()["schedule"] as Array).duplicate(true)
 	Career.reset()

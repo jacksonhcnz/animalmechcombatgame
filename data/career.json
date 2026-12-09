@@ -164,6 +164,7 @@
 	"maps": [
 		"cliff_falls",
 		"crater_town",
+		"dome",
 		"mesa_basin"
 	],
 	"ruleset": "practice_match",

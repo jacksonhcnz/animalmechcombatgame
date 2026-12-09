@@ -1709,6 +1709,10 @@ func _joins_now() -> bool:
 
 
 func _check_hello(info: Dictionary) -> String:
+	# Only the same release plays together.
+	var version := str(ProjectSettings.get_setting("application/config/version", ""))
+	if str(info.get("version", "")) != version:
+		return "Different game version (you have %s, this server runs %s). Update the game." % [str(info.get("version", "an older one")), version]
 	if int(info.get("protocol", -1)) != NetProtocol.VERSION:
 		return "Different game version (network protocol %d, this server uses %d)" % [int(info.get("protocol", -1)), NetProtocol.VERSION]
 	if int(info.get("balance", -1)) != GameData.balance_version():
@@ -1770,6 +1774,7 @@ func hello_info() -> Dictionary:
 	return {
 		"key": PlayerKey.key(),
 		"old_keys": PlayerKey.old_keys(),
+		"version": str(ProjectSettings.get_setting("application/config/version", "")),
 		"protocol": NetProtocol.VERSION,
 		"balance": test_balance if test_balance >= 0 else GameData.balance_version(),
 		"name": _pilot_name,

@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.41.0
+
+- **New map: the Dome.** A round arena under a glass dome, built in the map editor and now part of the game. It's in the map list for practice and online, and joins the story-mode season rotation alongside Cliff Falls, Crater Town and Mesa Basin.
+  - Story mode: saves in the middle of a season get the Dome in their remaining fixtures too, so upcoming maps may shift.
+- Maps built in the map editor can now ship with the game: the game's data checks treat them by the editor's rules.
+- **Online: only the same version plays together.** A server turns away anyone on a different version with "Different game version (you have X, this server runs Y). Update the game." Older versions can't join 0.41.0 servers and 0.41.0 can't join older ones.
+
 ## 0.40.3
 
 - **Fixed: big slowdowns in fights with flying mechs.** The flight controls looked up their handling numbers by reading a data file from disk, about 20 times per flyer, 60 times a second. With three flyers up, that alone could take most of each physics step, and the game fell to 15 to 25 fps. Game data files are now read once and kept in memory. The same fix speeds up sprint, crouch, AI and career lookups. In a 3v3 test against flyers, each physics step went from about 15 ms to about 9 ms here, and the saving should be bigger on Windows.
