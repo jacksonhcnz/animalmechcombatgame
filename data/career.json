@@ -378,7 +378,76 @@
 				}
 			]
 		},
-		"rival_bonus": 0.5
+		"rival_bonus": 0.5,
+		"extras": {
+			"chance": 0.25,
+			"sponsor": {
+				"bonus_wins": 0.2,
+				"missed_trust": -5,
+				"names": [
+					"Kestrel Arms",
+					"Voltline Dynamics",
+					"Hammerfall Munitions",
+					"Bluefin Optics",
+					"Redwing Ballistics",
+					"Coldforge Industries"
+				]
+			},
+			"image": {
+				"cut_off": 0.03,
+				"lost_trust": -10,
+				"won_trust": 5
+			},
+			"no_trade": {
+				"cut_off": 0.05
+			}
+		},
+		"loyalty": [
+			{
+				"after": 1,
+				"repair_share": 0.1
+			},
+			{
+				"after": 2,
+				"parts_discount": 0.1
+			},
+			{
+				"after": 3,
+				"named_mech": true
+			}
+		],
+		"independent": {
+			"min_rank": 1,
+			"seasons": 1,
+			"hire": [
+				{
+					"level": "easy",
+					"fee_wins": 0.05
+				},
+				{
+					"level": "normal",
+					"fee_wins": 0.15
+				},
+				{
+					"level": "hard",
+					"fee_wins": 0.35
+				}
+			],
+			"pilots": [
+				"Vance Okoro",
+				"Mira Tal",
+				"Jonah Reyes",
+				"Sable Quinn",
+				"Dex Harlow",
+				"Ivy Strand",
+				"Corin Mace",
+				"Lark Ibsen"
+			],
+			"mechs": [
+				"lion",
+				"velociraptor"
+			]
+		}
 	},
 	"shop": {
 		"sell_back": 0.5,
@@ -572,6 +641,21 @@
 			"services": {
 				"repair_share": 0.5
 			}
+		}
+	},
+	"independent_team": {
+		"id": "independent",
+		"name": "Independent",
+		"color": "#c8f04a",
+		"level": "easy",
+		"strength": 0.5,
+		"pitch": "Your own outfit: you keep every prize, pay for everything and hire your teammates match by match.",
+		"profile": {
+			"theme": "Your own outfit",
+			"requires": {},
+			"need": "any",
+			"base_cut": 0.0,
+			"services": {}
 		}
 	},
 	"leagues": [

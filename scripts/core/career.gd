@@ -180,6 +180,11 @@ static func team(id: String) -> Dictionary:
 	var t := table()
 	if t["player_team"]["id"] == id:
 		return t["player_team"]
+	if t.get("independent_team", {}).get("id", "") == id:
+		# Your own outfit, named after you.
+		var own: Dictionary = (t["independent_team"] as Dictionary).duplicate(true)
+		own["name"] = "%s Independent" % str(_data.get("pilot", "Pilot"))
+		return own
 	for entry: Dictionary in t["leagues"]:
 		for other: Dictionary in entry["teams"]:
 			if other["id"] == id:
@@ -410,6 +415,11 @@ static func record_result(won: bool, rounds: Array, kills: int, deaths: int, for
 	result["paid"] = int(result["paid"]) + int(result["salvage"]) + int(result["rival_bonus"])
 	# A poaching offer not taken before the season's first match lapses.
 	_data["poach"] = {}
+	_apply_extra(result, won, forfeit)
+	# An independent pays the pilots it hired.
+	if is_independent():
+		result["hire_fee"] = hire_fee()
+		result["paid"] = int(result["paid"]) - int(result["hire_fee"])
 	var points := kills * Contracts.rank_points("kill")
 	if int(result["rival_bonus"]) > 0:
 		points += Contracts.rank_points("rival_win")
@@ -740,9 +750,228 @@ static func place_in(league_id: String) -> void:
 
 ## A contract service of yours (see Contracts), or `default` without it.
 static func service(key: String, default: Variant = null) -> Variant:
+	return services().get(key, default)
+
+
+## Your contract's services, with your loyalty perks with the team added (`contracts.loyalty`:
+## a bigger repair share, a parts discount).
+static func services() -> Dictionary:
 	_ensure()
-	var services: Variant = _data.get("contract", {}).get("services", {})
-	return (services as Dictionary).get(key, default) if services is Dictionary else default
+	var raw: Variant = _data.get("contract", {}).get("services", {})
+	var result: Dictionary = (raw as Dictionary).duplicate(true) if raw is Dictionary else {}
+	for perk: Dictionary in loyalty_perks():
+		if perk.has("repair_share"):
+			result["repair_share"] = minf(1.0, float(result.get("repair_share", 0.0)) + float(perk["repair_share"]))
+		if perk.has("parts_discount"):
+			var discount: Dictionary = result.get("parts_discount", {})
+			discount["all"] = maxf(float(discount.get("all", 0.0)), float(perk["parts_discount"]))
+			result["parts_discount"] = discount
+	return result
+
+
+## --- Loyalty ---
+## Re-signing with the same team counts up your loyalty to it; each step unlocks a perk for as long
+## as you're with it (`contracts.loyalty`): a bigger repair share, a discount on part upgrades, and
+## then naming your mech.
+
+static func loyalty(team_id: String = "") -> int:
+	_ensure()
+	return int((_data.get("loyalty", {}) as Dictionary).get(team_id if team_id != "" else my_team_id(), 0))
+
+
+## The loyalty perks you have with your team now.
+static func loyalty_perks(team_id: String = "") -> Array:
+	var count := loyalty(team_id)
+	var list: Array = []
+	for perk: Dictionary in table()["contracts"].get("loyalty", []):
+		if count >= int(perk["after"]):
+			list.append(perk)
+	return list
+
+
+## A loyalty perk in words.
+static func loyalty_text(perk: Dictionary) -> String:
+	if perk.has("repair_share"):
+		return "+%d%% repair share" % roundi(float(perk["repair_share"]) * 100.0)
+	if perk.has("parts_discount"):
+		return "%d%% off part upgrades" % roundi(float(perk["parts_discount"]) * 100.0)
+	if perk.get("named_mech", false):
+		return "name your mech"
+	return ""
+
+
+## The perk the next re-signing with a team would unlock ({} if none).
+static func next_loyalty_perk(team_id: String = "") -> Dictionary:
+	var count := loyalty(team_id)
+	for perk: Dictionary in table()["contracts"].get("loyalty", []):
+		if int(perk["after"]) == count + 1:
+			return perk
+	return {}
+
+
+static func can_name_mech() -> bool:
+	_ensure()
+	for perk: Dictionary in loyalty_perks():
+		if perk.get("named_mech", false):
+			return true
+	return str(_data.get("mech_name", "")) != ""
+
+
+static func mech_name() -> String:
+	_ensure()
+	return str(_data.get("mech_name", ""))
+
+
+static func set_mech_name(text: String) -> String:
+	_ensure()
+	if not can_name_mech():
+		return "Naming your mech is a loyalty perk."
+	_data["mech_name"] = text.strip_edges().left(24)
+	save()
+	return ""
+
+
+## --- Going independent ---
+## Once you're a Veteran, your own outfit is among the offers when a contract runs out: no team
+## cut and no services, a one-season deal, and two pilots hired for every match (their level and
+## fee per match are yours to choose, `contracts.independent.hire`).
+
+static func is_independent() -> bool:
+	return my_team_id() == str(table().get("independent_team", {}).get("id", "independent"))
+
+
+static func hire_options() -> Array:
+	var list: Array = []
+	for entry: Dictionary in table()["contracts"]["independent"]["hire"]:
+		list.append({"level": str(entry["level"]), "fee": int(round(int(league()["prize_win"]) * float(entry["fee_wins"])))})
+	return list
+
+
+static func hire_level() -> String:
+	_ensure()
+	return str(_data.get("hire_level", "normal"))
+
+
+static func set_hire_level(level: String) -> void:
+	_ensure()
+	for entry: Dictionary in hire_options():
+		if entry["level"] == level:
+			_data["hire_level"] = level
+			save()
+
+
+## What hiring two pilots for a match costs at the chosen level.
+static func hire_fee() -> int:
+	for entry: Dictionary in hire_options():
+		if entry["level"] == hire_level():
+			return int(entry["fee"]) * 2
+	return 0
+
+
+## The two hired pilots for the next match: different each match, from the data's pool.
+static func _hired_pilots() -> Array:
+	var c: Dictionary = table()["contracts"]["independent"]
+	var names: Array = c["pilots"]
+	var mechs: Array = c["mechs"]
+	var index := int(season().get("number", 1)) * 7 + (season().get("played", []) as Array).size() * 3
+	var list: Array = []
+	for i in 2:
+		list.append({"name": str(names[(index + i * 3) % names.size()]), "mech": str(mechs[(index + i) % mechs.size()]), "about": "Hired for this match"})
+	return list
+
+
+static func _independent_offer() -> Dictionary:
+	var c: Dictionary = table()["contracts"]["independent"]
+	return {
+		"team": str(table()["independent_team"]["id"]), "league": str(_data["league"]), "seasons": int(c["seasons"]),
+		"team_cut": 0.0, "signing_bonus": 0, "services": {}, "fit": "perfect", "loyal": is_independent(),
+		"clause": {}, "extra": {}, "independent": true,
+	}
+
+
+## --- Clause surprises ---
+## Some offers come with an extra clause (`contracts.extras`):
+##   sponsor   a gun maker gives you a gun and pays a bonus each match you carry it; leaving it
+##             at home upsets the team (trust)
+##   image     never lose to a named team: a loss costs trust, a win earns some (for a lower cut)
+##   no_trade  no poaching offers while it runs (for a lower cut)
+
+static func extra_text(extra: Dictionary) -> String:
+	match str(extra.get("kind", "")):
+		"sponsor":
+			return "Sponsor: %s pays %s a match you carry their %s" % [extra["sponsor"], _credits_text(int(extra["bonus"])), _weapon_name(str(extra["weapon"]))]
+		"image":
+			return "Image clause: never lose to %s" % team(str(extra["team"])).get("name", extra["team"])
+		"no_trade":
+			return "No-trade clause: no offers from other teams until it ends"
+	return ""
+
+
+static func _credits_text(amount: int) -> String:
+	var digits := str(absi(amount))
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.right(3) + out
+		digits = digits.left(digits.length() - 3)
+	return ("-" if amount < 0 else "") + digits + out + " CR"
+
+
+static func _weapon_name(id: String) -> String:
+	return str(GameData.get_entry("weapons", id).get("name", id))
+
+
+static func _make_extra(team_id: String, league_id: String, rng: RandomNumberGenerator) -> Dictionary:
+	var x: Dictionary = table()["contracts"].get("extras", {})
+	if x.is_empty() or rng.randf() >= float(x["chance"]):
+		return {}
+	var kinds := ["sponsor", "image", "no_trade"]
+	var kind: String = kinds[rng.randi() % kinds.size()]
+	if kind == "sponsor":
+		var guns: Array = []
+		var mech_id := str(_data.get("mech", ""))
+		for item: Dictionary in shop_items():
+			if item["kind"] == "weapon" and league_rank(str(item["league"])) <= league_rank(league_id) and Loadout.options("primary", mech_id).has(item["id"]):
+				guns.append(str(item["id"]))
+		if guns.is_empty():
+			return {}
+		var names: Array = x["sponsor"]["names"]
+		return {"kind": "sponsor", "sponsor": str(names[rng.randi() % names.size()]), "weapon": guns[rng.randi() % guns.size()],
+			"bonus": int(round(int(leagues()[league_index(league_id)]["prize_win"]) * float(x["sponsor"]["bonus_wins"])))}
+	if kind == "image":
+		var others: Array = []
+		for id in rosters().get(league_id, []):
+			if str(id) != team_id and str(id) != my_team_id():
+				others.append(str(id))
+		if others.is_empty():
+			return {}
+		return {"kind": "image", "team": others[rng.randi() % others.size()]}
+	return {"kind": "no_trade"}
+
+
+## What the contract's extra clause made of a match: a sponsor's bonus (or its upset), the image
+## clause's verdict. Changes `result` and trust.
+static func _apply_extra(result: Dictionary, won: bool, forfeit: bool) -> void:
+	var extra: Dictionary = _data["contract"].get("extra", {})
+	var x: Dictionary = table()["contracts"].get("extras", {})
+	match str(extra.get("kind", "")):
+		"sponsor":
+			var loadout: Dictionary = _data.get("loadout", {})
+			if not forfeit and (loadout.get("primary", "") == extra["weapon"] or loadout.get("secondary", "") == extra["weapon"]):
+				result["sponsor_bonus"] = int(extra["bonus"])
+				result["paid"] = int(result["paid"]) + int(extra["bonus"])
+			else:
+				result["sponsor_missed"] = true
+				_change_trust_by(int(x["sponsor"]["missed_trust"]))
+		"image":
+			if str(result["opponent"]) == str(extra["team"]):
+				result["image"] = "kept" if won else "broken"
+				_change_trust_by(int(x["image"]["won_trust"] if won else x["image"]["lost_trust"]))
+
+
+static func _change_trust_by(amount: int) -> void:
+	if not _data.has("trust"):
+		_data["trust"] = {}
+	_data["trust"][my_team_id()] = clampi(trust() + amount, 0, 100)
 
 
 ## Your pilot rank: Contracts.rank_for your points.
@@ -784,6 +1013,8 @@ static func teammates_of(team_id: String) -> Array:
 
 
 static func teammates() -> Array:
+	if is_independent():
+		return _hired_pilots()
 	return teammates_of(my_team_id())
 
 
@@ -791,6 +1022,8 @@ static func teammates() -> Array:
 static func teammate_level() -> String:
 	_ensure()
 	var order: Array = (GameData.ai_table()["levels"] as Dictionary).keys()
+	if is_independent():
+		return hire_level()
 	var best := str(league().get("teammates", {}).get("level", "normal"))
 	for level in [str(my_team().get("level", "")), str(service("teammates", ""))]:
 		if order.find(level) > order.find(best):
@@ -801,7 +1034,7 @@ static func teammate_level() -> String:
 ## Your teammates' loadout: your starting team's kit from the league, or your team's own.
 static func teammate_loadout() -> Dictionary:
 	_ensure()
-	if my_team().has("teammates"):
+	if my_team().has("teammates") or is_independent():
 		return league().get("teammates", {}).get("loadout", my_team().get("loadout", {}))
 	return my_team().get("loadout", {})
 
@@ -849,9 +1082,11 @@ static func _make_offers(include_own: bool = true) -> Array:
 			var score: float = {"perfect": 1.5, "partial": 0.75}.get(fit_with(str(id)), 0.0) + (index - here) * 0.5 + rng.randf() * 2.0
 			scored.append([score, str(id)])
 	scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	var list: Array = [_offer(my_team_id(), true, rng)] if include_own else []
+	var list: Array = [_offer(my_team_id(), true, rng)] if include_own and not is_independent() else []
 	for i in mini(int(c["offers"]), scored.size()):
 		list.append(_offer(scored[i][1], false, rng))
+	if is_independent() or int(rank()["index"]) >= int(c.get("independent", {}).get("min_rank", 99)):
+		list.append(_independent_offer())
 	return list
 
 
@@ -871,8 +1106,11 @@ static func _offer(team_id: String, loyal: bool, rng: RandomNumberGenerator) -> 
 		var kinds: Array = clauses["kinds"]
 		clause = (kinds[rng.randi() % kinds.size()] as Dictionary).duplicate()
 		cut -= float(clauses["cut_off"])
-	cut = snappedf(clampf(cut, float(c["min_cut"]), float(c["max_cut"])), 0.01)
 	var league_id := league_of(team_id)
+	# And some an extra clause, a few points off the cut.
+	var extra := {} if loyal else _make_extra(team_id, league_id, rng)
+	cut -= float(c.get("extras", {}).get(str(extra.get("kind", "")), {}).get("cut_off", 0.0))
+	cut = snappedf(clampf(cut, float(c["min_cut"]), float(c["max_cut"])), 0.01)
 	var prize := int(leagues()[league_index(league_id)]["prize_win"])
 	var bonus := prize * (float(c.get("bonus_wins", 0.5)) + float(c.get("bonus_wins_per_rank", 0.0)) * level) * rng.randf_range(0.6, 1.4)
 	if loyal:
@@ -882,7 +1120,7 @@ static func _offer(team_id: String, loyal: bool, rng: RandomNumberGenerator) -> 
 		"team": team_id, "league": league_id, "seasons": rng.randi_range(int(lengths[0]), int(lengths[1])),
 		"team_cut": cut, "signing_bonus": int(round(bonus / 100.0)) * 100,
 		"services": (prof.get("services", {}) as Dictionary).duplicate(true), "fit": fit, "loyal": loyal,
-		"clause": clause,
+		"clause": clause, "extra": extra,
 	}
 
 
@@ -899,6 +1137,9 @@ static func sign(index: int) -> String:
 	var offer: Dictionary = offers()[index]
 	if bool(offer.get("loyal", false)):
 		_change_trust("resign")
+		if not _data.has("loyalty"):
+			_data["loyalty"] = {}
+		_data["loyalty"][my_team_id()] = loyalty() + 1
 	_take(offer)
 	_data["offers"] = []
 	_data["released"] = false
@@ -915,7 +1156,19 @@ static func _take(offer: Dictionary) -> void:
 		"team_cut": float(offer["team_cut"]), "signing_bonus": int(offer["signing_bonus"]),
 		"services": (offer["services"] as Dictionary).duplicate(true),
 		"clause": (offer.get("clause", {}) as Dictionary).duplicate(),
+		"extra": (offer.get("extra", {}) as Dictionary).duplicate(),
 	}
+	# A sponsor hands over its gun.
+	var extra: Dictionary = offer.get("extra", {})
+	if str(extra.get("kind", "")) == "sponsor" and not owns("weapon", str(extra["weapon"])):
+		(_data["owned"]["weapon"] as Array).append(str(extra["weapon"]))
+	# Your own outfit joins the league you're in; leaving it, it's gone.
+	var own_id := str(table().get("independent_team", {}).get("id", "independent"))
+	if bool(offer.get("independent", false)) and league_of(own_id) == "":
+		(rosters()[str(_data["league"])] as Array).append(own_id)
+	elif not bool(offer.get("independent", false)) and before == own_id:
+		for league_id: String in rosters():
+			(rosters()[league_id] as Array).erase(own_id)
 	_data["credits"] = int(_data["credits"]) + int(offer["signing_bonus"])
 	_data["bonuses"] = int(_data.get("bonuses", 0)) + int(offer["signing_bonus"])
 	_data["poach"] = {}
@@ -1028,6 +1281,8 @@ static func poach() -> Dictionary:
 ## out a ranked pilot's contract. Likelier the higher your rank, and certain when you've just
 ## gone up a rank.
 static func _roll_poach(ranked_up: bool) -> void:
+	if str(_data["contract"].get("extra", {}).get("kind", "")) == "no_trade":
+		return
 	var c: Dictionary = table()["contracts"]
 	var chances: Array = c["poaching"]["chance"]
 	var level := int(rank()["index"])
@@ -1403,7 +1658,7 @@ static func upgrade_tracks() -> Array:
 		var level := upgrade_level(id)
 		var top := PartUpgrades.max_level(id)
 		var next: Dictionary = entry["levels"][level] if level < top else {}
-		var discount := Contracts.parts_discount(_data["contract"].get("services", {}), id)
+		var discount := Contracts.parts_discount(services(), id)
 		list.append({
 			"id": id, "name": str(entry.get("name", id)), "description": str(entry.get("description", "")),
 			"level": level, "max": top,

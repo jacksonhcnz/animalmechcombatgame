@@ -222,9 +222,15 @@ static func validate() -> Array[String]:
 	for kind: Dictionary in c.get("clauses", {}).get("kinds", []):
 		if not ["top", "win_rate"].has(str(kind.get("kind", ""))):
 			p.append("career.json: contracts.clauses has unknown kind '%s'" % kind.get("kind", ""))
-	var teams: Array = [t.get("player_team", {})]
+	var teams: Array = [t.get("player_team", {}), t.get("independent_team", {})]
 	for entry: Dictionary in t.get("leagues", []):
 		teams.append_array(entry.get("teams", []))
+	for level: Dictionary in c.get("independent", {}).get("hire", []):
+		if not (GameData.ai_table()["levels"] as Dictionary).has(str(level.get("level", ""))):
+			p.append("career.json: contracts.independent.hire has unknown level '%s'" % level.get("level", ""))
+	for mech_id in c.get("independent", {}).get("mechs", []):
+		if not (t.get("player_team", {}).get("teammates", []) as Array).any(func(m: Dictionary) -> bool: return m.get("mech", "") == mech_id):
+			p.append("career.json: contracts.independent.mechs must be mechs the league teammates' loadouts suit ('%s')" % mech_id)
 	teams.append({"id": "rookie_contract", "profile": {"services": t.get("rookie_contract", {}).get("services", {}), "base_cut": 0.4, "need": "any"}})
 	for entry: Dictionary in teams:
 		var id := str(entry.get("id", "?"))

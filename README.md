@@ -153,7 +153,15 @@ The garage shows your contract's services and how you fit your team.
 - **Performance clauses.** Some offers carry a clause (a top-4 or top-2 finish, or a 50% or 60% win rate) for a cut 5 points lower. The clause is checked every season. Missing it costs trust and raises the cut 5 points; if trust falls below 30, the team releases you and you're back to offers from other teams.
 - **Poaching.** Once you're a Veteran, a stronger team, or one from the league above, may try to buy out your contract at the start of a season. Taking it means paying your team a buyout of two of your league's win prizes for each season left, or three times your signing bonus if that's more. Your old team becomes a rival, and beating a rival pays half a win's prize more. Turning the offer down raises your team's trust, and it lapses once you play a match.
 
-The career is saved on your PC (`career.json` in the game's user folder, so it works in the browser version too) and kept apart from online play: story matches earn no weapon XP, don't count in your player stats, and don't use your online loadouts or upgrades. **Retire** in the garage deletes the career (it asks twice). Still to come: clause surprises (sponsor, image and no-trade clauses), going independent, special ammo and more mechs (see the Story Mode design doc).
+**Clause surprises, loyalty and going independent.**
+- **Extra clauses.** About a quarter of offers from other teams carry one, each with a lower cut:
+  - **Sponsor:** a gun maker hands you a gun and pays a bonus every match you carry it (a fifth of a win's prize). Leaving it at home costs a little trust.
+  - **Image:** never lose to a named team. A loss to them costs 10 trust, a win earns 5.
+  - **No-trade:** nobody tries to poach you while it runs.
+- **Loyalty perks.** Each time you re-sign with the same team you unlock one, for as long as you stay: first +10% on the repair share, then 10% off part upgrades, then naming your mech (shown in the garage).
+- **Going independent.** Once you're a Veteran, the offers include going independent: your own outfit in the league you're in, with no team cut and no services, a season at a time. You hire two pilots for each match (Easy, Normal or Hard, at a fee per match that rises with the league), picked on the next-match card.
+
+The career is saved on your PC (`career.json` in the game's user folder, so it works in the browser version too) and kept apart from online play: story matches earn no weapon XP, don't count in your player stats, and don't use your online loadouts or upgrades. **Retire** in the garage deletes the career (it asks twice). Still to come: teammates and events, special ammo and more mechs (see the Story Mode design doc).
 
 ### Map editor
 

@@ -218,9 +218,20 @@ func _last_result(parent: Control, last: Dictionary) -> void:
 		extras.append("%s salvage" % _cr(int(last["salvage"])))
 	if int(last.get("rival_bonus", 0)) > 0:
 		extras.append("a %s rival bonus" % _cr(int(last["rival_bonus"])))
+	if int(last.get("sponsor_bonus", 0)) > 0:
+		extras.append("%s from your sponsor" % _cr(int(last["sponsor_bonus"])))
+	if int(last.get("hire_fee", 0)) > 0:
+		extras.append("less %s for your hired pilots" % _cr(int(last["hire_fee"])))
 	var line := "Prize %s, team cut %s, you earned %s%s.   Your kills %d, deaths %d.   +%d rank points." % [_cr(int(last["prize"])), _cr(int(last["team_cut"])), _cr(int(last["paid"])), " (with %s)" % " and ".join(extras) if not extras.is_empty() else "", int(last.get("kills", 0)), int(last.get("deaths", 0)), int(last.get("rank_points", 0))]
 	if int(last.get("title_bonus", 0)) > 0:
 		line = "League title! The prize includes a %s title bonus. " % _cr(int(last["title_bonus"])) + line
+	if bool(last.get("sponsor_missed", false)):
+		line += "   Your sponsor's gun stayed at home: the team isn't pleased."
+	match str(last.get("image", "")):
+		"broken":
+			line += "   You lost to the team your image clause names: the team isn't pleased."
+		"kept":
+			line += "   You beat the team your image clause names."
 	var text := UiKit.label(line, 13, UiKit.DIM)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(text)
@@ -235,7 +246,10 @@ func _moved_banner(parent: Control) -> void:
 	var mates: Array[String] = []
 	for mate: Dictionary in Career.teammates():
 		mates.append(str(mate["name"]))
-	var text := UiKit.label("You've left %s and signed with %s in the %s. Your new teammates are %s." % [Career.team(str(Career.moved()["from"])).get("name", "?"), Career.my_team().get("name", "?"), Career.league()["name"], " and ".join(mates)], 14)
+	var line := "You've left %s and signed with %s in the %s. Your new teammates are %s." % [Career.team(str(Career.moved()["from"])).get("name", "?"), Career.my_team().get("name", "?"), Career.league()["name"], " and ".join(mates)]
+	if Career.is_independent():
+		line = "You've left %s and gone independent in the %s. Every prize is yours now; pick the pilots you hire for each match on the next-match card." % [Career.team(str(Career.moved()["from"])).get("name", "?"), Career.league()["name"]]
+	var text := UiKit.label(line, 14)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(text)
 
@@ -363,6 +377,20 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	elif stage != "":
 		_pair(grid, "Playoffs", "Prizes are doubled")
 	_pair(grid, "Leaving early", "Forfeit: a loss with no prize")
+	if Career.is_independent():
+		grid.add_child(UiKit.mono("Hired pilots", UiKit.DIM, 10))
+		var hire := OptionButton.new()
+		hire.name = "HireLevel"
+		for entry: Dictionary in Career.hire_options():
+			hire.add_item("%s pilots: %s each" % [str(entry["level"]).capitalize(), _cr(int(entry["fee"]))])
+			hire.set_item_metadata(hire.item_count - 1, entry["level"])
+			if entry["level"] == Career.hire_level():
+				hire.select(hire.item_count - 1)
+		UiKit.style_input(hire)
+		hire.item_selected.connect(func(i: int) -> void:
+			Career.set_hire_level(str(hire.get_item_metadata(i)))
+			render())
+		grid.add_child(hire)
 	_pair(grid, "Your mech", "Condition %d%%: damage carries into the match" % roundi(Career.overall_condition() * 100.0) if Career.overall_condition() < 1.0 else "Like new")
 	UiKit.spacer(box)
 	if not Career.can_play():
@@ -464,7 +492,7 @@ func _league_table(parent: Control) -> void:
 	box.add_child(UiKit.mono("Your contract", UiKit.DIM, 11))
 	var team := Career.my_team()
 	var need := str(Contracts.profile(team).get("need", "any"))
-	var fit := UiKit.label("%s needs %s; your build reads as %s (%s)." % [team.get("name", "Your team"), "any role" if need == "any" else Contracts.role_name(need), Contracts.role_name(Career.role()), Contracts.fit_name(Career.fit_with(Career.my_team_id())).to_lower()], 12, UiKit.DIM)
+	var fit := UiKit.label("Your build reads as %s." % Contracts.role_name(Career.role()) if Career.is_independent() else "%s needs %s; your build reads as %s (%s)." % [team.get("name", "Your team"), "any role" if need == "any" else Contracts.role_name(need), Contracts.role_name(Career.role()), Contracts.fit_name(Career.fit_with(Career.my_team_id())).to_lower()], 12, UiKit.DIM)
 	fit.name = "FitLine"
 	fit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(fit)
@@ -478,7 +506,25 @@ func _league_table(parent: Control) -> void:
 		clause_line.name = "ClauseLine"
 		clause_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(clause_line)
-	for line in Contracts.describe(Career.current()["contract"].get("services", {})):
+	var extra: Dictionary = Career.current()["contract"].get("extra", {})
+	if not extra.is_empty():
+		var extra_line := UiKit.label(Career.extra_text(extra), 12, UiKit.LIME)
+		extra_line.name = "ExtraLine"
+		extra_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(extra_line)
+	var perks: Array[String] = []
+	for perk: Dictionary in Career.loyalty_perks():
+		perks.append(Career.loyalty_text(perk))
+	if not perks.is_empty():
+		var loyal_line := UiKit.label("Loyalty (re-signed %d): %s" % [Career.loyalty(), ", ".join(perks)], 12, UiKit.LIME)
+		loyal_line.name = "LoyaltyLine"
+		loyal_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(loyal_line)
+	if Career.is_independent():
+		var own := UiKit.label("Independent: no cut, no services. Two hired pilots cost %s a match." % _cr(Career.hire_fee()), 12)
+		own.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(own)
+	for line in Contracts.describe(Career.services()) if not Career.is_independent() else []:
 		var item := UiKit.label(line, 12)
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(item)
@@ -507,7 +553,22 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 6)
 	box.add_child(UiKit.mono("Your mech", UiKit.DIM, 11))
-	box.add_child(UiKit.heading("%s Mk I" % _mech_name(mech_id), 24))
+	box.add_child(UiKit.heading(("\"%s\"  " % Career.mech_name() if Career.mech_name() != "" else "") + "%s Mk I" % _mech_name(mech_id), 24))
+	if Career.can_name_mech():
+		var naming := UiKit.hbox(box, 6)
+		var field := LineEdit.new()
+		field.name = "MechName"
+		field.placeholder_text = "Name your mech"
+		field.text = Career.mech_name()
+		field.max_length = 24
+		field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiKit.style_input(field)
+		naming.add_child(field)
+		var save := UiKit.outline_button("Name", func() -> void:
+			Career.set_mech_name(field.text)
+			render())
+		save.name = "SaveMechName"
+		naming.add_child(save)
 	var grid := _grid(box, 2)
 	grid.add_theme_constant_override("h_separation", 12)
 	for slot in Loadout.SLOTS:
@@ -727,7 +788,33 @@ func _render_offers() -> void:
 	scroll.add_child(cards)
 	var offers := Career.offers()
 	for i in offers.size():
-		_offer_card(cards, i, offers[i])
+		if bool(offers[i].get("independent", false)):
+			_independent_strip(i, offers[i])
+		else:
+			_offer_card(cards, i, offers[i])
+	# The strip goes above the cards.
+	var strip := _body.find_child("IndependentStrip", false, false)
+	if strip != null:
+		_body.move_child(strip, 0)
+
+
+## Going independent: a strip above the offers rather than one more card.
+func _independent_strip(index: int, offer: Dictionary) -> void:
+	var panel := UiKit.panel(UiKit.INNER, UiKit.LIME if bool(offer["loyal"]) else UiKit.BORDER, 14)
+	panel.name = "IndependentStrip"
+	_body.add_child(panel)
+	var row := UiKit.hbox(panel, 16)
+	var text := UiKit.label(("Stay independent for another season" if bool(offer["loyal"]) else "Or go independent") + ": no team cut, so every prize is yours, but no services (you pay all your repairs) and you hire two pilots for each match (from %s a match)." % _cr(int(Career.hire_options()[0]["fee"]) * 2), 14)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(text)
+	var go := (UiKit.primary_button if bool(offer["loyal"]) else UiKit.outline_button).call("Stay independent" if bool(offer["loyal"]) else "Go independent", func() -> void:
+		Career.sign(index)
+		render()) as Button
+	go.name = "Sign_%d" % index
+	go.custom_minimum_size = Vector2(220, 0)
+	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(go)
 
 
 func _offer_card(parent: Control, index: int, offer: Dictionary) -> void:
@@ -738,7 +825,7 @@ func _offer_card(parent: Control, index: int, offer: Dictionary) -> void:
 	var panel := UiKit.panel(UiKit.LIME_SOFT if bool(offer["loyal"]) else UiKit.PANEL, UiKit.LIME if offer["fit"] == "perfect" else UiKit.BORDER, 16)
 	panel.custom_minimum_size = Vector2(width + 32, 0)
 	parent.add_child(panel)
-	var box := UiKit.vbox(panel, 6)
+	var box := UiKit.vbox(panel, 4)
 	box.add_child(UiKit.mono(("Re-sign  /  " if bool(offer["loyal"]) else "") + str(league["name"]), UiKit.LIME if Career.league_index(str(offer["league"])) > Career.league_index() else UiKit.DIM, 10))
 	var name := UiKit.heading(str(team.get("name", offer["team"])), 22)
 	name.custom_minimum_size = Vector2(width, 0)
@@ -757,23 +844,46 @@ func _offer_card(parent: Control, index: int, offer: Dictionary) -> void:
 		["Signing bonus", _cr(int(offer["signing_bonus"]))],
 		["Clause", Career.clause_text(offer.get("clause", {})) if not (offer.get("clause", {}) as Dictionary).is_empty() else "None"],
 	]:
+		if (bool(offer.get("independent", false)) and pair[0] != "Length") or pair[1] == "None":
+			continue
 		var line := UiKit.label("%s: %s" % pair, 13)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size = Vector2(width, 0)
+		box.add_child(line)
+	var extras: Array[String] = []
+	if not (offer.get("extra", {}) as Dictionary).is_empty():
+		extras.append(Career.extra_text(offer["extra"]))
+	if bool(offer.get("loyal", false)) and not bool(offer.get("independent", false)):
+		var perk := Career.next_loyalty_perk(str(offer["team"]))
+		if not perk.is_empty():
+			extras.append("Loyalty: re-signing unlocks %s" % Career.loyalty_text(perk))
+	if bool(offer.get("independent", false)):
+		extras.append("No team cut: every prize is yours. No services: you pay all your repairs, and hire two pilots for each match.")
+	for text in extras:
+		var line := UiKit.label(text, 12, UiKit.LIME)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.custom_minimum_size = Vector2(width, 0)
 		box.add_child(line)
 	UiKit.rule(box)
 	box.add_child(UiKit.mono("Services", UiKit.DIM, 10))
-	for text in Contracts.describe(offer["services"]):
+	if (offer["services"] as Dictionary).is_empty():
+		box.add_child(UiKit.label("None", 12, UiKit.DIM))
+	for text in Contracts.describe(offer["services"]) if not (offer["services"] as Dictionary).is_empty() else []:
 		var line := UiKit.label(text, 12)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.custom_minimum_size = Vector2(width, 0)
 		box.add_child(line)
 	UiKit.rule(box)
 	box.add_child(UiKit.mono("Teammates", UiKit.DIM, 10))
-	for mate: Dictionary in Career.teammates_of(str(offer["team"])):
+	if bool(offer.get("independent", false)):
+		box.add_child(UiKit.label("Hired for each match", 13, UiKit.DIM))
+	for mate: Dictionary in Career.teammates_of(str(offer["team"])) if not bool(offer.get("independent", false)) else []:
 		box.add_child(UiKit.label("%s  /  %s" % [mate["name"], _mech_name(str(mate["mech"]))], 13))
 	UiKit.spacer(box)
-	var sign := UiKit.primary_button("Re-sign" if bool(offer["loyal"]) else "Sign with " + str(team.get("name", "")), func() -> void:
+	var label := "Re-sign" if bool(offer["loyal"]) else "Sign with " + str(team.get("name", ""))
+	if bool(offer.get("independent", false)):
+		label = "Stay independent" if bool(offer["loyal"]) else "Go independent"
+	var sign := UiKit.primary_button(label, func() -> void:
 		_notice = ""
 		Career.sign(index)
 		render())

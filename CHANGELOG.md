@@ -2,6 +2,22 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.36.0
+
+- **Story mode: clause surprises, loyalty perks and going independent.**
+  - **Extra clauses.** About a quarter of offers from other teams carry one, each with a lower cut:
+    - **Sponsor:** a gun maker gives you a gun and pays a fifth of a win's prize every match you carry it. Leaving it at home costs a little trust.
+    - **Image:** never lose to a named team in the league. A loss to them costs 10 trust and a win earns 5.
+    - **No-trade:** no poaching offers while it runs.
+  - **Loyalty perks.** Re-signing with the same team unlocks one each time, while you stay with it: +10% repair share, then 10% off part upgrades, then naming your mech in the garage. A re-sign offer shows what it would unlock.
+  - **Going independent.** Once you're a Veteran, the offers screen has a "Go independent" option: your own outfit in your current league, with no team cut, no services and a season at a time.
+    - You hire two pilots for every match, choosing Easy, Normal or Hard on the next-match card.
+    - The fee comes out of each match's prize and rises with the league.
+    - Each season you can stay independent or join a team.
+- The garage's contract section shows any extra clause and loyalty perks. The last match's result shows sponsor bonuses, hire fees and how an image clause went.
+- Careers from 0.35 load as before.
+- Plays online with 0.26.x to 0.35.x: story mode is offline only.
+
 ## 0.35.0
 
 - **Paint your mech.** Pick three colours for each mech: **body**, **trim** and **detail**, from swatches or any custom colour, and **Factory colours** puts the originals back.

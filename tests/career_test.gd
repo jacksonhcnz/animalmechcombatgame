@@ -56,6 +56,8 @@ func _run() -> void:
 	_fresh()
 	await _contract_drama()
 	_fresh()
+	await _step6_rest()
+	_fresh()
 	_old_save()
 	_fresh()
 	await _session()
@@ -401,15 +403,15 @@ func _contracts() -> void:
 		Career.record_result(true, [3, 0], 1, 0)
 	Career.finish_season()
 	var offers := Career.offers()
-	_check(Career.awaiting_offers() and offers.size() == 4, "a Veteran gets 4 offers: your team's and 3 more")
+	_check(Career.awaiting_offers() and offers.size() == 5 and bool(offers[4].get("independent", false)), "a Veteran gets 5 offers: your team's, 3 more, and going independent")
 	var leagues_ok := true
 	var cuts_ok := true
 	var c: Dictionary = Career.table()["contracts"]
-	for i in offers.size():
+	for i in offers.size() - 1:
 		var offer: Dictionary = offers[i]
 		leagues_ok = leagues_ok and Career.league_index(str(offer["league"])) <= Career.league_index() + 1 and Career.league_index(str(offer["league"])) >= Career.league_index()
 		var team := Career.team(str(offer["team"]))
-		var expected := float(team["profile"]["base_cut"]) + float(c["fit_cut"][offer["fit"]]) + float(c["rank_cut"]) * int(Career.rank()["index"]) + (float(c["loyalty_cut"]) if offer["loyal"] else 0.0) - (float(c["clauses"]["cut_off"]) if not (offer["clause"] as Dictionary).is_empty() else 0.0)
+		var expected := float(team["profile"]["base_cut"]) + float(c["fit_cut"][offer["fit"]]) + float(c["rank_cut"]) * int(Career.rank()["index"]) + (float(c["loyalty_cut"]) if offer["loyal"] else 0.0) - (float(c["clauses"]["cut_off"]) if not (offer["clause"] as Dictionary).is_empty() else 0.0) - float(c["extras"].get(str(offer["extra"].get("kind", "")), {}).get("cut_off", 0.0))
 		cuts_ok = cuts_ok and is_equal_approx(float(offer["team_cut"]), snappedf(clampf(expected, float(c["min_cut"]), float(c["max_cut"])), 0.01))
 		cuts_ok = cuts_ok and int(offer["seasons"]) >= 1 and int(offer["seasons"]) <= 3 and offer["fit"] == Career.fit_with(str(offer["team"]))
 	_check(leagues_ok, "from your league and the one above (a Veteran's reach)")
@@ -551,6 +553,121 @@ func _contract_drama() -> void:
 	await process_frame
 	await process_frame
 	_check(hub.find_child("PoachOffer", true, false) == null and "turned" in (hub.find_child("ContractNotice", true, false) as Label).text, "turning it down there")
+	hub.queue_free()
+	await process_frame
+	Career.retire()
+
+
+func _step6_rest() -> void:
+	# Clause surprises.
+	Career.start("Vex", "lion", 91)
+	var found := {}
+	var rng := RandomNumberGenerator.new()
+	for i in 300:
+		rng.seed = i
+		var extra := Career._make_extra("ironhide", "scrap", rng)
+		if extra.get("kind", "") == "sponsor" and ["machine_gun", "shotgun"].has(extra["weapon"]):
+			continue
+		found[str(extra.get("kind", ""))] = extra
+	_check(found.has("sponsor") and found.has("image") and found.has("no_trade") and found.has(""), "offers sometimes carry a sponsor, image or no-trade clause")
+	var sponsor: Dictionary = found["sponsor"]
+	_check(Loadout.options("primary", "lion").has(sponsor["weapon"]) and Career.league_rank(str(Career.shop_entry("weapon", str(sponsor["weapon"]))["league"])) == 0 and int(sponsor["bonus"]) == 200, "a sponsor's gun fits your mech and league, and pays 200 CR a match in the Scrap League")
+	_check(found["image"]["team"] != "ironhide" and Career.league_of(str(found["image"]["team"])) == "scrap", "an image clause names another team in the league")
+	# Signing a sponsor deal hands over the gun; carrying it pays.
+	Career.current()["offers"] = [{"team": Career.my_team_id(), "league": "scrap", "seasons": 3, "team_cut": 0.4, "signing_bonus": 0, "services": {"repair_share": 0.5}, "fit": "perfect", "loyal": false, "clause": {}, "extra": sponsor}]
+	Career.current()["contract"]["seasons_left"] = 0
+	_check(Career.sign(0) == "" and Career.owns("weapon", str(sponsor["weapon"])), "the sponsor hands over its %s" % sponsor["weapon"])
+	var result := Career.record_result(true, [3, 0], 0, 0)
+	_check(result.get("sponsor_missed", false) and Career.trust() == 45, "leaving it at home upsets the team (-5 trust)")
+	Career.set_loadout({"primary": sponsor["weapon"], "secondary": "shotgun", "equipment": "none", "perk": "none"})
+	result = Career.record_result(true, [3, 0], 0, 0)
+	_check(int(result.get("sponsor_bonus", 0)) == 200 and int(result["paid"]) == 800, "carrying it pays the sponsor's bonus")
+	# The image clause.
+	var target := str(Career.next_fixture()["opponent"])
+	Career.current()["contract"]["extra"] = {"kind": "image", "team": target}
+	var before := Career.trust()
+	result = Career.record_result(false, [0, 3], 0, 0)
+	_check(result.get("image", "") == "broken" and Career.trust() == before - 10, "losing to the named team costs 10 trust")
+	# The no-trade clause.
+	Career.current()["contract"]["extra"] = {"kind": "no_trade"}
+	Career.current()["rank_points"] = 400
+	Career._roll_poach(true)
+	_check(Career.poach().is_empty(), "with a no-trade clause, nobody tries to poach you")
+	Career.current()["contract"]["extra"] = {}
+	Career._roll_poach(true)
+	_check(not Career.poach().is_empty(), "without one, a Legend gets offers")
+	Career.retire()
+	# Loyalty.
+	Career.start("Vex", "lion", 92)
+	_check(Career.loyalty() == 0 and Career.loyalty_perks().is_empty() and Career.next_loyalty_perk()["repair_share"] == 0.1, "no loyalty yet; re-signing would add 10% to the repair share")
+	for times in 3:
+		Career.current()["contract"]["seasons_left"] = 0
+		Career.current()["offers"] = [Career._offer(Career.my_team_id(), true, RandomNumberGenerator.new())]
+		Career.current()["offers"][0]["clause"] = {}
+		Career.sign(0)
+	_check(Career.loyalty() == 3 and Career.loyalty_perks().size() == 3, "re-signing three times: three loyalty perks")
+	_check(is_equal_approx(float(Career.service("repair_share", 0.0)), 0.6) and Career.upgrade_tracks()[0]["price"] == 1350, "a bigger repair share (60%) and 10% off part upgrades")
+	_check(Career.can_name_mech() and Career.set_mech_name("  Old Faithful  ") == "" and Career.mech_name() == "Old Faithful", "and naming your mech")
+	Career.retire()
+	Career.start("Vex", "lion", 93)
+	_check(not Career.can_name_mech() and Career.set_mech_name("Nope") != "", "a new pilot can't name a mech yet")
+	# Going independent.
+	Career.current()["rank_points"] = 70
+	Career.current()["contract"]["seasons_left"] = 1
+	_win_season()
+	var own := -1
+	for i in Career.offers().size():
+		if Career.offers()[i].get("independent", false):
+			own = i
+	_check(own >= 0, "a Veteran can go independent")
+	var league_before := str(Career.current()["league"])
+	var size_before := Career.league_size()
+	_check(Career.sign(own) == "" and Career.is_independent() and Career.my_team()["name"] == "Vex Independent", "going independent: your own outfit")
+	_check(Career.current()["league"] == league_before and Career.league_size() == size_before + 1 and Career.league_of("cinder_valley") != "", "in the same league, alongside your old team")
+	_check(float(Career.current()["contract"]["team_cut"]) == 0.0 and Career.services().is_empty() and int(Career.current()["contract"]["seasons_left"]) == 1, "no cut, no services, a season at a time")
+	var mates := Career.teammates()
+	var roster := Career.match_roster(Career.next_fixture())
+	_check(mates.size() == 2 and roster[0]["name"] == mates[0]["name"] and roster[0]["level"] == "normal", "two hired pilots fly with you (Normal by default)")
+	Career.set_hire_level("hard")
+	var fee := Career.hire_fee()
+	_check(fee == 2 * int(round(3000 * 0.35)) and Career.match_roster(Career.next_fixture())[0]["level"] == "hard", "hard pilots cost %d CR a match for two" % fee)
+	var credits := int(Career.current()["credits"])
+	result = Career.record_result(true, [3, 0], 0, 0)
+	_check(int(result["team_cut"]) == 0 and int(result["paid"]) == 3000 - fee and int(Career.current()["credits"]) == credits + 3000 - fee, "a win's whole prize is yours, less the pilots' fee")
+	_check(Career.teammates()[0]["name"] != mates[0]["name"] or Career.teammates()[1]["name"] != mates[1]["name"], "and the next match hires different pilots")
+	while not Career.season_over():
+		Career.record_result(true, [3, 0], 0, 0)
+	Career.finish_season()
+	var stay := -1
+	var other := -1
+	for i in Career.offers().size():
+		if Career.offers()[i].get("independent", false):
+			stay = i
+		else:
+			other = i
+	_check(Career.awaiting_offers() and stay >= 0 and Career.offers()[stay]["loyal"], "after the season you can stay independent")
+	var joining := str(Career.offers()[other]["team"])
+	Career.sign(other)
+	_check(Career.my_team_id() == joining and Career.league_of("independent") == "", "or join a team, and your outfit is gone")
+	Career.retire()
+	# The hub.
+	Career.start("Vex", "lion", 94)
+	Career.current()["rank_points"] = 70
+	Career.current()["contract"]["seasons_left"] = 1
+	_win_season()
+	var hub: CareerHub = load("res://scenes/career_hub.tscn").instantiate()
+	root.add_child(hub)
+	await process_frame
+	await process_frame
+	var go: Button = null
+	for i in Career.offers().size():
+		if Career.offers()[i].get("independent", false):
+			go = hub.find_child("Sign_%d" % i, true, false)
+	_check(go != null and go.text == "Go independent", "the offers include going independent")
+	go.pressed.emit()
+	await process_frame
+	await process_frame
+	_check(hub._title.text == "Vex Independent" and hub.find_child("HireLevel", true, false) != null, "your own outfit's garage, hiring pilots for the match")
 	hub.queue_free()
 	await process_frame
 	Career.retire()
