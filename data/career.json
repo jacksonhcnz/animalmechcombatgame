@@ -2045,5 +2045,180 @@
 				"kind": "offer"
 			}
 		]
+	},
+	"ammo": {
+		"types": [
+			{
+				"id": "standard",
+				"name": "Standard",
+				"description": "Normal rounds.",
+				"league": "scrap",
+				"price": 0,
+				"fits": [],
+				"changes": [],
+				"short": "Standard"
+			},
+			{
+				"id": "tracer",
+				"name": "Tracer",
+				"description": "Bright rounds that show their path, with a slightly tighter spread.",
+				"league": "regional",
+				"price": 150,
+				"fits": [
+					"machine_gun",
+					"autocannon",
+					"aa_gun"
+				],
+				"changes": [
+					{
+						"stat": "spread_deg",
+						"mult": 0.8
+					},
+					{
+						"stat": "tracer_color",
+						"set_text": "#ffffff"
+					}
+				],
+				"short": "Tracer"
+			},
+			{
+				"id": "he",
+				"name": "High-explosive",
+				"description": "A small blast on impact, but less damage to the part it hits.",
+				"league": "regional",
+				"price": 300,
+				"fits": [
+					"autocannon",
+					"grenade_launcher",
+					"rocket_pod",
+					"lockon_rockets",
+					"laser_rockets"
+				],
+				"changes": [
+					{
+						"stat": "damage",
+						"mult": 0.8
+					},
+					{
+						"stat": "he",
+						"set": 1
+					}
+				],
+				"short": "HE"
+			},
+			{
+				"id": "ap",
+				"name": "Armour-piercing",
+				"description": "Hits harder, and harder still against heavy armour, with less blast.",
+				"league": "pro",
+				"price": 300,
+				"fits": [
+					"machine_gun",
+					"autocannon",
+					"sniper_cannon"
+				],
+				"changes": [
+					{
+						"stat": "armor_pierce",
+						"set": 1
+					},
+					{
+						"stat": "projectile.splash_damage",
+						"mult": 0.5
+					}
+				],
+				"short": "AP"
+			},
+			{
+				"id": "incendiary",
+				"name": "Incendiary",
+				"description": "Sets the part it hits burning for a few seconds.",
+				"league": "pro",
+				"price": 400,
+				"fits": [
+					"machine_gun",
+					"shotgun",
+					"grenade_launcher"
+				],
+				"changes": [
+					{
+						"stat": "damage",
+						"mult": 0.9
+					},
+					{
+						"stat": "burn_time",
+						"set": 3.0
+					}
+				],
+				"short": "Incendiary"
+			},
+			{
+				"id": "flak",
+				"name": "Flak",
+				"description": "Bursts when it passes close to a flyer.",
+				"league": "pro",
+				"price": 400,
+				"fits": [
+					"aa_gun",
+					"autocannon"
+				],
+				"changes": [
+					{
+						"stat": "damage",
+						"mult": 0.9
+					},
+					{
+						"stat": "flak",
+						"set": 1
+					}
+				],
+				"short": "Flak"
+			},
+			{
+				"id": "emp",
+				"name": "EMP",
+				"description": "Drains the target's boost and jams its lock-ons for a few seconds.",
+				"league": "championship",
+				"price": 700,
+				"fits": [
+					"grenade_launcher",
+					"rocket_pod"
+				],
+				"changes": [
+					{
+						"stat": "damage",
+						"mult": 0.85
+					},
+					{
+						"stat": "emp_time",
+						"set": 3.0
+					}
+				],
+				"short": "EMP"
+			},
+			{
+				"id": "smart",
+				"name": "Smart",
+				"description": "Rockets steer harder toward their target (unguided rockets fly much straighter).",
+				"league": "championship",
+				"price": 600,
+				"fits": [
+					"rocket_pod",
+					"lockon_rockets",
+					"laser_rockets"
+				],
+				"changes": [
+					{
+						"stat": "guidance.turn_deg",
+						"mult": 1.6
+					},
+					{
+						"stat": "smart",
+						"set": 1
+					}
+				],
+				"short": "Smart"
+			}
+		]
 	}
 }

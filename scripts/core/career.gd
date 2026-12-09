@@ -365,6 +365,8 @@ static func match_roster(fixture: Dictionary) -> Array:
 			for key: String in bonus:
 				tuning[key] = float(tuning.get(key, 0.0)) + float(bonus[key])
 			mate_tuned["tuning"] = tuning
+		if not league_ammo(teammate_loadout()).is_empty():
+			mate_tuned["ammo"] = league_ammo(teammate_loadout())
 		roster.append({"name": mate["name"], "mech": mate["mech"], "team": 1, "level": mate_level(mate), "loadout": teammate_loadout(), "upgrades": mate_tuned, "paint": _team_paint(mine),
 			"careful": bool(_personality(mate).get("careful", true)), "order": order_for(str(mate["name"]))})
 	var them := team(str(fixture.get("opponent", "")))
@@ -375,7 +377,7 @@ static func match_roster(fixture: Dictionary) -> Array:
 	if not former.is_empty() and not pilots.is_empty():
 		pilots[0] = former["name"]
 	for i in mechs.size():
-		roster.append({"name": str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1), "mech": mechs[i], "team": 2, "level": team_level(them), "loadout": them.get("loadout", {}), "upgrades": tuned, "paint": _team_paint(them)})
+		roster.append({"name": str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1), "mech": mechs[i], "team": 2, "level": team_level(them), "loadout": them.get("loadout", {}), "upgrades": _with_ammo(tuned, them.get("loadout", {})), "paint": _team_paint(them)})
 	return roster
 
 
@@ -436,6 +438,9 @@ static func record_result(won: bool, rounds: Array, kills: int, deaths: int, for
 	_data["poach"] = {}
 	_apply_extra(result, won, forfeit)
 	_apply_week(result, won, forfeit, wear)
+	# Ammo the team doesn't supply is paid for, used or not.
+	result["ammo_cost"] = ammo_cost()
+	result["paid"] = int(result["paid"]) - int(result["ammo_cost"])
 	_apply_goal(result, won, forfeit)
 	if not forfeit:
 		_grow_chemistry(won)
@@ -1497,7 +1502,102 @@ static func mech_upgrades() -> Dictionary:
 	var levels := upgrade_levels().duplicate()
 	if not (service("tuning", {}) as Dictionary).is_empty():
 		levels["tuning"] = (service("tuning", {}) as Dictionary).duplicate()
+	if not ammo_choice().is_empty():
+		levels["ammo"] = ammo_choice()
 	return levels
+
+
+## --- Special ammo ---
+## Your team supplies the ammo types its league can get (`ammo.types`, each from a league on); any
+## other type that fits your gun can be loaded at your own cost, per match (its `price`, times the
+## league's repair prices). An independent outfit is supplied standard rounds only.
+
+static func ammo_supplied(id: String) -> bool:
+	if id == "standard":
+		return true
+	if is_independent():
+		return false
+	return league_rank(str(SpecialAmmo.type(id).get("league", ""))) <= league_rank(str(_data.get("league", "")))
+
+
+static func ammo_price(id: String) -> int:
+	if ammo_supplied(id):
+		return 0
+	var mult := float(table()["repairs"]["league_mult"].get(str(_data.get("league", "")), 1.0))
+	return int(round(int(SpecialAmmo.type(id).get("price", 0)) * mult))
+
+
+## The ammo loaded in a gun slot ("primary" or "secondary"): standard if it doesn't fit the gun.
+static func ammo_for(slot: String) -> String:
+	_ensure()
+	var id := str((_data.get("ammo", {}) as Dictionary).get(slot, "standard"))
+	return id if SpecialAmmo.fits(id, str(_data.get("loadout", {}).get(slot, ""))) else "standard"
+
+
+## The types that fit a gun slot's gun: [{"id", "name", "supplied", "price"}].
+static func ammo_options(slot: String) -> Array:
+	_ensure()
+	var gun := str(_data.get("loadout", {}).get(slot, ""))
+	var list: Array = []
+	for entry: Dictionary in SpecialAmmo.types():
+		if SpecialAmmo.fits(str(entry["id"]), gun):
+			list.append({"id": str(entry["id"]), "name": str(entry["name"]), "supplied": ammo_supplied(str(entry["id"])), "price": ammo_price(str(entry["id"]))})
+	return list
+
+
+static func set_ammo(slot: String, id: String) -> String:
+	_ensure()
+	if not ["primary", "secondary"].has(slot) or SpecialAmmo.type(id).is_empty():
+		return "There's no such ammo."
+	if not SpecialAmmo.fits(id, str(_data.get("loadout", {}).get(slot, ""))):
+		return "That ammo doesn't fit the gun."
+	if not _data.has("ammo"):
+		_data["ammo"] = {}
+	_data["ammo"][slot] = id
+	save()
+	return ""
+
+
+## The special ammo loaded for the next match: {slot: type}, standard rounds left out.
+static func ammo_choice() -> Dictionary:
+	var choice := {}
+	for slot in ["primary", "secondary"]:
+		if ammo_for(slot) != "standard":
+			choice[slot] = ammo_for(slot)
+	return choice
+
+
+## The ammo a computer-flown mech in your league loads: for each gun, the best type its team is
+## supplied that fits (the latest league's), or none.
+static func league_ammo(loadout: Dictionary) -> Dictionary:
+	var choice := {}
+	var here := league_rank(str(_data.get("league", "")))
+	for slot in ["primary", "secondary"]:
+		var best := ""
+		var best_rank := 0
+		for entry: Dictionary in SpecialAmmo.types():
+			var rank := league_rank(str(entry["league"]))
+			if entry["id"] != "standard" and rank <= here and rank > best_rank and SpecialAmmo.fits(str(entry["id"]), str(loadout.get(slot, ""))):
+				best = str(entry["id"])
+				best_rank = rank
+		if best != "":
+			choice[slot] = best
+	return choice
+
+
+static func _with_ammo(levels: Dictionary, loadout: Dictionary) -> Dictionary:
+	var result := levels.duplicate()
+	if not league_ammo(loadout).is_empty():
+		result["ammo"] = league_ammo(loadout)
+	return result
+
+
+## What the ammo you're not supplied costs you for a match.
+static func ammo_cost() -> int:
+	var total := 0
+	for slot: String in ammo_choice():
+		total += ammo_price(str(ammo_choice()[slot]))
+	return total
 
 
 ## The league a team is in this season.
@@ -2186,6 +2286,7 @@ static func validate() -> Array[String]:
 	var shop: Dictionary = t.get("shop", {})
 	p.append_array(PartUpgrades.validate(t.get("leagues", []), shop.get("leagues", {})))
 	p.append_array(Contracts.validate())
+	p.append_array(SpecialAmmo.validate(t, shop.get("leagues", {})))
 	if not shop.has("items") or not shop.has("leagues") or not (shop.get("sell_back", -1.0) is float):
 		p.append("career.json: shop needs sell_back, leagues and items")
 	else:

@@ -2,6 +2,23 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.40.0
+
+- **Story mode: special ammo.** Each gun in the garage has an ammo picker:
+  - **Tracer:** tighter spread, white tracers. Fits the machine gun, autocannon and AA gun.
+  - **High-explosive:** a small blast on impact, or a wider one on guns that already burst, with less direct damage. Fits the autocannon, grenade launcher and rockets.
+  - **Armour-piercing:** 10% more damage, more against heavy armour, with less blast. Fits the machine gun, autocannon and sniper cannon.
+  - **Incendiary:** sets the part it hits burning for 3 seconds, with a visible flame. Fits the machine gun, shotgun and grenade launcher.
+  - **Flak:** bursts when it passes within 5 m of a flyer. Fits the AA gun and autocannon.
+  - **EMP:** drains the target's boost and jams its lock-ons for 3 seconds. Fits the grenade launcher and rocket pod.
+  - **Smart:** guided rockets turn 60% harder, and unguided rockets fly much straighter. Fits the rockets.
+- **Who supplies what.** Your team supplies the types its league can get: standard in the Scrap League, tracer and high-explosive from the Regional Circuit, armour-piercing, incendiary and flak from the Pro Division, EMP and smart in the Championship.
+  - Any other type that fits your gun is yours to buy per match (from 150 CR in the Scrap League, rising with the league). It comes out of that match's prize.
+  - Independents get standard rounds only.
+- The computer teams load the best ammo their league supplies.
+- Special ammo is story mode only; online play keeps standard rounds.
+- Plays online with 0.26.x to 0.39.x.
+
 ## 0.39.0
 
 - **Story mode: part upgrades show on your mech.** Each level adds parts you can see, on any mech:

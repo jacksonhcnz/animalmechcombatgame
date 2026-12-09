@@ -28,7 +28,8 @@ static func lock_weapon(mech: Mech) -> WeaponState:
 ## one, and is lost when the aim leaves it. Runs where the mech is simulated (server or offline).
 static func update_lock(mech: Mech, delta: float) -> void:
 	var weapon := lock_weapon(mech)
-	if weapon == null or mech.is_dead() or mech.sniping:
+	# An EMP (special ammo) jams lock-ons while it lasts.
+	if weapon == null or mech.is_dead() or mech.sniping or mech.emp_left > 0.0:
 		mech.lock_target = null
 		mech.lock_ratio = 0.0
 		return

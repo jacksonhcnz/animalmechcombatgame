@@ -37,6 +37,11 @@ var penetration: float = 0.0
 var glance: float = 1.0
 ## A proximity fuse: bursts when it passes this close to an enemy mech (0: no fuse).
 var proximity: float = 0.0
+## Special ammo (story mode): the fuse only for flyers (flak), armour piercing, burning, EMP.
+var proximity_air: bool = false
+var armor_pierce: bool = false
+var burn_time: float = 0.0
+var emp_time: float = 0.0
 var _flown: float = 0.0
 ## Guided rockets (see Guidance): the enemy a lock-on rocket chases, or a laser-guided rocket
 ## following its shooter's laser, and how fast either may turn (radians a second).
@@ -90,6 +95,10 @@ static func fire(weapon_def: Dictionary, muzzle: Vector3, aim_point: Vector3, sh
 	p.penetration = float(weapon_def.get("penetration", 0.0))
 	p.glance = float(weapon_def.get("glance_mult", 0.15))
 	p.proximity = float(cfg.get("proximity", 0.0))
+	p.proximity_air = bool(cfg.get("proximity_air", false))
+	p.armor_pierce = float(weapon_def.get("armor_pierce", 0.0)) > 0.0
+	p.burn_time = float(weapon_def.get("burn_time", 0.0))
+	p.emp_time = float(weapon_def.get("emp_time", 0.0))
 	p.shooter = shooter_mech
 	p.weapon_id = str(weapon_def.get("id", ""))
 	p.authoritative = true
@@ -334,6 +343,8 @@ func _enemy_near(point: Vector3) -> bool:
 			continue
 		if shooter != null and is_instance_valid(shooter) and other.team == shooter.team:
 			continue
+		if proximity_air and not (other.is_flying() and not other.landed):
+			continue
 		if other.global_position.distance_to(point) > proximity + 12.0:
 			continue
 		if float(other.nearest_part(point)[1]) < proximity:
@@ -354,7 +365,11 @@ func _impact(collider: Object) -> void:
 			elif knockout:
 				direct.take_knockout(collider.get_meta("part_id"), through_armor(direct, damage_amount, penetration, glance), shooter, weapon_id)
 			else:
-				direct.take_hit(collider.get_meta("part_id"), through_armor(direct, damage_amount, penetration, glance), shooter, weapon_id)
+				var amount := through_armor(direct, damage_amount, penetration, glance)
+				if armor_pierce:
+					amount = SpecialAmmo.pierce(direct, amount)
+				direct.take_hit(collider.get_meta("part_id"), amount, shooter, weapon_id)
+				_special(direct, str(collider.get_meta("part_id")))
 			shooter.note_hit(shot_serial, direct)
 		else:
 			direct = null
@@ -374,9 +389,20 @@ func _blast(direct: Mech) -> void:
 			var distance := float(near[1])
 			if distance < splash_radius:
 				other.take_hit(str(near[0]), through_armor(other, splash_damage * (1.0 - distance / splash_radius), penetration, glance), shooter, weapon_id)
+				_special(other, str(near[0]))
 				if is_instance_valid(shooter):
 					shooter.note_hit(shot_serial, other)
 	_end(splash_radius > 0.0)
+
+
+## Special ammo's after-effects on a mech it hit: fire, an EMP.
+func _special(target: Mech, part_id: String) -> void:
+	if target == null or not is_instance_valid(target) or target.is_dead():
+		return
+	if burn_time > 0.0:
+		target.ignite(part_id, damage_amount * 0.5, burn_time, shooter, weapon_id)
+	if emp_time > 0.0:
+		target.emp(emp_time, shooter)
 
 
 func _end(exploded: bool) -> void:

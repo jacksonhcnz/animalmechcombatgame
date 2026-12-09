@@ -226,6 +226,8 @@ func _last_result(parent: Control, last: Dictionary) -> void:
 		extras.append("a %s challenge bonus" % _cr(int(last["challenge_bonus"])))
 	if int(last.get("goal_bonus", 0)) > 0:
 		extras.append("a %s bonus for your season goal" % _cr(int(last["goal_bonus"])))
+	if int(last.get("ammo_cost", 0)) > 0:
+		extras.append("less %s for ammo" % _cr(int(last["ammo_cost"])))
 	if int(last.get("hire_fee", 0)) > 0:
 		extras.append("less %s for your hired pilots" % _cr(int(last["hire_fee"])))
 	var line := "Prize %s, team cut %s, you earned %s%s.   Your kills %d, deaths %d.   +%d rank points." % [_cr(int(last["prize"])), _cr(int(last["team_cut"])), _cr(int(last["paid"])), " (with %s)" % " and ".join(extras) if not extras.is_empty() else "", int(last.get("kills", 0)), int(last.get("deaths", 0)), int(last.get("rank_points", 0))]
@@ -451,6 +453,13 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	elif stage != "":
 		_pair(grid, "Playoffs", "Prizes are doubled")
 	_pair(grid, "Leaving early", "Forfeit: a loss with no prize")
+	var loaded: Array[String] = []
+	for slot: String in Career.ammo_choice():
+		var id := str(Career.ammo_choice()[slot])
+		loaded.append(str(SpecialAmmo.type(id)["name"]))
+	if not loaded.is_empty():
+		var ammo_line := ", ".join(loaded) + (": %s this match" % _cr(Career.ammo_cost()) if Career.ammo_cost() > 0 else ", from the team")
+		_pair(grid, "Ammo", ammo_line)
 	var w := Career.week()
 	var notes: Array[String] = []
 	if str(w.get("weather", "")) != "":
@@ -687,6 +696,32 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 		UiKit.style_input(pick)
 		pick.item_selected.connect(_pick_gear.bind(slot, pick))
 		grid.add_child(pick)
+	# Special ammo for each gun: the team's, or bought for the match.
+	for slot in ["primary", "secondary"]:
+		var options := Career.ammo_options(slot)
+		if options.size() <= 1:
+			continue
+		grid.add_child(UiKit.mono("Ammo %d" % (1 if slot == "primary" else 2), UiKit.DIM, 10))
+		var ammo := OptionButton.new()
+		ammo.name = "Ammo_%s" % slot
+		ammo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ammo.fit_to_longest_item = false
+		ammo.clip_text = true
+		ammo.custom_minimum_size = Vector2(120, 0)
+		for option: Dictionary in options:
+			var label := str(SpecialAmmo.type(str(option["id"])).get("short", option["name"]))
+			if option["id"] != "standard":
+				label += ": team" if bool(option["supplied"]) else ": %s" % _cr(int(option["price"]))
+			ammo.add_item(label)
+			ammo.set_item_metadata(ammo.item_count - 1, option["id"])
+			ammo.set_item_tooltip(ammo.item_count - 1, "%s: %s" % [option["name"], SpecialAmmo.type(str(option["id"])).get("description", "")])
+			if option["id"] == Career.ammo_for(slot):
+				ammo.select(ammo.item_count - 1)
+		UiKit.style_input(ammo)
+		ammo.item_selected.connect(func(index: int) -> void:
+			Career.set_ammo(slot, str(ammo.get_item_metadata(index)))
+			render())
+		grid.add_child(ammo)
 	var melee := _loadout_lines(mech_id, loadout)
 	for line in melee:
 		if line.begins_with("Built in"):

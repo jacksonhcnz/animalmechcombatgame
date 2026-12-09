@@ -62,6 +62,8 @@ func _run() -> void:
 	_fresh()
 	await _events()
 	_fresh()
+	await _ammo()
+	_fresh()
 	_old_save()
 	_fresh()
 	await _session()
@@ -913,6 +915,86 @@ func _events() -> void:
 	await process_frame
 	await process_frame
 	_check(Career.trust() == trust + 5 and hub.find_child("Event_humble", true, false) == null, "answering it there")
+	hub.queue_free()
+	await process_frame
+	Career.retire()
+
+
+func _ammo() -> void:
+	var mg := GameData.get_entry("weapons", "machine_gun")
+	var tracer := SpecialAmmo.load_into(mg, "tracer")
+	_check(is_equal_approx(float(tracer["spread_deg"]), float(mg["spread_deg"]) * 0.8) and tracer["tracer_color"] == "#ffffff" and mg["tracer_color"] != "#ffffff", "tracer: tighter spread, white tracers (the gun's data unchanged)")
+	var ac := SpecialAmmo.load_into(GameData.get_entry("weapons", "autocannon"), "he")
+	_check(float(ac["projectile"]["splash_radius"]) == 3.0 and is_equal_approx(float(ac["damage"]), 9.0 * 0.8), "high-explosive in an autocannon: a small blast, less direct damage")
+	var gl := SpecialAmmo.load_into(GameData.get_entry("weapons", "grenade_launcher"), "he")
+	_check(is_equal_approx(float(gl["projectile"]["splash_radius"]), 7.0 * 1.3), "and a wider one from a grenade launcher")
+	var aa := SpecialAmmo.load_into(GameData.get_entry("weapons", "aa_gun"), "flak")
+	_check(float(aa["projectile"]["proximity"]) == 5.0 and aa["projectile"]["proximity_air"], "flak: a proximity fuse for flyers")
+	_check(is_equal_approx(float(SpecialAmmo.load_into(GameData.get_entry("weapons", "lockon_rockets"), "smart")["guidance"]["turn_deg"]), 110.0 * 1.6) and is_equal_approx(float(SpecialAmmo.load_into(GameData.get_entry("weapons", "rocket_pod"), "smart")["spread_deg"]), float(GameData.get_entry("weapons", "rocket_pod")["spread_deg"]) * 0.5), "smart rockets turn harder, or fly straighter")
+	_check(not SpecialAmmo.fits("flak", "shotgun") and SpecialAmmo.load_into(GameData.get_entry("weapons", "shotgun"), "flak").get("ammo_type", "") == "", "ammo that doesn't fit a gun isn't loaded")
+	var rules := Ruleset.load_id("practice_match")
+	var lion := Mech.create("lion", rules, {"primary": "machine_gun", "secondary": "shotgun"}, "", {"ammo": {"primary": "incendiary", "secondary": "incendiary"}})
+	var mounts := {}
+	for weapon in lion.weapons:
+		mounts[weapon.slot()] = weapon.def
+	_check(float(mounts["primary"].get("burn_time", 0.0)) == 3.0 and float(mounts["secondary"].get("burn_time", 0.0)) == 3.0, "a mech carries its ammo into the match")
+	_check(is_equal_approx(SpecialAmmo.pierce(lion, 10.0), 10.0 * 1.1 * sqrt(lion.damage.armor())), "armour-piercing hits harder against armour")
+	# Fire and EMP.
+	var target := Mech.create("lion", rules)
+	root.add_child(target)
+	target.global_position = Vector3(6000, 0, 6000)
+	target.team = 2
+	target.ignite("torso", 10.0, 3.0, lion, "machine_gun")
+	target._tick_ammo_effects(0.1)
+	_check(target.damage.part_ratio("torso") < 1.0 and target.burns.has("torso"), "an incendiary hit sets the part burning")
+	for i in 40:
+		target._tick_ammo_effects(0.1)
+	_check(not target.burns.has("torso"), "until it burns out")
+	var flyer := Mech.create("pterodactyl", rules)
+	root.add_child(flyer)
+	flyer.team = 2
+	flyer.emp(3.0, lion)
+	_check(flyer.boost_left == 0.0 and flyer.emp_left == 3.0, "an EMP drains the boost")
+	flyer.lock_target = target
+	Guidance.update_lock(flyer, 0.1)
+	_check(flyer.lock_target == null, "and jams lock-ons")
+	var shot := Projectile.new()
+	shot.proximity = 5.0
+	shot.proximity_air = true
+	shot.shooter = lion
+	root.add_child(shot)
+	_check(not shot._enemy_near(target.global_position + Vector3.UP * 2.0), "flak ignores mechs on the ground")
+	for n in [shot, target, flyer, lion]:
+		n.free()
+	# Supply and cost in a career.
+	Career.start("Vex", "lion", 99)
+	_check(Career.ammo_supplied("standard") and not Career.ammo_supplied("tracer") and Career.ammo_price("tracer") == 150, "the Scrap League's teams supply standard rounds only; tracer is 150 CR a match")
+	var options := Career.ammo_options("primary")
+	_check(options.size() == 4 and options[0]["id"] == "standard", "the machine gun takes standard, tracer, armour-piercing or incendiary")
+	_check(Career.set_ammo("primary", "flak") != "" and Career.set_ammo("primary", "tracer") == "" and Career.ammo_choice() == {"primary": "tracer"}, "load tracer (flak doesn't fit)")
+	_check(Career.mech_upgrades()["ammo"] == {"primary": "tracer"}, "it goes into the match")
+	var result := Career.record_result(true, [3, 0], 0, 0)
+	_check(int(result["ammo_cost"]) == 150 and int(result["paid"]) == 450, "and it's paid for: 150 CR")
+	Career.place_in("regional")
+	_check(Career.ammo_supplied("tracer") and Career.ammo_price("tracer") == 0 and Career.ammo_price("ap") == 750, "a Regional Circuit team supplies tracer; armour-piercing costs 750 CR there")
+	Career.set_loadout({"primary": "autocannon", "secondary": "shotgun", "equipment": "none", "perk": "none"}) if Career.owns("weapon", "autocannon") else null
+	Career.current()["owned"]["weapon"].append("autocannon")
+	Career.set_loadout({"primary": "autocannon", "secondary": "shotgun", "equipment": "none", "perk": "none"})
+	Career.set_ammo("secondary", "incendiary")
+	Career.current()["loadout"]["secondary"] = "machine_gun"
+	_check(Career.ammo_for("secondary") == "incendiary", "ammo stays with a gun that takes it")
+	Career.current()["loadout"]["secondary"] = "rocket_pod"
+	_check(Career.ammo_for("secondary") == "standard", "and drops back to standard for one that doesn't")
+	_check(Career.league_ammo({"primary": "autocannon", "secondary": "grenade_launcher"}) == {"primary": "tracer", "secondary": "he"} and Career.league_ammo({"primary": "shotgun"}).is_empty(), "the Regional Circuit's computer teams load tracer and high-explosive where they fit")
+	var roster := Career.match_roster(Career.next_fixture())
+	_check(roster[3]["upgrades"].has("ammo"), "and take it into the match")
+	# The garage.
+	var hub: CareerHub = load("res://scenes/career_hub.tscn").instantiate()
+	root.add_child(hub)
+	await process_frame
+	await process_frame
+	var pick := hub.find_child("Ammo_primary", true, false) as OptionButton
+	_check(pick != null and pick.item_count == 5, "the garage offers ammo for the autocannon (standard, tracer, high-explosive, armour-piercing, flak)")
 	hub.queue_free()
 	await process_frame
 	Career.retire()

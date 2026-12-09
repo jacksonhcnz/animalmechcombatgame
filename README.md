@@ -183,7 +183,18 @@ An event you don't answer lapses at the next match.
 
 The first three seasons have **season goals**: promotion (a bonus of one and a half wins' prizes), then beating your league's strongest team (a sponsor's bonus of a win's prize), then a bigger team's offer to buy you out. The garage also lists the **career goals**: win the Championship, max every part upgrade, and reach Legend.
 
-The career is saved on your PC (`career.json` in the game's user folder, so it works in the browser version too) and kept apart from online play: story matches earn no weapon XP, don't count in your player stats, and don't use your online loadouts or upgrades. **Retire** in the garage deletes the career (it asks twice). Still to come: special ammo and more mechs (see the Story Mode design doc).
+**Special ammo.** The garage's ammo picker loads each gun with special rounds, for story mode only:
+- **Tracer:** tighter spread and white tracers (machine gun, autocannon, AA gun).
+- **High-explosive:** a small blast on impact, or a wider one on guns that already burst, with less direct damage (autocannon, grenade launcher, rockets).
+- **Armour-piercing:** hits harder, more so against heavy armour, with less blast (machine gun, autocannon, sniper cannon).
+- **Incendiary:** sets the part it hits burning for 3 seconds (machine gun, shotgun, grenade launcher).
+- **Flak:** bursts when it passes close to a flyer (AA gun, autocannon).
+- **EMP:** drains the target's boost and jams its lock-ons for 3 seconds (grenade launcher, rocket pod).
+- **Smart:** guided rockets turn harder, and unguided ones fly straighter (rockets).
+
+Your team supplies the types its league can get: standard in the Scrap League; tracer and high-explosive from the Regional Circuit; armour-piercing, incendiary and flak from the Pro Division; EMP and smart in the Championship. Any other type that fits your gun costs you per match, at a price that rises with the league. Independents are supplied standard rounds only. The computer teams load the best types their league supplies.
+
+The career is saved on your PC (`career.json` in the game's user folder, so it works in the browser version too) and kept apart from online play: story matches earn no weapon XP, don't count in your player stats, and don't use your online loadouts or upgrades. **Retire** in the garage deletes the career (it asks twice). Still to come: more mechs (hangar bays and second-hand mechs) (see the Story Mode design doc).
 
 ### Map editor
 

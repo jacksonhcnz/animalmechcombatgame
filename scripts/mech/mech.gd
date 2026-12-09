@@ -61,6 +61,11 @@ var weapons: Array[WeaponState] = []
 var team: int = 1
 ## The pilot's name, for the marker over a teammate.
 var pilot_name: String = ""
+## Special ammo's effects on this mech: parts burning ({part: {"dps", "left", "by", "weapon"}}) and
+## seconds left of an EMP (no boost, no lock-ons).
+var burns: Dictionary = {}
+var emp_left: float = 0.0
+var _burn_tick: float = 0.0
 ## Network mode: the mech is a display copy. It does no physics or shooting of its own;
 ## a client moves it from server snapshots and mirrors damage from server events.
 var remote_mode: bool = false
@@ -197,6 +202,9 @@ static func create_remote(mech_id: String, ruleset: Ruleset, paint: String = "",
 
 func setup(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "", upgrades: Dictionary = {}) -> void:
 	def = PartUpgrades.apply(Loadout.apply(GameData.get_entry("mechs", mech_id), loadout), upgrades)
+	# Story mode's special ammo, loaded into the guns (SpecialAmmo).
+	if upgrades.get("ammo") is Dictionary:
+		SpecialAmmo.apply(def, upgrades["ammo"])
 	countermeasure_charges = int(def.get("countermeasure", {}).get("charges", 0))
 	# The pilot's paint scheme (PaintScheme): body, trim and detail colours.
 	PaintScheme.apply(def, paint)
@@ -320,6 +328,77 @@ func take_hit(part_id: String, amount: float, attacker: Mech = null, weapon_id: 
 	return result
 
 
+## Special ammo: sets a part burning (a fresh fire replaces a weaker one) for `seconds`.
+func ignite(part_id: String, dps: float, seconds: float, attacker: Mech, weapon_id: String) -> void:
+	if _dead or (attacker != null and attacker.team == team and not rules.friendly_fire):
+		return
+	var now: Dictionary = burns.get(part_id, {})
+	if not now.is_empty() and float(now["dps"]) > dps:
+		now["left"] = maxf(float(now["left"]), seconds)
+		return
+	burns[part_id] = {"dps": dps, "left": seconds, "by": attacker, "weapon": weapon_id}
+	_show_fire(part_id, true)
+
+
+## Special ammo: an EMP drains the boost and jams lock-ons for `seconds`.
+func emp(seconds: float, attacker: Mech = null) -> void:
+	if _dead or (attacker != null and attacker.team == team and not rules.friendly_fire):
+		return
+	emp_left = maxf(emp_left, seconds)
+	boost_left = 0.0
+	lock_target = null
+	lock_ratio = 0.0
+
+
+## Burning parts take their damage twice a second; the EMP wears off.
+func _tick_ammo_effects(delta: float) -> void:
+	emp_left = maxf(0.0, emp_left - delta)
+	if emp_left > 0.0:
+		boost_left = 0.0
+	if burns.is_empty():
+		return
+	_burn_tick -= delta
+	var step := _burn_tick <= 0.0
+	if step:
+		_burn_tick = 0.5
+	for part_id: String in burns.keys():
+		var burn: Dictionary = burns[part_id]
+		burn["left"] = float(burn["left"]) - delta
+		if step and not _dead:
+			var by: Mech = burn["by"] if is_instance_valid(burn["by"]) else null
+			take_hit(part_id, float(burn["dps"]) * 0.5, by, str(burn["weapon"]))
+		if float(burn["left"]) <= 0.0 or _dead:
+			burns.erase(part_id)
+			_show_fire(part_id, false)
+
+
+## A small flickering flame on a burning part.
+func _show_fire(part_id: String, on: bool) -> void:
+	var holder: Node3D = _part_meshes.get(part_id)
+	if holder == null:
+		return
+	var fire := holder.get_node_or_null("Fire") as MeshInstance3D
+	if not on:
+		if fire != null:
+			fire.queue_free()
+		return
+	if fire != null:
+		return
+	fire = MeshInstance3D.new()
+	fire.name = "Fire"
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.45
+	sphere.height = 0.9
+	fire.mesh = sphere
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(1.0, 0.45, 0.1, 0.8)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fire.material_override = material
+	fire.position = Vector3.UP * 0.5
+	holder.add_child(fire)
+
+
 ## A knockout shot: puts the part it hit out of action in one hit (a head hit knocks the
 ## pilot out). Falls back to `fallback` damage where a knockout does not apply.
 func take_knockout(part_id: String, fallback: float, attacker: Mech = null, weapon_id: String = "") -> Dictionary:
@@ -418,6 +497,7 @@ func _physics_process(delta: float) -> void:
 		return
 	for weapon in weapons:
 		weapon.tick(delta)
+	_tick_ammo_effects(delta)
 	_jump_cooldown = maxf(0.0, _jump_cooldown - delta)
 	if _dead:
 		_fall(delta)
