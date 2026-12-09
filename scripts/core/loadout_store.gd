@@ -7,37 +7,71 @@ extends RefCounted
 const SLOT_COUNT := 4
 const NAME_LENGTH := 20
 
-## Team matches paint the teams red and blue; in individual matches a pilot wears this colour.
-const TEAM_PAINT := {1: "#3a7be0", 2: "#d8443a"}
-const PAINT_CHOICES: Array[String] = ["#e8962a", "#3fae6a", "#8e5bd6", "#e0c43a", "#2ec4c4", "#e0749b", "#9aa3ad", "#f2f2ee"]
+## Swatches offered in the paint pickers.
+const PAINT_CHOICES: Array[String] = ["#e8962a", "#3fae6a", "#8e5bd6", "#e0c43a", "#2ec4c4", "#e0749b", "#9aa3ad", "#f2f2ee", "#d8443a", "#3a7be0", "#2b2f33", "#7a4a26"]
 
 static var path: String = "user://loadouts.json"
-static var paint_path: String = "user://paint.txt"
-static var _paint: String = ""
+## Each mech's paint scheme (PaintScheme), kept in user://paint.json as {mech id: scheme}. The
+## single colour older versions kept in user://paint.txt is every mech's body colour until it's
+## repainted.
+static var paint_path: String = "user://paint.json"
+static var old_paint_path: String = "user://paint.txt"
+static var _paints: Dictionary = {}
+static var _paints_loaded: bool = false
 static var _data: Dictionary = {}
 static var _loaded: bool = false
 
 
 ## Forgets what was read, so the next call reads the file again (used by tests).
 static func reset() -> void:
-	_paint = ""
+	_paints = {}
+	_paints_loaded = false
 	_data = {}
 	_loaded = false
 
 
-## The colour worn in individual matches ("" until one is picked: the mech's own colours).
-static func paint() -> String:
-	if _paint == "" and FileAccess.file_exists(paint_path):
-		var stored := FileAccess.get_file_as_string(paint_path).strip_edges()
-		_paint = stored if Color.html_is_valid(stored) else ""
-	return _paint
+static func _load_paints() -> void:
+	if _paints_loaded:
+		return
+	_paints_loaded = true
+	_paints = {}
+	if FileAccess.file_exists(paint_path):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(paint_path))
+		if parsed is Dictionary:
+			for mech_id in parsed:
+				var scheme := PaintScheme.clean(str(parsed[mech_id]))
+				if scheme != "":
+					_paints[str(mech_id)] = scheme
+	elif FileAccess.file_exists(old_paint_path):
+		var old := PaintScheme.clean(FileAccess.get_file_as_string(old_paint_path).strip_edges())
+		if old != "":
+			for mech_id in GameData.ids("mechs"):
+				_paints[mech_id] = old
 
 
-static func set_paint(hex: String) -> void:
-	_paint = hex if Color.html_is_valid(hex) else ""
+## A mech's paint scheme ("" until it's painted: the mech's own colours).
+static func paint(mech_id: String) -> String:
+	_load_paints()
+	return str(_paints.get(mech_id, ""))
+
+
+## Every mech's scheme ({mech id: scheme}), sent when joining a server so a change of mech
+## mid-match keeps its paint.
+static func paints() -> Dictionary:
+	_load_paints()
+	return _paints.duplicate()
+
+
+static func set_paint(mech_id: String, scheme: String) -> void:
+	_load_paints()
+	scheme = PaintScheme.clean(scheme)
+	if scheme == "":
+		_paints.erase(mech_id)
+	else:
+		_paints[mech_id] = scheme
 	var file := FileAccess.open(paint_path, FileAccess.WRITE)
 	if file != null:
-		file.store_string(_paint)
+		file.store_string(JSON.stringify(_paints, "\t"))
 
 
 static func _ensure() -> void:

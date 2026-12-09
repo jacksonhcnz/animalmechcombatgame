@@ -14,6 +14,7 @@ var _retire_armed: bool = false
 var _shop_open: bool = false
 var _repairs_open: bool = false
 var _upgrades_open: bool = false
+var _paint_open: bool = false
 ## A line about the last thing tried in the shop or garage (bought, sold, too heavy...).
 var _notice: String = ""
 var _contract_notice: String = ""
@@ -55,6 +56,8 @@ func render() -> void:
 		_render_repairs()
 	elif _upgrades_open:
 		_render_upgrades()
+	elif _paint_open:
+		_render_paint()
 	elif Career.awaiting_offers():
 		_render_offers()
 	else:
@@ -571,7 +574,16 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 		_notice = ""
 		render())
 	upgrades.name = "OpenUpgrades"
-	box.add_child(upgrades)
+	upgrades.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var more := UiKit.hbox(box, 8)
+	more.add_child(upgrades)
+	var paint := UiKit.outline_button("Paint", func() -> void:
+		_paint_open = true
+		_notice = ""
+		render())
+	paint.name = "OpenPaint"
+	paint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	more.add_child(paint)
 
 
 func _pick_gear(index: int, slot: String, pick: OptionButton) -> void:
@@ -663,6 +675,38 @@ func _replace(part_id: String, part_name: String) -> void:
 	var problem := Career.replace(part_id)
 	_notice = problem if problem != "" else "%s replaced with a new one." % part_name
 	render()
+
+
+## --- Paint ---
+
+func _render_paint() -> void:
+	var data := Career.current()
+	var mech_id := str(data["mech"])
+	_title.text = "Paint"
+	_subtitle.text = "Your %s's colours: body, trim and detail. They're the same in story mode and online, and the other teams wear their own colours." % _mech_name(mech_id)
+	var back := UiKit.outline_button("Back to the garage", func() -> void:
+		_paint_open = false
+		render())
+	back.name = "ClosePaint"
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_body.add_child(back)
+	var row := UiKit.hbox(_body, 20)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var stage := UiKit.panel(UiKit.INNER, UiKit.BORDER, 8)
+	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(stage)
+	var preview := MechPreview.new()
+	preview.name = "MechPreview"
+	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage.add_child(preview)
+	preview.show_mech(mech_id, data["loadout"], LoadoutStore.paint(mech_id))
+	var side := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 18)
+	side.custom_minimum_size = Vector2(500, 0)
+	row.add_child(side)
+	var panel := PaintPanel.new(mech_id)
+	panel.name = "PaintPanel"
+	panel.changed.connect(func(scheme: String) -> void: preview.show_mech(mech_id, Career.current()["loadout"], scheme))
+	side.add_child(panel)
 
 
 ## --- Contract offers ---

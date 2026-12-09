@@ -2,6 +2,16 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.35.0
+
+- **Paint your mech.** Pick three colours for each mech: **body**, **trim** and **detail**, from swatches or any custom colour, and **Factory colours** puts the originals back.
+  - You can paint on the loadout screen, or with the new **Paint** button in story mode's garage, which has a turning preview of your mech.
+  - Every mech keeps its own scheme, saved on your PC. Your old single colour becomes every mech's body colour.
+  - Other players see your scheme in every match, team matches included.
+- **No more red vs blue.** Team matches no longer paint the teams. Instead, each living teammate has a small lime chevron and their name over their mech, seen through walls and shrinking with distance, so any mech without one is an enemy.
+- Story mode's computer teams wear their own team colours, and your teammates wear your team's.
+- Plays online with 0.26.x to 0.34.x. On a server running an older version, team matches are still red and blue. Older games joining a 0.35 server show every mech in its factory colours.
+
 ## 0.34.0
 
 - **Story mode: trust, clauses, poaching and rivals.**

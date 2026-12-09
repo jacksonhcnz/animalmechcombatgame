@@ -631,6 +631,8 @@ func _session() -> void:
 		teams[slot.team] += 1
 	_check(names.has("Rook Hale") and names.has(roster[4]["name"]) and not names.has("Bot Ash"), "flown by the named pilots, not random bots")
 	_check(teams[1] == 3 and teams[2] == 3, "three a side, you with your teammates")
+	_check(PaintScheme.parse(str(roster[0]["paint"]))["primary"] == Career.my_team()["color"] and PaintScheme.parse(str(roster[3]["paint"]))["primary"] == Career.team(str(fixture["opponent"]))["color"], "each side wears its team's colour")
+	_check(s._paint_for(s._slots[-1]) == roster[0]["paint"], "on its mechs")
 	var me = s._slots[s.my_id]
 	_check(not s._keeps_stats(me) and me.stats.is_empty(), "no online player stats are counted")
 	_check(not me.loadout.has("upgrades"), "online weapon upgrades don't come along")

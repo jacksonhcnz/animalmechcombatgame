@@ -34,6 +34,9 @@ class Slot extends RefCounted:
 	var loadout: Dictionary = {}
 	## The colour worn in individual matches.
 	var paint: String = ""
+	## The pilot's scheme for each of their mechs ({mech id: scheme}), so a change of mech keeps
+	## its own paint; `paint` is the fallback (and what older games send).
+	var paints: Dictionary = {}
 	var team: int = 1
 	var spawn_index: int = 0
 	var mech: Mech
@@ -198,6 +201,7 @@ func start_server(port: int, ruleset_id: String, name_text: String, players: int
 		slot.key_hash = PlayerKey.my_hash()
 		_set_loadout(slot, XpProgress.with_upgrades(_as_dict(local_player.get("loadout", {}))))
 		slot.paint = str(local_player.get("paint", ""))
+		slot.paints = _clean_paints(local_player.get("paints", {}))
 		slot.is_local = true
 		slot.stats = StatsStore.mine()
 		_spawn_mech(slot, slot.spawn_index)
@@ -251,6 +255,7 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 	var loadout := _as_dict(local_player.get("loadout", {}))
 	_set_loadout(me, loadout if career else XpProgress.with_upgrades(loadout))
 	me.paint = str(local_player.get("paint", ""))
+	me.paints = _clean_paints(local_player.get("paints", {}))
 	me.is_local = true
 	me.stats = {} if career else StatsStore.mine()
 	if career:
@@ -270,6 +275,7 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 			# Story-mode pilots pay for their own repairs, so they look after their mechs.
 			bot.pilot.careful = true
 			bot.upgrades = _as_dict(entry.get("upgrades", {}))
+			bot.paint = str(entry.get("paint", ""))
 	var names := ["Ash", "Briar", "Cinder", "Dusk", "Ember"]
 	var mechs := GameData.ids("mechs")
 	var rng := RandomNumberGenerator.new()
@@ -1096,12 +1102,21 @@ func _safest_spawn(slot: Slot) -> int:
 	return best_index
 
 
-## The paint a pilot's mech wears: red or blue by team in a round match, otherwise their own
-## colour ("" keeps the mech's own colours).
+## The paint a pilot's mech wears: their scheme for that mech ("" keeps the mech's own colours).
+## Teams aren't painted: teammates are marked on the HUD instead.
 func _paint_for(slot: Slot) -> String:
-	if _round_mode():
-		return str(LoadoutStore.TEAM_PAINT.get(slot.team, ""))
-	return slot.paint if Color.html_is_valid(slot.paint) else ""
+	return PaintScheme.clean(str(slot.paints.get(slot.mech_id, slot.paint)))
+
+
+## A joining pilot's schemes, tidied: known mechs only, valid schemes only.
+func _clean_paints(raw: Variant) -> Dictionary:
+	var result := {}
+	if raw is Dictionary:
+		for mech_id in raw:
+			var scheme := PaintScheme.clean(str(raw[mech_id]))
+			if scheme != "" and GameData.ids("mechs").has(str(mech_id)):
+				result[str(mech_id)] = scheme
+	return result
 
 
 ## Creates (or re-creates) the real mech for a pilot at a spawn point.
@@ -1131,6 +1146,7 @@ func _spawn_mech(slot: Slot, spawn_index: int) -> void:
 	_remove_mech(slot)
 	var mech := Mech.create(slot.mech_id, rules, slot.loadout, _paint_for(slot), slot.upgrades)
 	mech.team = slot.team
+	mech.pilot_name = slot.pilot_name
 	mech.altitude_limit = Arena.MATCH_ALTITUDE_LIMIT
 	# A map with high ground can let flyers go higher ("altitude_limit" in its data).
 	if rules.map != "field":
@@ -1637,7 +1653,8 @@ func c_hello(info: Dictionary) -> void:
 	slot.stats = StatsStore.clean_record(info.get("stats", {}))
 	_identify(slot, info)
 	_set_loadout(slot, info.get("loadout", {}))
-	slot.paint = str(info.get("paint", "")).left(7)
+	slot.paint = PaintScheme.clean(str(info.get("paint", "")))
+	slot.paints = _clean_paints(info.get("paints", {}))
 	log_event("%s joined in a %s from %s (%d of %d players)" % [slot.pilot_name, slot.mech_id, _address_of(peer), _slots.size(), max_players])
 	_send_xp(slot, [])
 	# A computer pilot gives up its seat (at once in a free-for-all or while waiting; at the next
@@ -1723,7 +1740,8 @@ func hello_info() -> Dictionary:
 		"name": _pilot_name,
 		"mech": _mech_choice,
 		"loadout": _loadout_choice,
-		"paint": LoadoutStore.paint(),
+		"paint": LoadoutStore.paint(_mech_choice),
+		"paints": LoadoutStore.paints(),
 		"stats": StatsStore.mine(),
 		"password": LaunchConfig.join_password,
 	}
@@ -1817,6 +1835,7 @@ func _client_spawn(info: Dictionary) -> void:
 	_client_despawn(peer)
 	var mech := Mech.create_remote(str(info["mech_id"]), rules, str(info.get("paint", "")), info.get("loadout", {}))
 	mech.team = int(info["team"])
+	mech.pilot_name = str(info.get("name", ""))
 	mech.def["noise_mult"] = clampf(float(info.get("noise", 1.0)), 0.1, 1.0)
 	mechs_root.add_child(mech)
 	mech.global_transform = Transform3D(Basis(Vector3.UP, float(info["yaw"])), info["pos"])

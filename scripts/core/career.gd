@@ -346,13 +346,23 @@ static func match_roster(fixture: Dictionary) -> Array:
 	if not (service("tuning", {}) as Dictionary).is_empty():
 		team_tuned["tuning"] = (service("tuning", {}) as Dictionary).duplicate()
 	for mate: Dictionary in teammates():
-		roster.append({"name": mate["name"], "mech": mate["mech"], "team": 1, "level": teammate_level(), "loadout": teammate_loadout(), "upgrades": team_tuned})
+		roster.append({"name": mate["name"], "mech": mate["mech"], "team": 1, "level": teammate_level(), "loadout": teammate_loadout(), "upgrades": team_tuned, "paint": _team_paint(mine)})
 	var them := team(str(fixture.get("opponent", "")))
 	var mechs: Array = them.get("mechs", [])
 	var pilots: Array = them.get("pilots", [])
 	for i in mechs.size():
-		roster.append({"name": str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1), "mech": mechs[i], "team": 2, "level": team_level(them), "loadout": them.get("loadout", {}), "upgrades": tuned})
+		roster.append({"name": str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1), "mech": mechs[i], "team": 2, "level": team_level(them), "loadout": them.get("loadout", {}), "upgrades": tuned, "paint": _team_paint(them)})
 	return roster
+
+
+## A computer team's mechs wear its colour as the body, with a dark trim and a shade of it as
+## detail.
+static func _team_paint(entry: Dictionary) -> String:
+	var hex := str(entry.get("color", ""))
+	if not Color.html_is_valid(hex):
+		return ""
+	var colour := Color.html(hex)
+	return PaintScheme.make({"primary": hex, "accent": "#2b2f33", "dark": "#" + colour.darkened(0.4).to_html(false)})
 
 
 ## What a match pays: the prize for a win or a loss (nothing for a forfeit), the team's cut and

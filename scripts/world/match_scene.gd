@@ -74,7 +74,7 @@ func _ready() -> void:
 		LaunchConfig.SERVER, LaunchConfig.HOST:
 			var local := {}
 			if LaunchConfig.mode == LaunchConfig.HOST:
-				local = {"name": LaunchConfig.player_name, "mech": LaunchConfig.mech_id, "loadout": LaunchConfig.loadout, "paint": LoadoutStore.paint()}
+				local = {"name": LaunchConfig.player_name, "mech": LaunchConfig.mech_id, "loadout": LaunchConfig.loadout, "paint": LoadoutStore.paint(LaunchConfig.mech_id), "paints": LoadoutStore.paints()}
 			session.browser_port = LaunchConfig.browser_game_port()
 			if LaunchConfig.mode == LaunchConfig.SERVER:
 				session.upgrades_enabled = LaunchConfig.weapon_upgrades
@@ -105,7 +105,7 @@ func _ready() -> void:
 					else:
 						session.log_event("Could not open the web page on TCP port %d: is it in use?" % LaunchConfig.web_port)
 		LaunchConfig.PRACTICE:
-			var local := {"name": LaunchConfig.player_name, "mech": LaunchConfig.mech_id, "loadout": LaunchConfig.loadout, "paint": LoadoutStore.paint(), "condition": LaunchConfig.career.get("condition", {}), "upgrades": LaunchConfig.career.get("upgrades", {})}
+			var local := {"name": LaunchConfig.player_name, "mech": LaunchConfig.mech_id, "loadout": LaunchConfig.loadout, "paint": LoadoutStore.paint(LaunchConfig.mech_id), "paints": LoadoutStore.paints(), "condition": LaunchConfig.career.get("condition", {}), "upgrades": LaunchConfig.career.get("upgrades", {})}
 			var error := session.start_offline(LaunchConfig.ruleset_id, local, LaunchConfig.team_size, LaunchConfig.bot_level, LaunchConfig.map, LaunchConfig.career.get("roster", []))
 			if _career():
 				session.team_names = LaunchConfig.career.get("team_names", session.team_names)

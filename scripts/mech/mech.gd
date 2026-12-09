@@ -59,6 +59,8 @@ var damage: DamageModel
 var controls := MechControls.new()
 var weapons: Array[WeaponState] = []
 var team: int = 1
+## The pilot's name, for the marker over a teammate.
+var pilot_name: String = ""
 ## Network mode: the mech is a display copy. It does no physics or shooting of its own;
 ## a client moves it from server snapshots and mirrors damage from server events.
 var remote_mode: bool = false
@@ -196,11 +198,8 @@ static func create_remote(mech_id: String, ruleset: Ruleset, paint: String = "",
 func setup(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "", upgrades: Dictionary = {}) -> void:
 	def = PartUpgrades.apply(Loadout.apply(GameData.get_entry("mechs", mech_id), loadout), upgrades)
 	countermeasure_charges = int(def.get("countermeasure", {}).get("charges", 0))
-	if Color.html_is_valid(paint):
-		# Repaint: the body colour becomes the paint, its shaded tone a darker shade of it.
-		var colour := Color.html(paint)
-		def["palette"]["primary"] = "#" + colour.to_html(false)
-		def["palette"]["dark"] = "#" + colour.darkened(0.35).to_html(false)
+	# The pilot's paint scheme (PaintScheme): body, trim and detail colours.
+	PaintScheme.apply(def, paint)
 	rules = ruleset
 	add_to_group("mechs")
 	name = def.get("name", mech_id)

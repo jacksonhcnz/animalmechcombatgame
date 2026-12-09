@@ -188,7 +188,7 @@ In round-based rulesets the break between rounds lasts 15 s (`NetProtocol.ROUND_
 
 ## Mech colours
 
-In round (team) matches every mech is painted by team: team 1 blue, team 2 red (`LoadoutStore.TEAM_PAINT`). In other matches a mech wears its pilot's own colour, picked on the loadout screen and saved in `user://paint.txt`; the server sends the final colour to every client in the spawn info. Painting replaces the mech palette's `primary` tone and darkens `dark` to match; `accent` stays.
+A mech wears its pilot's paint scheme (`scripts/core/paint_scheme.gd`) in every match, team matches included: three colours, `"#body,#trim,#detail"`, for the palette's `primary`, `accent` and `dark` tones (an empty one keeps the mech's own). Pilots paint each mech on the loadout screen or in story mode's garage, saved per mech in `user://paint.json` (an older single colour in `user://paint.txt` becomes every mech's body colour). A joining pilot sends the scheme of every mech (`paints`) so a change of mech keeps its paint, and the server sends the scheme in the spawn info. The body colour comes first, so older games still read it as a plain colour. In story mode the computer teams wear their team's `color`. Teams aren't painted: the HUD marks each living teammate with a lime chevron and their name over their mech (`scripts/ui/ally_markers.gd`), seen through walls, so an unmarked mech is an enemy.
 
 ## Practice maps
 

@@ -25,6 +25,7 @@ var _message_label: Label
 var _debug_label: Label
 var _bomb_sight: Label
 var _leads: LeadMarkers
+var _allies: AllyMarkers
 var _lock: LockIndicator
 var _minimap: Minimap
 ## Weapon XP: "+100 XP  Autocannon" lines that rise and fade, and the level-up banner.
@@ -75,6 +76,10 @@ func _ready() -> void:
 	_minimap.offset_bottom = 16.0 + map_size
 	_panels.add_child(_minimap)
 
+	# Teammates are marked over their mechs (teams aren't painted).
+	_allies = AllyMarkers.new()
+	_allies.name = "AllyMarkers"
+	add_child(_allies)
 	# The Targeting Computer's lead markers, under the crosshair.
 	_leads = LeadMarkers.new()
 	add_child(_leads)
@@ -240,12 +245,15 @@ func _process(delta: float) -> void:
 	if _leads.visible:
 		_leads.refresh(_mech, get_viewport().get_camera_3d(), _to_hud)
 	_lock.refresh(_mech, get_viewport().get_camera_3d(), _to_hud, delta)
+	_allies.visible = true
+	_allies.refresh(_mech, get_viewport().get_camera_3d(), _to_hud)
 	if Vr.in_cockpit(_mech):
 		# The HUD floats in front of the pilot in VR, so marks placed over the flat view would be in
 		# the wrong places; the headset draws its own aiming ring in the world instead.
 		_crosshair.visible = false
 		_leads.visible = false
 		_lock.visible = false
+		_allies.visible = false
 		_bomb_sight.visible = false
 	var scoped := _mech.sniping and _mech.is_player
 	var rounds := ""

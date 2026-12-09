@@ -18,7 +18,7 @@ func _initialize() -> void:
 
 func _go() -> void:
 	LoadoutStore.path = "user://range_loadout_test.json"
-	LoadoutStore.paint_path = "user://range_loadout_test_paint.txt"
+	LoadoutStore.paint_path = "user://range_loadout_test_paint.json"
 	LoadoutStore.reset()
 	LaunchConfig.mech_id = "lion"
 	var range_scene: Node3D = load("res://scenes/test_range.tscn").instantiate()
