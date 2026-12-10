@@ -70,7 +70,7 @@ concept = {
     "terrain": True,
     "cell": 8,
     "size": [1000, 1000],
-    "ground": {"roll": 5, "wavelength": 80, "seed": 7},
+    "ground": {"roll": 13, "wavelength": 120, "seed": 7},
     "edge": {"width": 70, "height": 60},
     "mesas": mesas,
     "hollows": hollows,

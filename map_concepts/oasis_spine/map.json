@@ -9,8 +9,8 @@
 		1000
 	],
 	"ground": {
-		"roll": 5,
-		"wavelength": 80,
+		"roll": 13,
+		"wavelength": 120,
 		"seed": 7
 	},
 	"edge": {
