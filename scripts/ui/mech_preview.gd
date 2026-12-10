@@ -1,11 +1,16 @@
 class_name MechPreview
 extends SubViewportContainer
-## A mech turning slowly on a stand, in its own little world: for the paint screen.
+## A mech turning slowly on a stand, in its own little world: for the paint screen, and as a
+## silhouette on the main menu.
 
 var _viewport: SubViewport
 var _turntable: Node3D
 var _mech: Mech
 var mech_id: String = ""
+## Draws the mech as one flat colour, a silhouette (for the main menu's story card).
+var silhouette: Color = Color(0, 0, 0, 0)
+## How far back the camera stands, as a share of its usual distance (more: a smaller mech).
+var distance: float = 1.0
 
 
 func _init() -> void:
@@ -47,6 +52,12 @@ func show_mech(mech: String, loadout: Dictionary, scheme: String, upgrades: Dict
 	_mech.collision_layer = 0
 	_mech.collision_mask = 0
 	_turntable.add_child(_mech)
+	if silhouette.a > 0.0:
+		var flat := StandardMaterial3D.new()
+		flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		flat.albedo_color = silhouette
+		for node in _mech.find_children("*", "GeometryInstance3D", true, false):
+			(node as GeometryInstance3D).material_override = flat
 	var collider: Dictionary = _mech.def.get("collider", {})
 	var size := Vector3(collider.get("size", [4, 4, 6])[0], collider.get("size", [4, 4, 6])[1], collider.get("size", [4, 4, 6])[2])
 	var center := Vector3(collider.get("center", [0, 2, 0])[0], collider.get("center", [0, 2, 0])[1], collider.get("center", [0, 2, 0])[2])
@@ -60,7 +71,7 @@ func show_mech(mech: String, loadout: Dictionary, scheme: String, upgrades: Dict
 		span.z = maxf(span.z, (absf(float(at[2] - center.z)) + float(extent[2]) * 0.5) * 2.0)
 	var reach := maxf(span.length() * 0.6, 4.0)
 	var camera := _viewport.get_node("Camera") as Camera3D
-	camera.position = Vector3(0.0, reach * 0.35, reach * 1.75)
+	camera.position = Vector3(0.0, reach * 0.35, reach * 1.75) * distance
 	camera.look_at(Vector3.ZERO)
 
 

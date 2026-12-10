@@ -76,6 +76,9 @@ func _run() -> void:
 	_fresh()
 	await _hub()
 	_fresh()
+	await _pilots()
+	Career.path = _file
+	Career.reset()
 	print("career_test: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -1304,3 +1307,48 @@ func _clear_scenes() -> void:
 	if current_scene != null:
 		current_scene.queue_free()
 	await process_frame
+
+
+## Several story pilots, each a career of their own, picked on the main menu.
+func _pilots() -> void:
+	var folder := "user://career_test/pilots"
+	DirAccess.make_dir_recursive_absolute(folder)
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	var keep_dir := Career.pilot_dir
+	Career.pilot_dir = folder
+	_check(Career.pilot_paths().is_empty() and Career.new_pilot_path() == folder.path_join("career.json"), "no pilots yet: the first goes in career.json")
+	Career.use_pilot(Career.new_pilot_path())
+	Career.start("Jackson", "lion", 3)
+	Career.use_pilot(Career.new_pilot_path())
+	_check(Career.path == folder.path_join("career_2.json") and not Career.has_career(), "a new pilot gets a file of their own, with no career yet")
+	Career.start("Ava", "pterodactyl", 4)
+	_check(Career.pilot_paths() == [folder.path_join("career.json"), folder.path_join("career_2.json")], "both pilots are listed, oldest first")
+	var first := Career.pilot_summary(folder.path_join("career.json"))
+	_check(first["pilot"] == "Jackson" and first["mech"] == "lion" and str(first["team"]) != "", "a pilot's summary: name, mech and team (%s)" % first)
+	_check(Career.path == folder.path_join("career_2.json") and Career.current()["pilot"] == "Ava", "reading a summary doesn't switch pilots")
+	Career.path = folder.path_join("career.json")
+	Career.reset()
+	Career.restore_pilot()
+	_check(Career.current()["pilot"] == "Ava", "the pilot chosen last is the one you come back to")
+	Career.use_pilot(folder.path_join("career.json"))
+	Career.path = "elsewhere"
+	Career.restore_pilot()
+	_check(Career.path == folder.path_join("career.json"), "and choosing another is remembered")
+	var menu: Control = load("res://scenes/main_menu.tscn").instantiate()
+	root.add_child(menu)
+	await process_frame
+	var pick: OptionButton = menu.find_child("PilotPick", true, false)
+	var picture: MechPreview = menu.find_child("PilotMech", true, false)
+	_check(pick != null and pick.item_count == 3 and pick.get_item_text(0).begins_with("Jackson") and pick.get_item_text(2).contains("New pilot"), "the menu's story card lists both pilots and a new one")
+	_check(picture != null and picture.visible and picture.mech_id == "lion", "with the chosen pilot's mech as a silhouette")
+	pick.select(1)
+	pick.item_selected.emit(1)
+	_check(picture.mech_id == "pterodactyl", "picking another pilot shows their mech")
+	pick.select(2)
+	pick.item_selected.emit(2)
+	_check(not picture.visible and (menu.find_child("StoryMode", true, false) as Button).text == "Start career", "a new pilot has no mech yet, and the button starts a career")
+	_check(menu.find_child("ManageMechs", true, false) != null, "managing mechs is on the multiplayer card")
+	menu.queue_free()
+	await process_frame
+	Career.pilot_dir = keep_dir

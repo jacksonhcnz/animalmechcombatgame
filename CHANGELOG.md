@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.42.0
+
+- **Main menu in three equal sections: Story, Test Range and Multiplayer.**
+  - **Story:** pick your pilot from a drop-down and see their mech as a silhouette, then continue their career. Choose **New pilot** to start another career alongside your others. Each pilot has their own save, and the menu remembers the one you played last. Your existing career is your first pilot.
+  - **Multiplayer:** Manage Mechs (loadouts and paint for the test range and online) has moved here.
+- Online play needs 0.42.0 on both sides.
+
 ## 0.41.0
 
 - **New map: the Dome.** A round arena under a glass dome, built in the map editor and now part of the game. It's in the map list for practice and online, and joins the story-mode season rotation alongside Cliff Falls, Crater Town and Mesa Basin.

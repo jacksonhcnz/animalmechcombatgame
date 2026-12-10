@@ -105,6 +105,87 @@ static func has_career() -> bool:
 	return not _data.is_empty()
 
 
+# ---------------------------------------------------------------- pilots
+
+## Each story pilot is a career of its own: the first in user://career.json, more in
+## user://career_2.json, user://career_3.json and on. The one last chosen is remembered.
+## The folder the pilots' saves are in (tests use their own).
+static var pilot_dir: String = "user://"
+
+
+## The saved pilots' files, oldest first.
+static func pilot_paths() -> Array[String]:
+	var numbered: Array[int] = []
+	var dir := DirAccess.open(pilot_dir)
+	if dir != null:
+		for file in dir.get_files():
+			var middle := file.trim_prefix("career_").trim_suffix(".json")
+			if file.begins_with("career_") and file.ends_with(".json") and middle.is_valid_int():
+				numbered.append(int(middle))
+	numbered.sort()
+	var paths: Array[String] = []
+	if FileAccess.file_exists(_pilot_path(1)):
+		paths.append(_pilot_path(1))
+	for n in numbered:
+		paths.append(_pilot_path(n))
+	return paths
+
+
+static func _pilot_path(n: int) -> String:
+	return pilot_dir.path_join("career.json" if n <= 1 else "career_%d.json" % n)
+
+
+## A free file for a new pilot.
+static func new_pilot_path() -> String:
+	var n := 1
+	while FileAccess.file_exists(_pilot_path(n)):
+		n += 1
+	return _pilot_path(n)
+
+
+## Plays as the pilot saved in `file` (or a new one there), and remembers the choice.
+static func use_pilot(file: String) -> void:
+	path = file
+	reset()
+	var out := FileAccess.open(pilot_dir.path_join("pilot.txt"), FileAccess.WRITE)
+	if out != null:
+		out.store_string(file)
+
+
+## Goes back to the pilot chosen last time, if their save is still there.
+static func restore_pilot() -> void:
+	var choice := pilot_dir.path_join("pilot.txt")
+	if not FileAccess.file_exists(choice):
+		return
+	var file := FileAccess.get_file_as_string(choice).strip_edges()
+	if file != path and pilot_paths().has(file):
+		path = file
+		reset()
+
+
+## What the menu shows of a saved pilot without switching to them:
+## {"pilot", "team", "mech", "loadout", "upgrades"}; empty if the file has no career.
+static func pilot_summary(file: String) -> Dictionary:
+	var keep_path := path
+	var keep_data := _data
+	var keep_loaded := _loaded
+	path = file
+	reset()
+	var summary := {}
+	if has_career():
+		summary = {
+			"pilot": str(_data.get("pilot", "Pilot")),
+			"team": str(my_team().get("name", "")),
+			"mech": str(_data.get("mech", "")),
+			"loadout": (_data.get("loadout", {}) as Dictionary).duplicate(),
+			"upgrades": mech_upgrades(),
+		}
+	path = keep_path
+	_data = keep_data
+	_loaded = keep_loaded
+	return summary
+
+
 ## The save as it stands (read it; change it through the functions here).
 static func current() -> Dictionary:
 	_ensure()

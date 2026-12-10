@@ -1,7 +1,7 @@
 class_name MainMenu
 extends Control
-## The start screen: the offline test range, hosting a match, joining by address, and
-## scanning the local network. The same command-line options as LaunchConfig skip the menu,
+## The start screen: story mode (pick a pilot), the offline test range, and multiplayer (host,
+## join by address, scan the local network, manage mechs). The same command-line options as LaunchConfig skip the menu,
 ## which is how a dedicated server starts.
 
 ## A message to show when the menu opens (for example why a connection ended).
@@ -16,6 +16,11 @@ var _map_pick: OptionButton
 var _status: Label
 var _list: VBoxContainer
 var _scanner: LanDiscovery.Scanner
+var _pilot_pick: OptionButton
+var _silhouette: MechPreview
+var _empty_stage: Label
+var _pilot_line: Label
+var _story_button: Button
 
 
 func _ready() -> void:
@@ -31,6 +36,7 @@ func _ready() -> void:
 		_start_match.call_deferred()
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Career.restore_pilot()
 	_build()
 	_set_status(pending_message)
 	pending_message = ""
@@ -59,7 +65,7 @@ func _build() -> void:
 
 	var cards := UiKit.hbox(column, 22)
 	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_build_loadout_card(cards)
+	_build_story_card(cards)
 	_build_range_card(cards)
 	_build_multiplayer_card(cards)
 
@@ -94,40 +100,89 @@ func _card(parent: Control, stretch: float, step: String, title: String, subtitl
 	var panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 20)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_stretch_ratio = stretch
+	panel.custom_minimum_size = Vector2(0, 0)
+	panel.clip_contents = true
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 10)
 	box.add_child(UiKit.mono(step))
 	box.add_child(UiKit.heading(title, 38))
-	box.add_child(UiKit.label(subtitle, 14, UiKit.DIM))
+	box.add_child(_wrapped(subtitle, 14))
 	return box
 
 
-func _build_loadout_card(parent: Control) -> void:
-	var panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 20)
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.size_flags_stretch_ratio = 1.25
-	parent.add_child(panel)
-	var column := UiKit.vbox(panel, 0)
-	var above := Control.new()
-	above.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(above)
-	var manage := UiKit.primary_button("MANAGE MECHS", func() -> void: get_tree().change_scene_to_file("res://scenes/loadout_menu.tscn"))
-	manage.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(manage)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 14)
-	column.add_child(gap)
-	var story := UiKit.primary_button("STORY MODE", func() -> void: get_tree().change_scene_to_file("res://scenes/career_hub.tscn"))
-	story.name = "StoryMode"
-	story.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(story)
-	var story_note := UiKit.label("Join a team, earn credits, climb the leagues." if not Career.has_career() else "Continue your career with %s." % Career.my_team().get("name", "your team"), 13, UiKit.DIM)
-	story_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	story_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(story_note)
-	var below := Control.new()
-	below.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(below)
+## A dim note that wraps instead of widening its card: the three cards share the width evenly.
+func _wrapped(text: String, font_size: int = 13) -> Label:
+	var note := UiKit.label(text, font_size, UiKit.DIM)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(140, 0)
+	return note
+
+
+func _build_story_card(parent: Control) -> void:
+	var box := _card(parent, 1.0, "01 / Career", "Story", "Join a team, earn credits, climb the leagues.")
+	box.add_child(UiKit.mono("Pilot", UiKit.DIM, 10))
+	_pilot_pick = OptionButton.new()
+	_pilot_pick.name = "PilotPick"
+	_pilot_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pilot_pick.clip_text = true
+	for file in Career.pilot_paths():
+		var summary := Career.pilot_summary(file)
+		if summary.is_empty():
+			continue
+		var team := str(summary["team"])
+		_pilot_pick.add_item(str(summary["pilot"]) + ("  /  " + team if team != "" else ""))
+		_pilot_pick.set_item_metadata(_pilot_pick.item_count - 1, file)
+		if file == Career.path:
+			_pilot_pick.select(_pilot_pick.item_count - 1)
+	_pilot_pick.add_item("+  New pilot")
+	_pilot_pick.set_item_metadata(_pilot_pick.item_count - 1, "")
+	if _pilot_pick.selected < 0 or not Career.has_career():
+		_pilot_pick.select(_pilot_pick.item_count - 1)
+	UiKit.style_input(_pilot_pick)
+	_pilot_pick.item_selected.connect(func(_index: int) -> void: _show_pilot())
+	box.add_child(_pilot_pick)
+	var stage := UiKit.panel(UiKit.INNER, UiKit.BORDER, 0)
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(stage)
+	_silhouette = MechPreview.new()
+	_silhouette.name = "PilotMech"
+	_silhouette.silhouette = UiKit.LIME.darkened(0.15)
+	_silhouette.distance = 1.4  # room for long guns and tails as it turns
+	_silhouette.custom_minimum_size = Vector2(0, 170)
+	_silhouette.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage.add_child(_silhouette)
+	_empty_stage = UiKit.label("A new pilot picks a team and a mech.", 13, UiKit.DIM)
+	_empty_stage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_empty_stage.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_empty_stage.custom_minimum_size = Vector2(200, 0)
+	stage.add_child(_empty_stage)
+	_pilot_line = UiKit.mono("", UiKit.LIME)
+	box.add_child(_pilot_line)
+	_story_button = UiKit.primary_button("Continue career", _on_story)
+	_story_button.name = "StoryMode"
+	box.add_child(_story_button)
+	_show_pilot()
+
+
+## The chosen pilot: their mech as a silhouette, and what the button will do.
+func _show_pilot() -> void:
+	var file := str(_pilot_pick.get_item_metadata(_pilot_pick.selected))
+	var summary := Career.pilot_summary(file) if file != "" else {}
+	var has_mech := not summary.is_empty() and GameData.ids("mechs").has(str(summary["mech"]))
+	_silhouette.visible = has_mech
+	_empty_stage.visible = not has_mech
+	if has_mech:
+		_silhouette.show_mech(str(summary["mech"]), summary["loadout"], "", summary["upgrades"])
+		_pilot_line.text = str(GameData.get_entry("mechs", str(summary["mech"])).get("name", summary["mech"])).to_upper()
+	else:
+		_pilot_line.text = "NEW CAREER"
+	_story_button.text = "Continue career" if not summary.is_empty() else "Start career"
+
+
+func _on_story() -> void:
+	var file := str(_pilot_pick.get_item_metadata(_pilot_pick.selected))
+	Career.use_pilot(file if file != "" else Career.new_pilot_path())
+	get_tree().change_scene_to_file("res://scenes/career_hub.tscn")
 
 
 func _build_range_card(parent: Control) -> void:
@@ -177,7 +232,7 @@ func _build_range_card(parent: Control) -> void:
 
 
 func _build_multiplayer_card(parent: Control) -> void:
-	var box := _card(parent, 1.8, "03 / Engage", "Multiplayer", "Create a match or find your next opponent.")
+	var box := _card(parent, 1.0, "03 / Engage", "Multiplayer", "Create a match or find your next opponent.")
 	if OS.has_feature("web"):
 		_build_web_multiplayer(box)
 		return
@@ -186,9 +241,9 @@ func _build_multiplayer_card(parent: Control) -> void:
 	var host_text := UiKit.vbox(host_row, 2)
 	host_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	host_text.add_child(UiKit.label("Host a match", 18))
-	host_text.add_child(UiKit.label(_host_summary(), 13, UiKit.DIM))
+	host_text.add_child(_wrapped(_host_summary()))
 	var host := UiKit.primary_button("Host", _on_host)
-	host.custom_minimum_size = Vector2(150, 44)
+	host.custom_minimum_size = Vector2(130, 44)
 	host_row.add_child(host)
 	UiKit.rule(box)
 	box.add_child(UiKit.label("Join by address", 18))
@@ -206,24 +261,40 @@ func _build_multiplayer_card(parent: Control) -> void:
 	_password_edit.tooltip_text = "Only for games that need one"
 	_password_edit.secret = true
 	_password_edit.max_length = 32
-	_password_edit.custom_minimum_size = Vector2(140, 0)
+	_password_edit.custom_minimum_size = Vector2(110, 0)
 	UiKit.style_input(_password_edit)
 	join_row.add_child(_password_edit)
 	var join := UiKit.outline_button("Join", _on_join)
-	join.custom_minimum_size = Vector2(150, 44)
+	join.custom_minimum_size = Vector2(90, 44)
 	join_row.add_child(join)
 	UiKit.rule(box)
 	var lan_row := UiKit.hbox(box, 10)
 	var lan_text := UiKit.vbox(lan_row, 2)
 	lan_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lan_text.add_child(UiKit.label("Local network", 16))
-	lan_text.add_child(UiKit.label("Find nearby matches on your LAN.", 13, UiKit.DIM))
+	lan_text.add_child(_wrapped("Find nearby matches on your LAN."))
 	var scan := UiKit.outline_button("Scan", _on_scan)
-	scan.custom_minimum_size = Vector2(150, 44)
+	scan.custom_minimum_size = Vector2(130, 44)
 	lan_row.add_child(scan)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 6)
 	box.add_child(_list)
+	_add_manage_mechs(box)
+
+
+## Loadouts and paint for the test range and online (story mode keeps its own).
+func _add_manage_mechs(box: VBoxContainer) -> void:
+	UiKit.spacer(box)
+	UiKit.rule(box)
+	var row := UiKit.hbox(box, 10)
+	var text := UiKit.vbox(row, 2)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_child(UiKit.label("Your mechs", 16))
+	text.add_child(_wrapped("Loadouts and paint for the test range and online."))
+	var manage := UiKit.primary_button("Manage mechs", func() -> void: get_tree().change_scene_to_file("res://scenes/loadout_menu.tscn"))
+	manage.name = "ManageMechs"
+	manage.custom_minimum_size = Vector2(170, 44)
+	row.add_child(manage)
 
 
 ## In a web browser the game came from a game server, so joining it is one button. A browser
@@ -272,6 +343,7 @@ func _build_web_multiplayer(box: VBoxContainer) -> void:
 	_ruleset_pick.set_item_metadata(0, "standard_match")
 	_list = VBoxContainer.new()
 	box.add_child(_list)
+	_add_manage_mechs(box)
 
 
 ## In a web browser: the game server this page was loaded from, as "address:port", or "" outside
