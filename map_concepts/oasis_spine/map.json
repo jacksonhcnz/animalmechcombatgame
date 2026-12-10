@@ -1,0 +1,434 @@
+{
+	"id": "oasis_spine",
+	"name": "Oasis Spine",
+	"notes": "Bases in opposite corners (north-west and south-east), split by a broken rock spine running from the south-west corner to the north-east one. The centre rock holds the middle with a ramp up from each side; two passes cut the spine either side of it; a low hill outpost sits on each team's flank; sunken oases and gullies along the edges hide walkers from the air. Half-turn symmetric through the middle.",
+	"terrain": true,
+	"cell": 8,
+	"size": [
+		1000,
+		1000
+	],
+	"ground": {
+		"roll": 5,
+		"wavelength": 80,
+		"seed": 7
+	},
+	"edge": {
+		"width": 70,
+		"height": 60
+	},
+	"mesas": [
+		{
+			"x": 0,
+			"z": 0,
+			"rx": 85,
+			"rz": 85,
+			"height": 24,
+			"cliff": 16,
+			"ledge": true,
+			"ramps": [
+				{
+					"dir": 315,
+					"length": 75,
+					"width": 28
+				},
+				{
+					"dir": 135,
+					"length": 75,
+					"width": 28
+				}
+			]
+		},
+		{
+			"x": -163,
+			"z": 163,
+			"rx": 55,
+			"rz": 55,
+			"height": 18,
+			"cliff": 16,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 315,
+					"length": 55,
+					"width": 30
+				}
+			]
+		},
+		{
+			"x": -240,
+			"z": 240,
+			"rx": 62,
+			"rz": 62,
+			"height": 24,
+			"cliff": 16,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": -335,
+			"z": 335,
+			"rx": 62,
+			"rz": 62,
+			"height": 32,
+			"cliff": 18,
+			"ledge": true,
+			"ramps": [
+				{
+					"dir": 0,
+					"length": 75,
+					"width": 24
+				}
+			]
+		},
+		{
+			"x": -230,
+			"z": -250,
+			"rx": 34,
+			"rz": 26,
+			"height": 12,
+			"cliff": 10,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 315,
+					"length": 40,
+					"width": 40
+				}
+			]
+		},
+		{
+			"x": 170,
+			"z": -360,
+			"rx": 40,
+			"rz": 32,
+			"height": 10,
+			"cliff": 10,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 90,
+					"length": 40,
+					"width": 40
+				},
+				{
+					"dir": 270,
+					"length": 40,
+					"width": 40
+				}
+			]
+		},
+		{
+			"x": 163,
+			"z": -163,
+			"rx": 55,
+			"rz": 55,
+			"height": 18,
+			"cliff": 16,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 135,
+					"length": 55,
+					"width": 30
+				}
+			]
+		},
+		{
+			"x": 240,
+			"z": -240,
+			"rx": 62,
+			"rz": 62,
+			"height": 24,
+			"cliff": 16,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": 335,
+			"z": -335,
+			"rx": 62,
+			"rz": 62,
+			"height": 32,
+			"cliff": 18,
+			"ledge": true,
+			"ramps": [
+				{
+					"dir": 180,
+					"length": 75,
+					"width": 24
+				}
+			]
+		},
+		{
+			"x": 230,
+			"z": 250,
+			"rx": 34,
+			"rz": 26,
+			"height": 12,
+			"cliff": 10,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 135,
+					"length": 40,
+					"width": 40
+				}
+			]
+		},
+		{
+			"x": -170,
+			"z": 360,
+			"rx": 40,
+			"rz": 32,
+			"height": 10,
+			"cliff": 10,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 270,
+					"length": 40,
+					"width": 40
+				},
+				{
+					"dir": 90,
+					"length": 40,
+					"width": 40
+				}
+			]
+		}
+	],
+	"hollows": [
+		{
+			"at": [
+				-215,
+				95
+			],
+			"radius": 44,
+			"floor_radius": 26,
+			"depth": 6
+		},
+		{
+			"at": [
+				-215,
+				-400
+			],
+			"radius": 44,
+			"floor_radius": 26,
+			"depth": 6
+		},
+		{
+			"at": [
+				215,
+				-95
+			],
+			"radius": 44,
+			"floor_radius": 26,
+			"depth": 6
+		},
+		{
+			"at": [
+				215,
+				400
+			],
+			"radius": 44,
+			"floor_radius": 26,
+			"depth": 6
+		}
+	],
+	"trenches": [
+		{
+			"points": [
+				[
+					-300,
+					-405
+				],
+				[
+					-150,
+					-395
+				],
+				[
+					0,
+					-410
+				],
+				[
+					150,
+					-398
+				],
+				[
+					300,
+					-405
+				]
+			],
+			"width": 18,
+			"shoulder": 14,
+			"depth": 6,
+			"end_depth": 6
+		},
+		{
+			"points": [
+				[
+					-405,
+					-290
+				],
+				[
+					-395,
+					-140
+				],
+				[
+					-410,
+					0
+				],
+				[
+					-398,
+					140
+				]
+			],
+			"width": 18,
+			"shoulder": 14,
+			"depth": 6,
+			"end_depth": 6
+		},
+		{
+			"points": [
+				[
+					300,
+					405
+				],
+				[
+					150,
+					395
+				],
+				[
+					0,
+					410
+				],
+				[
+					-150,
+					398
+				],
+				[
+					-300,
+					405
+				]
+			],
+			"width": 18,
+			"shoulder": 14,
+			"depth": 6,
+			"end_depth": 6
+		},
+		{
+			"points": [
+				[
+					405,
+					290
+				],
+				[
+					395,
+					140
+				],
+				[
+					410,
+					0
+				],
+				[
+					398,
+					-140
+				]
+			],
+			"width": 18,
+			"shoulder": 14,
+			"depth": 6,
+			"end_depth": 6
+		}
+	],
+	"boulders": {
+		"count": 180,
+		"seed": 4207,
+		"size": [
+			4,
+			10
+		],
+		"max_height": 30
+	},
+	"colors": {
+		"floor": [
+			"#d8b878",
+			"#d4b373",
+			"#dcbd7e",
+			"#cfae6d"
+		],
+		"high": [
+			"#b8915a",
+			"#b08955",
+			"#be9860"
+		],
+		"rock": [
+			"#9c7a4c",
+			"#8f6f45",
+			"#a68455",
+			"#86683f"
+		],
+		"high_from": 9
+	},
+	"spawns": {
+		"north": {
+			"facing": "centre",
+			"points": [
+				[
+					-390,
+					-390
+				],
+				[
+					-355,
+					-390
+				],
+				[
+					-320,
+					-390
+				],
+				[
+					-390,
+					-355
+				],
+				[
+					-355,
+					-355
+				],
+				[
+					-320,
+					-355
+				]
+			]
+		},
+		"south": {
+			"facing": "centre",
+			"points": [
+				[
+					390,
+					390
+				],
+				[
+					355,
+					390
+				],
+				[
+					320,
+					390
+				],
+				[
+					390,
+					355
+				],
+				[
+					355,
+					355
+				],
+				[
+					320,
+					355
+				]
+			]
+		}
+	}
+}
