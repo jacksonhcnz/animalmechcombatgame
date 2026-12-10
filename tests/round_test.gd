@@ -31,7 +31,9 @@ func _run() -> void:
 
 
 func _test_maps() -> void:
-	_check(GameData.ids("maps") == ["cliff_falls", "crater_town", "dome", "mesa_basin"], "four maps ship: cliff falls, crater town, the dome and mesa basin (%s)" % [GameData.ids("maps")])
+	# More maps can join (the map-builder skill adds them); these four always ship.
+	var maps := GameData.ids("maps")
+	_check(maps.has("cliff_falls") and maps.has("crater_town") and maps.has("dome") and maps.has("mesa_basin"), "cliff falls, crater town, the dome and mesa basin ship (%s)" % [maps])
 	_check(Ruleset.load_id("standard_match").map == "crater_town", "standard match is played on crater town")
 	_check(Ruleset.load_id("standard_match").best_of == 7 and Ruleset.load_id("standard_match").rounds_to_win() == 4, "standard match is best of 7: first to 4")
 

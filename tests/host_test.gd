@@ -53,7 +53,7 @@ func _settings() -> void:
 	var d := HostSettings.defaults()
 	_check(HostSettings.server_name_for(d, "Vex") == "Vex's Game", "the default name is the pilot's game")
 	_check(d["password"] == "" and d["max_players"] == 6 and d["maps"] == [] and d["best_of"] == 5 and d["round_time"] == 300, "defaults: no password, 6 players, all maps, best of 5, 5 minutes")
-	_check(HostSettings.rotation_maps(d) == HostSettings.all_maps(false) and HostSettings.all_maps(false).size() == 4, "all maps means every built-in map")
+	_check(HostSettings.rotation_maps(d) == HostSettings.all_maps(false) and HostSettings.all_maps(false).size() == GameData.ids("maps").size(), "all maps means every built-in map")
 	var bad := HostSettings.clean({"server_name": "  My\tServer  ", "max_players": 99, "mode": "chaos", "best_of": 4, "round_time": "300", "bots": "yes", "maps": ["crater_town", "crater_town", "nowhere"], "idle_kick": 7, "junk": true})
 	_check(bad["server_name"] == "MyServer" and bad["max_players"] == NetProtocol.MAX_PLAYERS and bad["mode"] == "teams" and bad["best_of"] == 5, "bad values fall back or are kept in range (%s)" % bad)
 	_check(bad["round_time"] == 300 and bad["bots"] == true and bad["idle_kick"] == 300 and not bad.has("junk"), "numbers as text are read; unknown keys dropped")
@@ -226,7 +226,7 @@ func _vote() -> void:
 	var s := h.session
 	s._add_slot(2, "Ann", "lion")
 	_finish(s)
-	_check(s.vote_options.size() == 3 and not s.vote_options.has(s.rules.map), "a vote between the other three maps (%s)" % [s.vote_options])
+	_check(s.vote_options.size() == mini(HostSettings.VOTE_CHOICES, HostSettings.all_maps(false).size() - 1) and not s.vote_options.has(s.rules.map), "a vote between the other maps (%s)" % [s.vote_options])
 	_check(s.result_text.contains("Vote for the next map"), "the result says to vote")
 	var first: String = s.vote_options[0]
 	var second: String = s.vote_options[1]
@@ -354,19 +354,25 @@ func _screen() -> void:
 	await process_frame
 	await process_frame
 	_check(menu.settings == HostSettings.defaults(), "the screen opens on the last settings")
-	_check(menu.map_order().slice(0, 4) == HostSettings.all_maps(false), "every map is in the rotation")
-	menu.set_map("cliff_falls", false)
-	_check(HostSettings.rotation_maps(menu.settings) == ["crater_town", "dome", "mesa_basin"], "a map can be taken out")
-	menu.move_map("mesa_basin", -1)
-	_check(menu.settings["maps"] == ["crater_town", "mesa_basin", "dome"], "and the order changed")
-	menu.set_map("mesa_basin", false)
-	menu.set_map("dome", false)
-	menu.set_map("crater_town", false)
-	_check(menu.settings["maps"] == ["crater_town"], "the last map can't be taken out")
-	menu.set_map("cliff_falls", true)
-	menu.set_map("dome", true)
-	menu.set_map("mesa_basin", true)
-	menu.move_map("cliff_falls", -1)
+	# Worked out from the maps that ship, so adding a map needs no change here.
+	var all := HostSettings.all_maps(false)
+	_check(menu.map_order().slice(0, all.size()) == all, "every map is in the rotation")
+	menu.set_map(all[0], false)
+	_check(HostSettings.rotation_maps(menu.settings) == all.slice(1), "a map can be taken out")
+	var reordered := all.slice(1)
+	menu.move_map(reordered[-1], -1)
+	var moved: String = reordered[-1]
+	reordered[-1] = reordered[-2]
+	reordered[-2] = moved
+	_check(menu.settings["maps"] == reordered, "and the order changed")
+	for id: String in reordered.slice(1):
+		menu.set_map(id, false)
+	menu.set_map(reordered[0], false)
+	_check(menu.settings["maps"] == [reordered[0]], "the last map can't be taken out")
+	menu.set_map(all[0], true)
+	for id: String in all.slice(2):
+		menu.set_map(id, true)
+	menu.move_map(all[0], -1)
 	_check(menu.settings["maps"] == [], "every map in the usual order is stored as all maps (%s)" % [menu.settings["maps"]])
 	menu.settings["mode"] = "ffa"
 	menu._render_rows()
