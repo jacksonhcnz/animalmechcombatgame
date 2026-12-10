@@ -72,6 +72,8 @@ func _draw() -> void:
 	for mark in _marks:
 		var at: Vector2 = mark["at"]
 		var size := 9.0 * float(mark["scale"])
+		if size < 1.0 or not at.is_finite():
+			continue  # too small (or off in the distance) to draw: a chevron that size can't be filled
 		var color := Color(COLOR, float(mark["alpha"]))
 		var chevron := PackedVector2Array([at + Vector2(-size, -size * 1.1), at + Vector2(0, 0), at + Vector2(size, -size * 1.1), at + Vector2(0, -size * 0.45)])
 		draw_colored_polygon(chevron, Color(0, 0, 0, 0.5 * float(mark["alpha"])), PackedVector2Array(), null)

@@ -21,6 +21,7 @@ var damage_amount: float = 0.0
 var splash_radius: float = 0.0
 var splash_damage: float = 0.0
 var shooter: Mech
+
 ## The shooter's shot this belongs to (Mech.begin_shot), so a hit counts for accuracy.
 var shot_serial: int = 0
 ## The weapon that fired it, so a kill earns that weapon its XP.
@@ -140,6 +141,13 @@ static func launch_velocity(from: Vector3, to: Vector3, speed: float, g: float, 
 				angle = floor_angle
 				chosen_speed = needed
 	return (flat.normalized() * cos(angle) + Vector3.UP * sin(angle)) * chosen_speed
+
+
+
+## Who fired this shot, or null if their mech is gone by the time it lands (they left, or the
+## round ended): a freed mech can't be passed on as the attacker.
+func _shooter() -> Mech:
+	return shooter if is_instance_valid(shooter) else null
 
 
 func to_info() -> Dictionary:
@@ -368,7 +376,7 @@ func _impact(collider: Object) -> void:
 				var amount := through_armor(direct, damage_amount, penetration, glance)
 				if armor_pierce:
 					amount = SpecialAmmo.pierce(direct, amount)
-				direct.take_hit(collider.get_meta("part_id"), amount, shooter, weapon_id)
+				direct.take_hit(collider.get_meta("part_id"), amount, _shooter(), weapon_id)
 				_special(direct, str(collider.get_meta("part_id")))
 			shooter.note_hit(shot_serial, direct)
 		else:
@@ -388,7 +396,7 @@ func _blast(direct: Mech) -> void:
 			var near := other.nearest_part(global_position)
 			var distance := float(near[1])
 			if distance < splash_radius:
-				other.take_hit(str(near[0]), through_armor(other, splash_damage * (1.0 - distance / splash_radius), penetration, glance), shooter, weapon_id)
+				other.take_hit(str(near[0]), through_armor(other, splash_damage * (1.0 - distance / splash_radius), penetration, glance), _shooter(), weapon_id)
 				_special(other, str(near[0]))
 				if is_instance_valid(shooter):
 					shooter.note_hit(shot_serial, other)

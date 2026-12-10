@@ -11,9 +11,10 @@ extends Node3D
 static var reopen: String = ""
 
 const CAMERA_MIN := 20.0
-const CAMERA_MAX := 900.0
+const CAMERA_MAX := 2200.0
 const PICK_LAYER := 1 << 19
-const SIZES: Array[int] = [32, 48, 64, 80]
+## The last is as big as Crater Town (1820 m across).
+const SIZES: Array[int] = [32, 48, 64, 80, 228]
 const HELP := "Left click: place (drag to paint)   R / Shift+R: turn   Q / E: layer down / up   X: eraser   M: mirror   F: pick the block under the mouse\nRight drag: orbit   Middle drag or WASD: pan   Wheel: zoom   Ctrl+Z / Ctrl+Y: undo / redo   Ctrl+S: save"
 
 var map_def: Dictionary
@@ -155,21 +156,27 @@ func _draw_grid() -> void:
 	var color := Color(0.86, 0.95, 0.42, 0.55) if layer_index == 0 else Color(0.45, 0.85, 1.0, 0.7)
 	var round := BlockMap.is_round(map_def)
 	var r := BlockMap.radius(map_def)
+	# On a big map every cell's line would blur into a haze from afar: there, every fourth line
+	# (32 m) is drawn clearly and the ones between faintly.
+	var big := maxi(n.x, n.y) > 96
+	var faint := Color(color, color.a * 0.2)
 	for i in n.x + 1:
 		var x := -half.x + i * c
 		var reach := sqrt(maxf(r * r - x * x, 0.0)) if round else half.y
 		if reach > 0.5:
-			lines.surface_set_color(color)
+			var tone := faint if big and i % 4 != 0 else color
+			lines.surface_set_color(tone)
 			lines.surface_add_vertex(Vector3(x, y, -reach))
-			lines.surface_set_color(color)
+			lines.surface_set_color(tone)
 			lines.surface_add_vertex(Vector3(x, y, reach))
 	for k in n.y + 1:
 		var z := -half.y + k * c
 		var reach := sqrt(maxf(r * r - z * z, 0.0)) if round else half.x
 		if reach > 0.5:
-			lines.surface_set_color(color)
+			var tone := faint if big and k % 4 != 0 else color
+			lines.surface_set_color(tone)
 			lines.surface_add_vertex(Vector3(-reach, y, z))
-			lines.surface_set_color(color)
+			lines.surface_set_color(tone)
 			lines.surface_add_vertex(Vector3(reach, y, z))
 	lines.surface_end()
 	_grid_lines.mesh = lines
@@ -754,7 +761,7 @@ func _show_new() -> void:
 	box.add_child(UiKit.mono("Size (cells of 8 m)", UiKit.DIM, 10))
 	var size_pick := OptionButton.new()
 	for s in SIZES:
-		size_pick.add_item("%d × %d  (%d m across)" % [s, s, int(s * BlockMap.cell())])
+		size_pick.add_item("%d × %d  (%d m across%s)" % [s, s, int(s * BlockMap.cell()), ", Crater Town size" if s == SIZES[-1] else ""])
 	size_pick.select(1)
 	UiKit.style_input(size_pick)
 	box.add_child(size_pick)

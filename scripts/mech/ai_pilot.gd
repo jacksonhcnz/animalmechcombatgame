@@ -58,8 +58,6 @@ var _unstick_left: float = 0.0
 var _unstick_turn: float = 1.0
 var _noise := Vector2.ZERO
 var _noise_left: float = 0.0
-## Charged weapons are held for a while and then let go, so each trigger has its own rhythm.
-var _hold: Dictionary = {"primary": 0.0, "secondary": 0.0}
 
 
 ## Switched weapons (blades, shield) whose button was pressed last frame, by mount.
@@ -105,12 +103,25 @@ func think(mech: Mech, enemies: Array[Mech], delta: float) -> void:
 		_noise = Vector2(_rng.randfn(0.0, wobble), _rng.randfn(0.0, wobble))
 		_noise_left = 0.4
 	if mech.is_flying() and mech.landed:
-		# Down on its feet: take off again at once.
-		c.jump = true
+		if _roof_over(mech):
+			# Landed under a deck: taking off would only hit it. Walk out into the open first.
+			_walk(mech, c, delta)
+			c.jump = false
+		else:
+			# Down on its feet: take off again at once.
+			c.jump = true
 	elif mech.is_flying():
 		_fly(mech, c, delta)
 	else:
 		_walk(mech, c, delta)
+
+
+## Whether something solid hangs over a mech (a deck or a gate's beam), low enough to stop a take-off.
+func _roof_over(mech: Mech) -> bool:
+	var from := mech.global_position + Vector3.UP * 1.0
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 14.0)
+	query.exclude = [mech.get_rid()]
+	return not mech.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 func _leader_ok() -> bool:
@@ -474,6 +485,8 @@ func _finish_link(on: Array, from: Vector3, to: Vector3) -> Array[Vector3]:
 func _steer_point(mech: Mech, point: Vector3, delta: float) -> Vector3:
 	if grid == null:
 		return point
+	if grid.levels != null:
+		return _steer_levels(mech, point, delta)
 	var origin := mech.global_position
 	if walkable_line(origin, point):
 		_path.clear()
@@ -495,6 +508,44 @@ func _steer_point(mech: Mech, point: Vector3, delta: float) -> Vector3:
 	var best := _path[0]
 	for i in mini(LOOKAHEAD_NODES, _path.size()):
 		if walkable_line(origin, _path[i]):
+			best = _path[i]
+	return best
+
+
+## The same on a map built in the map editor, which has levels: routes go up and down ramps and
+## across decks, where the flat grid would see only walls.
+func _steer_levels(mech: Mech, point: Vector3, delta: float) -> Vector3:
+	var nav := grid.levels.for_height(float(mech.def.get("collider", {}).get("size", [0, 4.8, 0])[1]))
+	var origin := mech.global_position
+	var under := nav.locate(origin)
+	if under >= 0 and origin.y - nav.spot_y[under] > 2.5:
+		# Up on something no route crosses (the top of a wall, say): step off it, toward the goal.
+		var best_off := nav.spot_position(under)
+		var best_gap := INF
+		for t in nav.links[under]:
+			var gap := nav.spot_position(t).distance_to(point)
+			if gap < best_gap:
+				best_gap = gap
+				best_off = nav.spot_position(t)
+		return best_off
+	if nav.straight(origin, point):
+		_route_failed = false
+		return point
+	_replan_left -= delta
+	# Plan on a clock, never every frame: a pilot that keeps losing and finding a straight way
+	# would otherwise plan again each time.
+	if _replan_left <= 0.0 or (_path.is_empty() and not _route_failed and _replan_left <= REPLAN_TIME * 0.75):
+		_replan_left = REPLAN_TIME * _rng.randf_range(0.8, 1.2)
+		_path = nav.plan(origin, point)
+		_route_failed = _path.is_empty()
+	if _path.is_empty():
+		return point
+	var standing := nav.locate(origin)
+	while _path.size() > 1 and (nav.locate(_path[0]) == standing or Vector2(_path[0].x - origin.x, _path[0].z - origin.z).length() < nav.cell * 0.6 and absf(_path[0].y - origin.y) < LevelNav.STEP * 1.5):
+		_path.pop_front()
+	var best := _path[0]
+	for i in mini(LOOKAHEAD_NODES, _path.size()):
+		if nav.straight(origin, _path[i]):
 			best = _path[i]
 	return best
 
@@ -631,7 +682,9 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 			elif distance < MELEE_REACH:
 				c.fire_melee = true
 			continue
-		if ready and aimed and distance < reach:
+		if _charging(weapon_state, aimed) and ready and distance < reach:
+			_press(c, weapon_state)  # part-cocked: keep holding through a wobble in the aim
+		elif ready and aimed and distance < reach:
 			_pull(c, weapon_state, delta)
 
 
@@ -688,14 +741,26 @@ func _swing_aim(mech: Mech, c: MechControls, wanted_yaw: float, wanted_pitch: fl
 	c.aim_pitch_target = mech.aim_pitch + clampf(wanted_pitch - mech.aim_pitch, -step, step)
 
 
-## Holds a weapon's trigger. A charged weapon is held to charge and then released, in turn.
-func _pull(c: MechControls, weapon: WeaponState, delta: float) -> void:
+## True while a charged weapon is part-cocked, or fully cocked but not yet on target: letting go
+## now would waste the charge (the ion cannon only fires after a full one).
+func _charging(weapon: WeaponState, aimed: bool) -> bool:
+	if not weapon.is_charged() or weapon.charge_time <= 0.0:
+		return false
+	return weapon.charge_time < weapon.charge_max() - 0.001 or not aimed
+
+
+func _press(c: MechControls, weapon: WeaponState) -> void:
+	if weapon.is_two_slot() or weapon.slot() == "primary":
+		c.fire_primary = true
+	else:
+		c.fire_secondary = true
+
+
+## Holds a weapon's trigger. A charged weapon is held until it is fully cocked, then let go.
+func _pull(c: MechControls, weapon: WeaponState, _delta: float) -> void:
 	var key := "primary" if weapon.is_two_slot() or weapon.slot() == "primary" else "secondary"
-	var down := true
-	if weapon.is_charged():
-		var cycle := weapon.charge_max() + 0.4
-		_hold[key] = fmod(float(_hold[key]) + delta, cycle)
-		down = float(_hold[key]) < weapon.charge_max() + 0.05
+	# A charged weapon fires when let go: hold it until it is fully cocked, then let go.
+	var down := not weapon.is_charged() or weapon.charge_time < weapon.charge_max() - 0.001
 	if down:
 		if key == "primary":
 			c.fire_primary = true
@@ -776,5 +841,7 @@ func _fly(mech: Mech, c: MechControls, delta: float) -> void:
 			elif distance < MELEE_REACH:
 				c.fire_melee = true
 			continue
-		if ready and aimed and distance < float(weapon_state.def.get("range", 0.0)) * float(level["fire_range"]):
+		if _charging(weapon_state, aimed) and ready and distance < float(weapon_state.def.get("range", 0.0)) * float(level["fire_range"]):
+			_press(c, weapon_state)  # part-cocked: keep holding through a wobble in the aim
+		elif ready and aimed and distance < float(weapon_state.def.get("range", 0.0)) * float(level["fire_range"]):
 			_pull(c, weapon_state, delta)

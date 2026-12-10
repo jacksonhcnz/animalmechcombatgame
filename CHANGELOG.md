@@ -2,6 +2,22 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.42.2
+
+- **Computer pilots find their way round maps built in the map editor.** On maps with raised decks and ramps, like the Dome, they used to stall against a wall whenever there was no straight line to the other team. Their route finding saw only the ground floor, so every ramp looked like a wall. Now:
+  - Their routes go up and down ramps and across decks and block tops.
+  - They don't try to climb onto a ramp from the side.
+  - A raptor (7.2 m tall) won't try to fit under a gate beam that only a lion can pass under.
+  - A pilot that ends up on top of a wall steps off it.
+  - A pterodactyl that lands under a deck walks out into the open before taking off again.
+- **Computer pilots fire the Ion Cannon.** They used to let go before its 3-second charge was full, which loses the shot. Now they hold it until it's fully charged, even if their aim wobbles.
+- **Map editor: a Crater Town-size option.** New maps can be 228 × 228 cells (1,824 m across), as big as Crater Town. The other sizes are unchanged.
+  - The camera zooms out far enough to see the whole map.
+  - On maps that big, every fourth grid line (32 m) is drawn clearly and the ones between faintly, so the grid doesn't blur into a haze from afar.
+- Fixed: an error when a shot landed after the mech that fired it had left the match.
+- Fixed: an error drawing the marker over a far-off teammate.
+- Online play needs 0.42.2 on both sides.
+
 ## 0.42.1
 
 - **Story card:** the chosen pilot's mech now stands still, side on, in its own paint colours, instead of turning as a silhouette.

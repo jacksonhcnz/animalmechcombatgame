@@ -139,6 +139,54 @@ func _world(id: String) -> void:
 	_check(BlockMap.dome_height(round) > 90.0 and float(round["altitude_limit"]) < BlockMap.dome_height(round), "a round map's flyers stay under its dome")
 	_check(not BlockMap.fits(round, ["cube", 0, 0, 0, 0]) and BlockMap.fits(round, ["cube", 24, 0, 24, 0]), "a round map has no floor in its corners")
 	holder.queue_free()
+	# The biggest size is as big as Crater Town, and builds.
+	var biggest: int = MapEditor.SIZES[-1]
+	var huge := BlockMap.new_map("custom_huge_check", "Huge", biggest, "square")
+	_check(absf(biggest * BlockMap.cell() - float(GameData.get_entry("maps", "crater_town")["size"][0])) < 2.0 * BlockMap.cell(), "the largest editor map is Crater Town's size (%d m)" % int(biggest * BlockMap.cell()))
+	var middle := biggest / 2
+	huge["blocks"] = [["spawn_north", middle, 0, 1, 0], ["spawn_south", middle, 0, biggest - 4, 0], ["container", middle - 20, 0, middle, 1]]
+	BlockMap.finish(huge)
+	_check(BlockMap.validate(huge, "huge").is_empty(), "and it passes the game's checks: %s" % [BlockMap.validate(huge, "huge")])
+	var started := Time.get_ticks_msec()
+	var big_holder := Node3D.new()
+	root.add_child(big_holder)
+	BlockMap.build(big_holder, huge)
+	var took := Time.get_ticks_msec() - started
+	_check(took < 5000, "and builds in good time (%d ms)" % took)
+	big_holder.queue_free()
+	_levels()
+
+
+## Computer pilots find their way up ramps onto raised blocks, and never up a ramp's side.
+func _levels() -> void:
+	var def := BlockMap.new_map("custom_levels_check", "Levels", 32, "square")
+	var blocks := []
+	for i in range(10, 13):
+		for k in range(10, 13):
+			blocks.append(["cube", i, 0, k, 0])
+	blocks.append(["ramp", 11, 0, 13, 0])  # two cells along z, its high end against the blocks
+	blocks.append(["gate", 20, 0, 16, 0])  # its opening is 6.2 m high
+	def["blocks"] = blocks
+	var nav := LevelNav.build(def)
+	var floor_at := nav.centre(20 * 32 + 11, 0.0)
+	var top_at := nav.centre(11 * 32 + 11, 4.0)
+	var route := nav.plan(floor_at, top_at)
+	_check(not route.is_empty() and absf(route[-1].y - 4.0) < 0.1, "a route climbs onto the raised blocks (%d points)" % route.size())
+	var by_ramp := false
+	for p in route:
+		if p.y > 0.5 and p.y < 3.5:
+			by_ramp = true
+	_check(by_ramp, "by way of the ramp")
+	var ramp_low := nav.spot_near(14 * 32 + 11, 1.0, 0.5)
+	var beside := nav.spot_near(14 * 32 + 10, 0.0, 0.5)
+	_check(ramp_low >= 0 and beside >= 0 and not nav.links[beside].has(ramp_low), "but not up the side of the ramp")
+	var below_gate := nav.spot_near(15 * 32 + 21, 0.0, 0.5)
+	var past_gate := nav.spot_near(17 * 32 + 21, 0.0, 0.5)
+	var through := nav.plan(nav.spot_position(below_gate), nav.spot_position(past_gate))
+	_check(through.size() <= 3, "a lion walks through a gate (%d points)" % through.size())
+	var tall := nav.for_height(7.2)
+	var round_gate := tall.plan(tall.spot_position(tall.spot_near(15 * 32 + 21, 0.0, 0.5)), tall.spot_position(tall.spot_near(17 * 32 + 21, 0.0, 0.5)))
+	_check(round_gate.size() > 3, "but a raptor, too tall for it, goes round (%d points)" % round_gate.size())
 
 
 ## A practice match on the map: the teams start on their pads, a mech can stand on a deck, and

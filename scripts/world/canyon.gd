@@ -46,6 +46,8 @@ class Grid extends RefCounted:
 	## Ways the grid cannot show, such as switchbacks up a cliff: each {points: Array[Vector3]},
 	## walked from the first point to the last or back.
 	var links: Array = []
+	## Maps built in the map editor: where a walker can go, level by level (ramps, decks, block tops).
+	var levels: LevelNav = null
 
 	func at(i: int, j: int) -> int:
 		if i < 0 or j < 0 or i >= nx or j >= nz:

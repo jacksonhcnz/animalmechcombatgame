@@ -15,7 +15,7 @@ extends RefCounted
 const CATALOG_PATH := "res://data/blocks.json"
 const SHAPES: Array[String] = ["square", "round"]
 const MIN_SIZE := 16
-const MAX_SIZE := 96
+const MAX_SIZE := 228  # 1824 m across: the size of Crater Town
 ## A part standing at least this high off the floor, and starting below a mech's height, blocks
 ## computer pilots walking the floor.
 const NAV_STEP := 1.2
@@ -253,6 +253,7 @@ static func rasterize(map_def: Dictionary) -> Canyon.Grid:
 			for j in range(j0, j1 + 1):
 				for i in range(i0, i1 + 1):
 					grid.raised[j * grid.nx + i] = 1
+	grid.levels = LevelNav.build(map_def)
 	return grid
 
 
