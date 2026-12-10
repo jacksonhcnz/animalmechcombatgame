@@ -1,0 +1,345 @@
+{
+	"id": "river_ford",
+	"name": "River Ford",
+	"notes": "Two hillsides face each other across a green valley. A braided river runs east to west through it, one braid each side of a rocky island hill that blocks the view between the hilltops. A ring of trees marks the battle area. Half-turn symmetric.",
+	"terrain": true,
+	"cell": 8,
+	"size": [
+		1400,
+		1400
+	],
+	"ground": {
+		"roll": 5,
+		"wavelength": 110,
+		"seed": 12
+	},
+	"boundary": {
+		"radius": 540,
+		"warn": 50,
+		"trees": {
+			"spacing": 15,
+			"min_height": 12,
+			"max_height": 20,
+			"seed": 21
+		}
+	},
+	"beyond": "flat",
+	"mesas": [
+		{
+			"x": 0,
+			"z": 0,
+			"rx": 90,
+			"rz": 55,
+			"height": 30,
+			"cliff": 18,
+			"ledge": true,
+			"ramps": [
+				{
+					"dir": 90,
+					"length": 80,
+					"width": 30
+				},
+				{
+					"dir": 270,
+					"length": 80,
+					"width": 30
+				}
+			]
+		},
+		{
+			"x": 0,
+			"z": -390,
+			"rx": 330,
+			"rz": 110,
+			"height": 18,
+			"cliff": 22,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 180,
+					"length": 150,
+					"width": 70
+				}
+			]
+		},
+		{
+			"x": -300,
+			"z": -230,
+			"rx": 40,
+			"rz": 30,
+			"height": 10,
+			"cliff": 12,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 90,
+					"length": 40,
+					"width": 45
+				}
+			]
+		},
+		{
+			"x": 260,
+			"z": -250,
+			"rx": 34,
+			"rz": 28,
+			"height": 8,
+			"cliff": 12,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 225,
+					"length": 40,
+					"width": 45
+				}
+			]
+		},
+		{
+			"x": 0,
+			"z": 390,
+			"rx": 330,
+			"rz": 110,
+			"height": 18,
+			"cliff": 22,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 0,
+					"length": 150,
+					"width": 70
+				}
+			]
+		},
+		{
+			"x": 300,
+			"z": 230,
+			"rx": 40,
+			"rz": 30,
+			"height": 10,
+			"cliff": 12,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 270,
+					"length": 40,
+					"width": 45
+				}
+			]
+		},
+		{
+			"x": -260,
+			"z": 250,
+			"rx": 34,
+			"rz": 28,
+			"height": 8,
+			"cliff": 12,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 45,
+					"length": 40,
+					"width": 45
+				}
+			]
+		}
+	],
+	"rivers": [
+		{
+			"points": [
+				[
+					-1000,
+					-150
+				],
+				[
+					-520,
+					-115
+				],
+				[
+					-260,
+					-140
+				],
+				[
+					0,
+					-115
+				],
+				[
+					260,
+					-95
+				],
+				[
+					520,
+					-135
+				],
+				[
+					1000,
+					-105
+				]
+			],
+			"width": 28,
+			"depth": 3
+		},
+		{
+			"points": [
+				[
+					1000,
+					150
+				],
+				[
+					520,
+					115
+				],
+				[
+					260,
+					140
+				],
+				[
+					0,
+					115
+				],
+				[
+					-260,
+					95
+				],
+				[
+					-520,
+					135
+				],
+				[
+					-1000,
+					105
+				]
+			],
+			"width": 28,
+			"depth": 3
+		},
+		{
+			"points": [
+				[
+					-520,
+					-115
+				],
+				[
+					-390,
+					-40
+				],
+				[
+					-260,
+					30
+				],
+				[
+					-150,
+					80
+				]
+			],
+			"width": 28,
+			"depth": 3
+		},
+		{
+			"points": [
+				[
+					520,
+					115
+				],
+				[
+					390,
+					40
+				],
+				[
+					260,
+					-30
+				],
+				[
+					150,
+					-80
+				]
+			],
+			"width": 28,
+			"depth": 3
+		}
+	],
+	"boulders": {
+		"count": 130,
+		"seed": 77,
+		"size": [
+			4,
+			10
+		],
+		"max_height": 40
+	},
+	"spawns": {
+		"north": {
+			"facing": "south",
+			"points": [
+				[
+					-60,
+					-440
+				],
+				[
+					-20,
+					-440
+				],
+				[
+					20,
+					-440
+				],
+				[
+					60,
+					-440
+				],
+				[
+					-60,
+					-405
+				],
+				[
+					-20,
+					-405
+				],
+				[
+					20,
+					-405
+				],
+				[
+					60,
+					-405
+				]
+			]
+		},
+		"south": {
+			"facing": "north",
+			"points": [
+				[
+					60,
+					440
+				],
+				[
+					20,
+					440
+				],
+				[
+					-20,
+					440
+				],
+				[
+					-60,
+					440
+				],
+				[
+					60,
+					405
+				],
+				[
+					20,
+					405
+				],
+				[
+					-20,
+					405
+				],
+				[
+					-60,
+					405
+				]
+			]
+		}
+	}
+}

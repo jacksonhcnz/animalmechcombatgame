@@ -2,7 +2,7 @@
 
 Made by `tools/concepts.py board`. Statuses: picked (develop next), flagged (later), new, built, rejected.
 
-## New (1)
+## New (5)
 
 ### Alamein Line (`alamein_line`, terrain)
 
@@ -11,6 +11,38 @@ Open desert between a coast railway and a sunken salt-flat flank. Two long low r
 Inspiration: The real El Alamein battlefield, 1942: the coast railway and halt, Ruweisat and Miteirya ridges, minefield trench lines, the Qattara Depression
 
 ![Alamein Line](alamein_line/sketch.png)
+
+### Canyon Fork (`canyon_fork`, terrain)
+
+Each team starts deep in a canyon that splits in two round a high island of rock and joins again at the far end. Fight along the two branches, climb side ramps to the rims and the island for height, or drop back into the canyon to hide from flyers.
+
+Inspiration: Desert slot canyons and forked river gorges
+
+![Canyon Fork](canyon_fork/sketch.png)
+
+### Crossfire Court (`crossfire_court`, blocks)
+
+A compact, four-way symmetric tournament square. An 8 m central block with stairs east and west is the king of the hill, with walled flank lanes either side and low cover to trade shots over.
+
+Inspiration: Symmetric competitive arena shooter layouts
+
+![Crossfire Court](crossfire_court/sketch.png)
+
+### Ring Arena (`ring_arena`, blocks)
+
+A round tournament arena under the dome. A raised square ring walkway, 12 m up, circles a pillbox in the middle, with long stairs up from all four sides and watchtowers east and west for flyers. Fight on the ring, under it, or round the outside.
+
+Inspiration: Symmetric arena maps with a raised central ring
+
+![Ring Arena](ring_arena/sketch.png)
+
+### River Ford (`river_ford`, terrain)
+
+Two hillsides face each other across a green valley with a braided river running through it. A rocky island hill in the middle splits the fords, and a ring of trees marks the battle area. Hold the island or cross wide at the fords.
+
+Inspiration: Highland river valleys, fords and shingle islands
+
+![River Ford](river_ford/sketch.png)
 
 ## Built (1)
 
