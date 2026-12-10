@@ -44,6 +44,11 @@ half = [
     {"x": 170, "z": -360, "rx": 40, "rz": 32, "height": 10, "cliff": 10, "ledge": False,
      "ramps": [ramp(90, 40, 40), ramp(270, 40, 40)]},
 ]
+# Low hummocks in the open ground: cover to move between, with sides gentle enough to walk up
+# anywhere (the slope runs over more than twice their height).
+for x, z, rx, rz, h in [(-60, -200, 30, 26, 7), (-250, -60, 30, 24, 6), (20, -290, 26, 22, 6),
+                        (-320, -160, 24, 28, 7), (-120, -60, 22, 20, 5)]:
+    half.append({"x": x, "z": z, "rx": rx, "rz": rz, "height": h, "cliff": h * 2.3, "ledge": False, "ramps": []})
 mesas = [centre] + half + [turn_mesa(m) for m in half]
 
 # Oases: sunken basins (dry for now; see the concept note).
@@ -54,8 +59,8 @@ for at in oases + turn_points(oases):
 
 # Gullies along the edges, out from each base: shallow enough to walk out of anywhere.
 gullies = [
-    [[-300, -405], [-150, -395], [0, -410], [150, -398], [300, -405]],
-    [[-405, -290], [-395, -140], [-410, 0], [-398, 140]],
+    [[-250, -405], [-150, -395], [0, -410], [150, -398], [300, -405]],
+    [[-405, -250], [-395, -140], [-410, 0], [-398, 140]],
 ]
 trenches = []
 for pts in gullies + [turn_points(g) for g in gullies]:
@@ -75,7 +80,7 @@ concept = {
     "mesas": mesas,
     "hollows": hollows,
     "trenches": trenches,
-    "boulders": {"count": 180, "seed": 4207, "size": [4, 10], "max_height": 30},
+    "boulders": {"count": 240, "seed": 4207, "size": [4, 12], "max_height": 30},
     "colors": {
         "floor": ["#d8b878", "#d4b373", "#dcbd7e", "#cfae6d"],
         "high": ["#b8915a", "#b08955", "#be9860"],
