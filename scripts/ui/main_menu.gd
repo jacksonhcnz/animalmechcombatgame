@@ -17,7 +17,7 @@ var _status: Label
 var _list: VBoxContainer
 var _scanner: LanDiscovery.Scanner
 var _pilot_pick: OptionButton
-var _silhouette: MechPreview
+var _pilot_mech: MechPreview
 var _empty_stage: Label
 var _pilot_line: Label
 var _story_button: Button
@@ -144,13 +144,13 @@ func _build_story_card(parent: Control) -> void:
 	var stage := UiKit.panel(UiKit.INNER, UiKit.BORDER, 0)
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(stage)
-	_silhouette = MechPreview.new()
-	_silhouette.name = "PilotMech"
-	_silhouette.silhouette = UiKit.LIME.darkened(0.15)
-	_silhouette.distance = 1.4  # room for long guns and tails as it turns
-	_silhouette.custom_minimum_size = Vector2(0, 170)
-	_silhouette.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stage.add_child(_silhouette)
+	_pilot_mech = MechPreview.new()
+	_pilot_mech.name = "PilotMech"
+	_pilot_mech.profile = true
+	_pilot_mech.distance = 1.1
+	_pilot_mech.custom_minimum_size = Vector2(0, 170)
+	_pilot_mech.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage.add_child(_pilot_mech)
 	_empty_stage = UiKit.label("A new pilot picks a team and a mech.", 13, UiKit.DIM)
 	_empty_stage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_empty_stage.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -164,15 +164,15 @@ func _build_story_card(parent: Control) -> void:
 	_show_pilot()
 
 
-## The chosen pilot: their mech as a silhouette, and what the button will do.
+## The chosen pilot: their mech side on in its paint, and what the button will do.
 func _show_pilot() -> void:
 	var file := str(_pilot_pick.get_item_metadata(_pilot_pick.selected))
 	var summary := Career.pilot_summary(file) if file != "" else {}
 	var has_mech := not summary.is_empty() and GameData.ids("mechs").has(str(summary["mech"]))
-	_silhouette.visible = has_mech
+	_pilot_mech.visible = has_mech
 	_empty_stage.visible = not has_mech
 	if has_mech:
-		_silhouette.show_mech(str(summary["mech"]), summary["loadout"], "", summary["upgrades"])
+		_pilot_mech.show_mech(str(summary["mech"]), summary["loadout"], LoadoutStore.paint(str(summary["mech"])), summary["upgrades"])
 		_pilot_line.text = str(GameData.get_entry("mechs", str(summary["mech"])).get("name", summary["mech"])).to_upper()
 	else:
 		_pilot_line.text = "NEW CAREER"

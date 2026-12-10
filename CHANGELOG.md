@@ -2,6 +2,11 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.42.1
+
+- **Story card:** the chosen pilot's mech now stands still, side on, in its own paint colours, instead of turning as a silhouette.
+- Online play needs 0.42.1 on both sides.
+
 ## 0.42.0
 
 - **Main menu in three equal sections: Story, Test Range and Multiplayer.**

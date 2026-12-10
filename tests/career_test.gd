@@ -1341,7 +1341,7 @@ func _pilots() -> void:
 	var pick: OptionButton = menu.find_child("PilotPick", true, false)
 	var picture: MechPreview = menu.find_child("PilotMech", true, false)
 	_check(pick != null and pick.item_count == 3 and pick.get_item_text(0).begins_with("Jackson") and pick.get_item_text(2).contains("New pilot"), "the menu's story card lists both pilots and a new one")
-	_check(picture != null and picture.visible and picture.mech_id == "lion", "with the chosen pilot's mech as a silhouette")
+	_check(picture != null and picture.visible and picture.mech_id == "lion" and picture.profile, "with the chosen pilot's mech side on, holding still")
 	pick.select(1)
 	pick.item_selected.emit(1)
 	_check(picture.mech_id == "pterodactyl", "picking another pilot shows their mech")

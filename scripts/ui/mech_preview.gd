@@ -1,14 +1,16 @@
 class_name MechPreview
 extends SubViewportContainer
-## A mech turning slowly on a stand, in its own little world: for the paint screen, and as a
-## silhouette on the main menu.
+## A mech on a stand, in its own little world: turning slowly on the paint screen, side on in
+## its paint on the main menu.
 
 var _viewport: SubViewport
 var _turntable: Node3D
 var _mech: Mech
 var mech_id: String = ""
-## Draws the mech as one flat colour, a silhouette (for the main menu's story card).
+## Draws the mech as one flat colour, a silhouette.
 var silhouette: Color = Color(0, 0, 0, 0)
+## Holds still, side on, instead of turning (for the main menu's story card).
+var profile: bool = false
 ## How far back the camera stands, as a share of its usual distance (more: a smaller mech).
 var distance: float = 1.0
 
@@ -70,8 +72,12 @@ func show_mech(mech: String, loadout: Dictionary, scheme: String, upgrades: Dict
 		span.x = maxf(span.x, (absf(float(at[0])) + float(extent[0]) * 0.5) * 2.0)
 		span.z = maxf(span.z, (absf(float(at[2] - center.z)) + float(extent[2]) * 0.5) * 2.0)
 	var reach := maxf(span.length() * 0.6, 4.0)
+	if profile:  # side on, only its length and height show (not a flyer's wingspan)
+		reach = maxf(Vector2(span.z, span.y).length() * 0.6, 4.0)
 	var camera := _viewport.get_node("Camera") as Camera3D
-	camera.position = Vector3(0.0, reach * 0.35, reach * 1.75) * distance
+	camera.position = Vector3(0.0, reach * (0.12 if profile else 0.35), reach * 1.75) * distance
+	if profile:
+		_turntable.rotation = Vector3(0.0, -PI * 0.5, 0.0)
 	camera.look_at(Vector3.ZERO)
 
 
@@ -80,4 +86,5 @@ func mech() -> Mech:
 
 
 func _process(delta: float) -> void:
-	_turntable.rotate_y(delta * 0.5)
+	if not profile:
+		_turntable.rotate_y(delta * 0.5)
