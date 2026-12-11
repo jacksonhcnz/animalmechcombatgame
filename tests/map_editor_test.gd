@@ -71,6 +71,17 @@ func _floors_and_ruins() -> void:
 				hit = true
 		gap = gap or not hit
 	_check(gap, "a window wall has an open window in its middle")
+	# Ferns are only drawn: computer pilots walk through them; a bush is solid and they go round it.
+	map["floor"] = ["#7d8a6a", "#84916f"]
+	map["blocks"] = [["fern", 4, 0, 4, 0], ["bush", 10, 0, 10, 0]]
+	var grid := BlockMap.rasterize(map)
+	var fern := BlockMap.cell_centre(map, 4, 4)
+	var bush := BlockMap.cell_centre(map, 10, 10)
+	_check(not grid.blocked_at(fern.x, fern.z), "ferns don't block computer pilots")
+	_check(grid.blocked_at(bush.x, bush.z), "a bush blocks computer pilots")
+	var drawn := BlockMap.Geometry.new()
+	BlockMap.add_block(drawn, map, ["fern", 4, 0, 4, 0])
+	_check(not drawn.positions.is_empty() and drawn.faces.is_empty(), "ferns are drawn but have nothing to bump into")
 
 
 ## Builds a small map in the editor and saves it. Returns its id.

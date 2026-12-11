@@ -242,8 +242,8 @@
 		{
 			"id": "fern", "name": "Ferns", "category": "Nature", "size": [1, 1, 1],
 			"parts": [
-				{"shape": "box", "min": [-2.6, 0, -2], "max": [2.2, 0.8, 2.6], "tone": "leaf"},
-				{"shape": "box", "min": [-1.6, 0, -2.8], "max": [2.8, 1.0, 1.2], "tone": "leaf_dark"}
+				{"shape": "box", "min": [-2.6, 0, -2], "max": [2.2, 0.8, 2.6], "tone": "leaf", "solid": false},
+				{"shape": "box", "min": [-1.6, 0, -2.8], "max": [2.8, 1.0, 1.2], "tone": "leaf_dark", "solid": false}
 			]
 		},
 		{
@@ -276,15 +276,15 @@
 		{
 			"id": "vines", "name": "Hanging vines", "category": "Nature", "size": [1, 1, 1],
 			"parts": [
-				{"shape": "box", "min": [-3.8, 0.6, -4], "max": [-2, 4, -3.5], "tone": "vine"},
-				{"shape": "box", "min": [-1.4, 1.8, -4], "max": [0.6, 4, -3.5], "tone": "leaf_dark"},
-				{"shape": "box", "min": [1.2, 0, -4], "max": [3.6, 4, -3.5], "tone": "vine"}
+				{"shape": "box", "min": [-3.8, 0.6, -4], "max": [-2, 4, -3.5], "tone": "vine", "solid": false},
+				{"shape": "box", "min": [-1.4, 1.8, -4], "max": [0.6, 4, -3.5], "tone": "leaf_dark", "solid": false},
+				{"shape": "box", "min": [1.2, 0, -4], "max": [3.6, 4, -3.5], "tone": "vine", "solid": false}
 			]
 		},
 		{
 			"id": "grass", "name": "Grass patch", "category": "Nature", "size": [1, 1, 1],
 			"parts": [
-				{"shape": "box", "min": [-4, 0, -4], "max": [4, 0.06, 4], "tone": "moss"}
+				{"shape": "box", "min": [-4, 0, -4], "max": [4, 0.06, 4], "tone": "moss", "solid": false}
 			]
 		},
 		{

@@ -88,6 +88,8 @@ func _build(map_def: Dictionary) -> void:
 		for p in mini(parts.size(), boxes.size()):
 			var box: AABB = boxes[p]
 			var part: Dictionary = parts[p]
+			if not BlockMap.is_solid(part):
+				continue
 			var ramp := str(part.get("shape", "box")) == "wedge"
 			for k in range(maxi(0, _cell_z(box.position.z + 0.05)), mini(nz - 1, _cell_z(box.end.z - 0.05)) + 1):
 				for i in range(maxi(0, _cell_x(box.position.x + 0.05)), mini(nx - 1, _cell_x(box.end.x - 0.05)) + 1):

@@ -191,7 +191,14 @@ static func tone_color(tone: String, at: Vector3, block: Array) -> Color:
 	return Color(tones.get(tone, "#888888"))
 
 
-## The world-space box round each part of a block, for the computer pilots' map.
+## Whether a part is solid: mechs and shots hit it and computer pilots walk round it. A part with
+## "solid": false (ferns, grass, hanging vines) is only drawn, and mechs walk through it.
+static func is_solid(part: Dictionary) -> bool:
+	return bool(part.get("solid", true))
+
+
+## The world-space box round each part of a block (solid or not, in the order of its parts), for the
+## computer pilots' map.
 static func part_boxes(map_def: Dictionary, block: Array) -> Array[AABB]:
 	var xf := block_transform(map_def, block)
 	var result: Array[AABB] = []
@@ -218,7 +225,7 @@ static func add_block(into: Geometry, map_def: Dictionary, block: Array, local: 
 		if str(part.get("shape", "box")) == "wedge":
 			into.wedge(xf, lo, hi, color, part.get("glow", false))
 		else:
-			into.box(xf, lo, hi, color, part.get("glow", false))
+			into.box(xf, lo, hi, color, part.get("glow", false), is_solid(part))
 
 
 static func _vec(a: Array) -> Vector3:
@@ -250,10 +257,13 @@ static func rasterize(map_def: Dictionary) -> Canyon.Grid:
 				if c.length() > r:
 					grid.raised[j * grid.nx + i] = 1
 	for block: Array in map_def.get("blocks", []):
-		if block_def(str(block[0])).is_empty():
+		var parts: Array = block_def(str(block[0])).get("parts", [])
+		if parts.is_empty():
 			continue
-		for box in part_boxes(map_def, block):
-			if box.end.y < NAV_STEP or box.position.y > NAV_CLEAR:
+		var boxes := part_boxes(map_def, block)
+		for n in boxes.size():
+			var box := boxes[n]
+			if not is_solid(parts[n]) or box.end.y < NAV_STEP or box.position.y > NAV_CLEAR:
 				continue
 			var i0 := maxi(0, int(floor((box.position.x - grid.x0) / grid.cell + 0.15)))
 			var i1 := mini(grid.nx - 1, int(ceil((box.end.x - grid.x0) / grid.cell - 0.15)) - 1)
@@ -348,6 +358,8 @@ static func validate_catalog() -> Array[String]:
 				p.append("%s: unknown tone '%s'" % [tag, tone])
 			if not ["box", "wedge"].has(str(part.get("shape", ""))):
 				p.append("%s: a part's shape must be box or wedge" % tag)
+			if part.has("solid") and not (part["solid"] is bool and (part["solid"] or part.get("shape", "") == "box")):
+				p.append("%s: solid must be true or false (and only a box can be not solid)" % tag)
 			var lo := _vec(part.get("min", [0, 0, 0]))
 			var hi := _vec(part.get("max", [0, 0, 0]))
 			if hi.x <= lo.x or hi.y <= lo.y or hi.z <= lo.z:
