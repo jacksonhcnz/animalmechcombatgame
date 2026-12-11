@@ -1,0 +1,352 @@
+{
+	"id": "overgrown_city",
+	"name": "Overgrown City",
+	"notes": "A dead city 500 years on, swallowed by green: ruined towers of every height on rolling, grassed-over streets, fallen slabs leaning up as perches, rubble mounds, bomb craters, and a forest closing in at the edge. The ruins are scattered at random (as in Crater Town); everything else is half-turn symmetric.",
+	"terrain": true,
+	"cell": 8,
+	"size": [
+		1000,
+		1000
+	],
+	"ground": {
+		"roll": 4,
+		"wavelength": 90,
+		"seed": 500
+	},
+	"boundary": {
+		"radius": 460,
+		"warn": 50,
+		"trees": {
+			"spacing": 13,
+			"min_height": 14,
+			"max_height": 24,
+			"seed": 500
+		}
+	},
+	"beyond": "flat",
+	"town": {
+		"radius": 330,
+		"layout": "scatter",
+		"gap": 16,
+		"size": [
+			14,
+			34
+		],
+		"pack": 0.5,
+		"lane_width": 26,
+		"lanes": [
+			[
+				[
+					0,
+					-330
+				],
+				[
+					0,
+					330
+				]
+			],
+			[
+				[
+					-330,
+					-130
+				],
+				[
+					330,
+					-130
+				]
+			],
+			[
+				[
+					-330,
+					130
+				],
+				[
+					330,
+					130
+				]
+			]
+		],
+		"square": 90,
+		"tries": 20000,
+		"height": [
+			6,
+			60
+		],
+		"seed": 500
+	},
+	"roads": [
+		{
+			"points": [
+				[
+					0,
+					-460
+				],
+				[
+					0,
+					460
+				]
+			],
+			"width": 16
+		}
+	],
+	"mesas": [
+		{
+			"x": 0,
+			"z": 0,
+			"rx": 42,
+			"rz": 42,
+			"height": 16,
+			"cliff": 34,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": -90,
+			"z": -200,
+			"rx": 30,
+			"rz": 24,
+			"height": 8,
+			"cliff": 18.4,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": 90,
+			"z": 200,
+			"rx": 30,
+			"rz": 24,
+			"height": 8,
+			"cliff": 18.4,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": 150,
+			"z": -40,
+			"rx": 26,
+			"rz": 22,
+			"height": 7,
+			"cliff": 16.099999999999998,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": -150,
+			"z": 40,
+			"rx": 26,
+			"rz": 22,
+			"height": 7,
+			"cliff": 16.099999999999998,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": -230,
+			"z": -60,
+			"rx": 24,
+			"rz": 20,
+			"height": 6,
+			"cliff": 13.799999999999999,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": 230,
+			"z": 60,
+			"rx": 24,
+			"rz": 20,
+			"height": 6,
+			"cliff": 13.799999999999999,
+			"ledge": false,
+			"ramps": []
+		}
+	],
+	"slopes": [
+		{
+			"from": [
+				60,
+				-70
+			],
+			"to": [
+				105,
+				-115
+			],
+			"width": 14,
+			"from_height": 0,
+			"to_height": 18
+		},
+		{
+			"from": [
+				-60,
+				70
+			],
+			"to": [
+				-105,
+				115
+			],
+			"width": 14,
+			"from_height": 0,
+			"to_height": 18
+		},
+		{
+			"from": [
+				-210,
+				-40
+			],
+			"to": [
+				-210,
+				-105
+			],
+			"width": 14,
+			"from_height": 0,
+			"to_height": 18
+		},
+		{
+			"from": [
+				210,
+				40
+			],
+			"to": [
+				210,
+				105
+			],
+			"width": 14,
+			"from_height": 0,
+			"to_height": 18
+		}
+	],
+	"hollows": [
+		{
+			"at": [
+				-140,
+				40
+			],
+			"radius": 34,
+			"floor_radius": 18,
+			"depth": 6
+		},
+		{
+			"at": [
+				140,
+				-40
+			],
+			"radius": 34,
+			"floor_radius": 18,
+			"depth": 6
+		},
+		{
+			"at": [
+				70,
+				-250
+			],
+			"radius": 34,
+			"floor_radius": 18,
+			"depth": 6
+		},
+		{
+			"at": [
+				-70,
+				250
+			],
+			"radius": 34,
+			"floor_radius": 18,
+			"depth": 6
+		}
+	],
+	"boulders": {
+		"count": 160,
+		"seed": 500,
+		"size": [
+			3,
+			9
+		],
+		"max_height": 20
+	},
+	"colors": {
+		"buildings": [
+			"#7d8a74",
+			"#6f7d68",
+			"#8a9480",
+			"#99a08f",
+			"#5f6b5a"
+		],
+		"road": "#4a4d47",
+		"road_line": "#7d7f6a"
+	},
+	"spawns": {
+		"north": {
+			"facing": "south",
+			"points": [
+				[
+					-75,
+					-385
+				],
+				[
+					-40,
+					-385
+				],
+				[
+					40,
+					-385
+				],
+				[
+					75,
+					-385
+				],
+				[
+					-75,
+					-350
+				],
+				[
+					-40,
+					-350
+				],
+				[
+					40,
+					-350
+				],
+				[
+					75,
+					-350
+				]
+			]
+		},
+		"south": {
+			"facing": "north",
+			"points": [
+				[
+					75,
+					385
+				],
+				[
+					40,
+					385
+				],
+				[
+					-40,
+					385
+				],
+				[
+					-75,
+					385
+				],
+				[
+					75,
+					350
+				],
+				[
+					40,
+					350
+				],
+				[
+					-40,
+					350
+				],
+				[
+					-75,
+					350
+				]
+			]
+		}
+	}
+}
