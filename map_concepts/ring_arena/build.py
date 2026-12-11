@@ -56,6 +56,17 @@ quad("pillar", 10, 0, 14)
 quad("crate", 13, 0, 11)
 quad("barrier", 6, 0, 17)
 quad("container", 9, 0, 30)
+quad("crate", 17, 0, 39)
+quad("half_wall", 11, 0, 20)
+
+# Railings along the ring's outer edge (every other cell, clear of the stair landings): low
+# cover up on the ring, with gaps to shoot and drop through.
+for a in range(15, 23, 2):
+    quad("railing", a, TOP, 15)
+for c in range(17, 23, 2):
+    quad("railing", 15, TOP, c, 1)
+# Light pylons by the towers, for looks.
+quad("light_pylon", 6, 0, 26)
 
 m.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), "map.json"))
 print(m.ascii())

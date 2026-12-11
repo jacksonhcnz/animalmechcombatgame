@@ -2,18 +2,6 @@
 
 Made by `tools/concepts.py board`. Statuses: picked (develop next), flagged (later), new, built, rejected.
 
-## Picked (1)
-
-### Ring Arena (`ring_arena`, blocks)
-
-A round tournament arena under the dome. A raised square ring walkway, 12 m up, circles a pillbox in the middle, with long stairs up from all four sides and watchtowers east and west for flyers. Fight on the ring, under it, or round the outside.
-
-Inspiration: Symmetric arena maps with a raised central ring
-
-Note: Chosen to build
-
-![Ring Arena](ring_arena/sketch.png)
-
 ## New (3)
 
 ### Alamein Line (`alamein_line`, terrain)
@@ -40,7 +28,7 @@ Inspiration: Symmetric competitive arena shooter layouts
 
 ![Crossfire Court](crossfire_court/sketch.png)
 
-## Built (2)
+## Built (3)
 
 ### Oasis Spine (`oasis_spine`, terrain)
 
@@ -51,6 +39,16 @@ Inspiration: Desert-war maps with corner bases and a rocky spine (Jackson's El A
 Note: Chosen to build (rolling ground version)
 
 ![Oasis Spine](oasis_spine/sketch.png)
+
+### Ring Arena (`ring_arena`, blocks)
+
+A round tournament arena under the dome. A raised square ring walkway, 12 m up, circles a pillbox in the middle, with long stairs up from all four sides and watchtowers east and west for flyers. Fight on the ring, under it, or round the outside.
+
+Inspiration: Symmetric arena maps with a raised central ring
+
+Note: Chosen to build
+
+![Ring Arena](ring_arena/sketch.png)
 
 ### River Ford (`river_ford`, terrain)
 
