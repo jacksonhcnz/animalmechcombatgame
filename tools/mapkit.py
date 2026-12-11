@@ -34,7 +34,7 @@ class MapError(ValueError):
 
 
 class MapKit:
-    def __init__(self, map_id, name, size=48, shape="square", notes=""):
+    def __init__(self, map_id, name, size=48, shape="square", notes="", floor=None):
         if not 16 <= size <= 228:
             raise MapError("size must be 16 to 228 cells")
         if shape not in ("square", "round"):
@@ -44,6 +44,7 @@ class MapKit:
         self.notes = notes
         self.n = size
         self.shape = shape
+        self.floor = floor  # optional two checker colours, e.g. ["#7d8a6a", "#84916f"]
         self.blocks = []
         self._taken = {}
 
@@ -242,6 +243,7 @@ class MapKit:
             "format": "blocks",
             "size": [self.n, self.n],
             "shape": self.shape,
+            **({"floor": list(self.floor)} if self.floor else {}),
             "blocks": self.blocks,
         }
 
@@ -257,7 +259,7 @@ class MapKit:
     def load(cls, map_id):
         """Opens an existing map (from data/maps) to change it."""
         data = json.load(open(os.path.join(ROOT, "data", "maps", map_id + ".json")))
-        m = cls(data["id"], data["name"], int(data["size"][0]), data.get("shape", "square"), data.get("notes", ""))
+        m = cls(data["id"], data["name"], int(data["size"][0]), data.get("shape", "square"), data.get("notes", ""), data.get("floor"))
         for block in data["blocks"]:
             m._put(list(block))
         return m

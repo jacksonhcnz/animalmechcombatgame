@@ -50,6 +50,15 @@ static func kinds() -> Array[String]:
 	return result
 
 
+## The floor's two checker tones: the map's own "floor" if it gives one (two colours, such as an
+## overgrown green), otherwise grey.
+static func floor_tones(map_def: Dictionary) -> Array[Color]:
+	var tones: Variant = map_def.get("floor", FLOOR_TONES)
+	if not (tones is Array and tones.size() == 2 and str(tones[0]).is_valid_html_color() and str(tones[1]).is_valid_html_color()):
+		tones = FLOOR_TONES
+	return [Color(str(tones[0])), Color(str(tones[1]))]
+
+
 static func cell() -> float:
 	return float(catalog().get("cell", 8.0))
 
@@ -284,6 +293,10 @@ static func validate(map_def: Dictionary, tag: String) -> Array[String]:
 		return p
 	if not SHAPES.has(str(map_def.get("shape", "square"))):
 		p.append("%s: shape must be square or round" % tag)
+	if map_def.has("floor"):
+		var floor_def: Variant = map_def["floor"]
+		if not (floor_def is Array and floor_def.size() == 2 and str(floor_def[0]).is_valid_html_color() and str(floor_def[1]).is_valid_html_color()):
+			p.append("%s: floor must be two colours, such as [\"#7d8a6a\", \"#84916f\"]" % tag)
 	var taken := {}
 	for block: Variant in map_def.get("blocks", []):
 		if not (block is Array and block.size() == 5):
@@ -398,20 +411,22 @@ static func _floor(into: Geometry, map_def: Dictionary) -> void:
 	var h := half_extent(map_def)
 	var c := cell()
 	var n := grid_size(map_def)
+	var tones := floor_tones(map_def)
+	var seam := SEAM if not map_def.has("floor") else tones[0].darkened(0.12)
 	if is_round(map_def):
 		var r := radius(map_def)
 		var steps := 96
 		for s in steps:
 			var a0 := TAU * s / steps
 			var a1 := TAU * (s + 1) / steps
-			into.tri(Vector3(0, 0, 0), Vector3(cos(a0) * r, 0, sin(a0) * r), Vector3(cos(a1) * r, 0, sin(a1) * r), Vector3.UP, Color(FLOOR_TONES[0]), true)
+			into.tri(Vector3(0, 0, 0), Vector3(cos(a0) * r, 0, sin(a0) * r), Vector3(cos(a1) * r, 0, sin(a1) * r), Vector3.UP, tones[0], true)
 		# Seams every two cells, cut off at the edge.
 		for g in range(-n.x / 2, n.x / 2 + 1, 2):
 			var x := float(g) * c
 			var half := sqrt(maxf(r * r - x * x, 0.0))
 			if half > 1.0:
-				into.box(Transform3D.IDENTITY, Vector3(x - 0.2, 0.0, -half), Vector3(x + 0.2, 0.03, half), SEAM, false, false)
-				into.box(Transform3D.IDENTITY, Vector3(-half, 0.0, x - 0.2), Vector3(half, 0.03, x + 0.2), SEAM, false, false)
+				into.box(Transform3D.IDENTITY, Vector3(x - 0.2, 0.0, -half), Vector3(x + 0.2, 0.03, half), seam, false, false)
+				into.box(Transform3D.IDENTITY, Vector3(-half, 0.0, x - 0.2), Vector3(half, 0.03, x + 0.2), seam, false, false)
 	else:
 		for j in range(0, n.y, 2):
 			for i in range(0, n.x, 2):
@@ -419,7 +434,7 @@ static func _floor(into: Geometry, map_def: Dictionary) -> void:
 				var z0 := -h.y + j * c
 				var x1 := minf(x0 + 2.0 * c, h.x)
 				var z1 := minf(z0 + 2.0 * c, h.y)
-				var tone := Color(FLOOR_TONES[(i / 2 + j / 2) % 2])
+				var tone := tones[(i / 2 + j / 2) % 2]
 				into.tri(Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3.UP, tone, true)
 				into.tri(Vector3(x0, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z1), Vector3.UP, tone, true)
 	# The halfway line, where the map is mirrored.

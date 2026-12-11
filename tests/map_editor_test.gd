@@ -38,6 +38,7 @@ func _finish() -> void:
 func _run() -> void:
 	InputSetup.ensure_actions()
 	_check(BlockMap.validate_catalog().is_empty(), "the block catalog is valid: %s" % [BlockMap.validate_catalog()])
+	_floors_and_ruins()
 	await process_frame
 	var id: String = await _editing()
 	await process_frame
@@ -45,6 +46,31 @@ func _run() -> void:
 	await _match(id)
 	await _sent_to_client(id)
 	_finish()
+
+
+## A map may give its own floor colours; the ruin and plant blocks are in the catalog.
+func _floors_and_ruins() -> void:
+	var map := BlockMap.new_map("floor_test", "Floor Test", 16)
+	_check(BlockMap.floor_tones(map)[0] == Color(BlockMap.FLOOR_TONES[0]), "a map without floor colours has the grey floor")
+	map["floor"] = ["#7d8a6a", "#84916f"]
+	_check(BlockMap.floor_tones(map)[1] == Color("#84916f"), "a map's own floor colours are used")
+	_check(BlockMap.validate(map, "map").is_empty(), "two floor colours are valid")
+	map["floor"] = ["#7d8a6a"]
+	_check(not BlockMap.validate(map, "map").is_empty(), "a floor needs two colours")
+	_check(BlockMap.floor_tones(map)[0] == Color(BlockMap.FLOOR_TONES[0]), "bad floor colours fall back to grey")
+	for kind in ["ruin_block", "ruin_wall", "window_wall", "window_wall_vines", "mossy_floor", "rubble", "dead_lamp", "crane", "fern", "bush", "tree", "big_tree", "vines", "grass"]:
+		_check(not BlockMap.block_def(kind).is_empty(), "the catalog has the %s block" % kind)
+	# A window wall lets shots through its window but not a walker through the wall.
+	var wall := ["window_wall", 8, 0, 8, 0]
+	var boxes := BlockMap.part_boxes(map, wall)
+	var gap := false
+	for y in [1.6, 2.2, 2.8]:
+		var hit := false
+		for box in boxes:
+			if box.has_point(BlockMap.block_transform(map, wall).origin + Vector3(0, y, 0)):
+				hit = true
+		gap = gap or not hit
+	_check(gap, "a window wall has an open window in its middle")
 
 
 ## Builds a small map in the editor and saves it. Returns its id.
