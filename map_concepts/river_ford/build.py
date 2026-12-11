@@ -32,7 +32,14 @@ knolls = [
 # ramp up from the east and the west.
 island = {"x": 0, "z": 0, "rx": 90, "rz": 55, "height": 30, "cliff": 18, "ledge": True,
           "ramps": [{"dir": 90, "length": 80, "width": 30}, {"dir": 270, "length": 80, "width": 30}]}
-half = [hill] + knolls
+# Hummocks on the valley floor: cover to move between, with sides gentle enough to walk up.
+hummocks = [{"x": x, "z": z, "rx": rx, "rz": rz, "height": h, "cliff": h * 2.3, "ledge": False, "ramps": []}
+            for x, z, rx, rz, h in [(-150, -205, 30, 24, 6), (150, -215, 26, 22, 6), (-430, 30, 30, 26, 7),
+                                    (300, -25, 28, 22, 6), (-60, -265, 24, 20, 5)]]
+# Rocky outcrops on the north braid's bank: steep, so they are cover rather than perches.
+outcrops = [{"x": x, "z": z, "rx": 22, "rz": 16, "height": 9, "cliff": 8, "ledge": False, "ramps": []}
+            for x, z in [(-200, -172), (380, -172)]]
+half = [hill] + knolls + hummocks + outcrops
 mesas = [island] + half + [turn_mesa(m) for m in half]
 
 # The river runs east to west in two braids, one each side of the island, with a short side
@@ -58,7 +65,7 @@ concept = {
     "beyond": "flat",
     "mesas": mesas,
     "rivers": rivers,
-    "boulders": {"count": 130, "seed": 77, "size": [4, 10], "max_height": 40},
+    "boulders": {"count": 220, "seed": 77, "size": [4, 12], "max_height": 40},
     "spawns": {
         "north": {"facing": "south", "points": north},
         "south": {"facing": "north", "points": turn_points(north)},

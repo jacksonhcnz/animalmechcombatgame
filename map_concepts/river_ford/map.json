@@ -95,6 +95,76 @@
 			]
 		},
 		{
+			"x": -150,
+			"z": -205,
+			"rx": 30,
+			"rz": 24,
+			"height": 6,
+			"cliff": 13.799999999999999,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": 150,
+			"z": -215,
+			"rx": 26,
+			"rz": 22,
+			"height": 6,
+			"cliff": 13.799999999999999,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": -430,
+			"z": 30,
+			"rx": 30,
+			"rz": 26,
+			"height": 7,
+			"cliff": 16.099999999999998,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": 300,
+			"z": -25,
+			"rx": 28,
+			"rz": 22,
+			"height": 6,
+			"cliff": 13.799999999999999,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": -60,
+			"z": -265,
+			"rx": 24,
+			"rz": 20,
+			"height": 5,
+			"cliff": 11.5,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": -200,
+			"z": -172,
+			"rx": 22,
+			"rz": 16,
+			"height": 9,
+			"cliff": 8,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": 380,
+			"z": -172,
+			"rx": 22,
+			"rz": 16,
+			"height": 9,
+			"cliff": 8,
+			"ledge": false,
+			"ramps": []
+		},
+		{
 			"x": 0,
 			"z": 390,
 			"rx": 330,
@@ -141,6 +211,76 @@
 					"width": 45
 				}
 			]
+		},
+		{
+			"x": 150,
+			"z": 205,
+			"rx": 30,
+			"rz": 24,
+			"height": 6,
+			"cliff": 13.799999999999999,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": -150,
+			"z": 215,
+			"rx": 26,
+			"rz": 22,
+			"height": 6,
+			"cliff": 13.799999999999999,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": 430,
+			"z": -30,
+			"rx": 30,
+			"rz": 26,
+			"height": 7,
+			"cliff": 16.099999999999998,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": -300,
+			"z": 25,
+			"rx": 28,
+			"rz": 22,
+			"height": 6,
+			"cliff": 13.799999999999999,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": 60,
+			"z": 265,
+			"rx": 24,
+			"rz": 20,
+			"height": 5,
+			"cliff": 11.5,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": 200,
+			"z": 172,
+			"rx": 22,
+			"rz": 16,
+			"height": 9,
+			"cliff": 8,
+			"ledge": false,
+			"ramps": []
+		},
+		{
+			"x": -380,
+			"z": 172,
+			"rx": 22,
+			"rz": 16,
+			"height": 9,
+			"cliff": 8,
+			"ledge": false,
+			"ramps": []
 		}
 	],
 	"rivers": [
@@ -258,11 +398,11 @@
 		}
 	],
 	"boulders": {
-		"count": 130,
+		"count": 220,
 		"seed": 77,
 		"size": [
 			4,
-			10
+			12
 		],
 		"max_height": 40
 	},
