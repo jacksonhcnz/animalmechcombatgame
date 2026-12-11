@@ -166,7 +166,8 @@
 		"crater_town",
 		"dome",
 		"mesa_basin",
-		"oasis_spine"
+		"oasis_spine",
+		"river_ford"
 	],
 	"ruleset": "practice_match",
 	"starters": {
