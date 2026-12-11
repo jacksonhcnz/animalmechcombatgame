@@ -2,7 +2,19 @@
 
 Made by `tools/concepts.py board`. Statuses: picked (develop next), flagged (later), new, built, rejected.
 
-## New (5)
+## Picked (1)
+
+### Overgrown City (`overgrown_city`, terrain)
+
+The same dead city swallowed by green: ruined towers of every height on rolling, grassed-over streets, with fallen slabs leaning on the ruins as ramps, rubble mounds, bomb craters and a forest closing in at the edge.
+
+Inspiration: Post-apocalyptic ruins 500 years after the fall, reclaimed by nature
+
+Note: Picked: overgrown ruined city on rolling green ground; fallen-slab perches, centre rubble heap, forest ring.
+
+![Overgrown City](overgrown_city/sketch.png)
+
+## New (4)
 
 ### Alamein Line (`alamein_line`, terrain)
 
@@ -27,14 +39,6 @@ A compact, four-way symmetric tournament square. An 8 m central block with stair
 Inspiration: Symmetric competitive arena shooter layouts
 
 ![Crossfire Court](crossfire_court/sketch.png)
-
-### Overgrown City (`overgrown_city`, terrain)
-
-The same dead city swallowed by green: ruined towers of every height on rolling, grassed-over streets, with fallen slabs leaning on the ruins as ramps, rubble mounds, bomb craters and a forest closing in at the edge.
-
-Inspiration: Post-apocalyptic ruins 500 years after the fall, reclaimed by nature
-
-![Overgrown City](overgrown_city/sketch.png)
 
 ### Shattered Towers (`shattered_towers`, blocks)
 
