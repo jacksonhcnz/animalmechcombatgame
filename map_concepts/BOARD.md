@@ -2,7 +2,29 @@
 
 Made by `tools/concepts.py board`. Statuses: picked (develop next), flagged (later), new, built, rejected.
 
-## New (5)
+## Picked (2)
+
+### Ring Arena (`ring_arena`, blocks)
+
+A round tournament arena under the dome. A raised square ring walkway, 12 m up, circles a pillbox in the middle, with long stairs up from all four sides and watchtowers east and west for flyers. Fight on the ring, under it, or round the outside.
+
+Inspiration: Symmetric arena maps with a raised central ring
+
+Note: Chosen to build
+
+![Ring Arena](ring_arena/sketch.png)
+
+### River Ford (`river_ford`, terrain)
+
+Two hillsides face each other across a green valley with a braided river running through it. A rocky island hill in the middle splits the fords, and a ring of trees marks the battle area. Hold the island or cross wide at the fords.
+
+Inspiration: Highland river valleys, fords and shingle islands
+
+Note: Chosen to build
+
+![River Ford](river_ford/sketch.png)
+
+## New (3)
 
 ### Alamein Line (`alamein_line`, terrain)
 
@@ -27,22 +49,6 @@ A compact, four-way symmetric tournament square. An 8 m central block with stair
 Inspiration: Symmetric competitive arena shooter layouts
 
 ![Crossfire Court](crossfire_court/sketch.png)
-
-### Ring Arena (`ring_arena`, blocks)
-
-A round tournament arena under the dome. A raised square ring walkway, 12 m up, circles a pillbox in the middle, with long stairs up from all four sides and watchtowers east and west for flyers. Fight on the ring, under it, or round the outside.
-
-Inspiration: Symmetric arena maps with a raised central ring
-
-![Ring Arena](ring_arena/sketch.png)
-
-### River Ford (`river_ford`, terrain)
-
-Two hillsides face each other across a green valley with a braided river running through it. A rocky island hill in the middle splits the fords, and a ring of trees marks the battle area. Hold the island or cross wide at the fords.
-
-Inspiration: Highland river valleys, fords and shingle islands
-
-![River Ford](river_ford/sketch.png)
 
 ## Built (1)
 
