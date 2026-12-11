@@ -31,8 +31,10 @@ const BINDING_ROWS := [
 	{"title": "Toggle view", "desc": "Cockpit or third person.", "caps": [["toggle_view"]]},
 	{"title": "Centre aim", "desc": "Point the weapons straight ahead.", "caps": [["center_aim"]]},
 	{"title": "Free look", "desc": "Hold to look around without moving your aim.", "caps": [["free_look"]]},
-	{"title": "Order: focus", "desc": "Story mode, with a tactics coach: your teammates go after the enemy you're aiming at.", "caps": [["order_focus"]]},
-	{"title": "Order: regroup", "desc": "Story mode, with a tactics coach: your teammates fall back to you.", "caps": [["order_regroup"]]},
+	{"title": "Order: follow me", "desc": "Story mode, with a tactics coach: your teammates form up on you.", "caps": [["order_follow"]]},
+	{"title": "Order: flank", "desc": "Story mode, with a tactics coach: your teammates swing wide round the enemy you're aiming at, then attack it.", "caps": [["order_flank"]]},
+	{"title": "Order: attack my target", "desc": "Story mode, with a tactics coach: your teammates go after the enemy you're aiming at. With nobody in your sights, they fight as they like again.", "caps": [["order_focus"]]},
+	{"title": "Order: hold", "desc": "Story mode, with a tactics coach: your teammates hold where you are now.", "caps": [["order_hold"]]},
 ]
 
 var _draft: Dictionary = {}

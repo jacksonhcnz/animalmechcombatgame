@@ -449,7 +449,8 @@ static func match_roster(fixture: Dictionary) -> Array:
 		if not league_ammo(teammate_loadout()).is_empty():
 			mate_tuned["ammo"] = league_ammo(teammate_loadout())
 		roster.append({"name": mate["name"], "mech": mate["mech"], "team": 1, "level": mate_level(mate), "loadout": teammate_loadout(), "upgrades": mate_tuned, "paint": _team_paint(mine),
-			"careful": bool(_personality(mate).get("careful", true)), "order": order_for(str(mate["name"]))})
+			"careful": bool(_personality(mate).get("careful", true)), "order": order_for(str(mate["name"])),
+			"personality": str(mate.get("personality", "")), "chemistry": int(mate.get("chemistry", 0))})
 	var them := team(str(fixture.get("opponent", "")))
 	var mechs: Array = them.get("mechs", [])
 	var pilots: Array = (them.get("pilots", []) as Array).duplicate()
@@ -1273,10 +1274,40 @@ static func career_goals() -> Array:
 ## --- Team orders ---
 ## With the tactics coach service, you give each teammate an order before a match: attack (bold,
 ## up close), defend (hold near the start), support (stay near you and take on what's near you) or
-## follow (stay with you). In the match, "focus" sends them at what you're aiming at and "regroup"
-## pulls them back to you for a while.
+## follow (stay with you). In the match, the number keys give orders over the radio (AiPilot.COMMANDS):
+## follow me, flank, attack my target and hold. Your pilot calls each one (`crew.radio.calls`) and
+## each teammate answers in their own words (`radio` in their personality). A teammate can refuse
+## an order their personality doesn't like (`refuse`: a chance per order), less often the better
+## your chemistry: the chance shrinks to nothing at 100 chemistry.
 
 const ORDERS: Array[String] = ["attack", "defend", "support", "follow"]
+
+
+## The chance a teammate with `kind` of personality refuses an in-match `command`.
+static func refuse_chance(kind: String, command: String, chemistry: int) -> float:
+	var chances: Dictionary = table()["crew"]["personalities"].get(kind, {}).get("refuse", {})
+	return float(chances.get(command, 0.0)) * clampf(1.0 - float(chemistry) / 100.0, 0.0, 1.0)
+
+
+## What your pilot says over the radio for an in-match order ("free" for weapons free), and which
+## of the lines it was (for a recorded voice clip): {"text", "index"}.
+static func radio_call(command: String, rng: RandomNumberGenerator) -> Dictionary:
+	return _pick_line(table()["crew"]["radio"]["calls"].get(command, []), rng)
+
+
+## A teammate's answer to an order: `agreed` picks from `radio.<order>`, a refusal from
+## `radio.refuse.<order>`. {"text", "index"}, or an empty text when there's no line.
+static func radio_reply(kind: String, command: String, agreed: bool, rng: RandomNumberGenerator) -> Dictionary:
+	var radio: Dictionary = table()["crew"]["personalities"].get(kind, {}).get("radio", {})
+	var lines: Array = radio.get(command, []) if agreed else (radio.get("refuse", {}) as Dictionary).get(command, [])
+	return _pick_line(lines, rng)
+
+
+static func _pick_line(lines: Array, rng: RandomNumberGenerator) -> Dictionary:
+	if lines.is_empty():
+		return {"text": "", "index": -1}
+	var index := rng.randi_range(0, lines.size() - 1)
+	return {"text": str(lines[index]), "index": index}
 
 
 static func has_tactics() -> bool:

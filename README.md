@@ -169,7 +169,7 @@ The garage shows your contract's services and how you fit your team.
 - **Growth.** After a season with at least half the league matches won, each teammate grows a level (up to one above the team's), and the rookie always does.
 - **Chemistry.** Playing together builds chemistry: 6 for a win, 2 for a loss, up to 100. At 50 a teammate aims 5% quicker in matches, and at 80 they aim 10% quicker with 5% tighter spread.
 - **Leaving.** At the end of a season a teammate may leave for another team, where you may meet them, or retire. A new pilot takes the seat. Joining a new team brings its pilots, and chemistry starts over.
-- **Orders.** Teams with a **tactics coach** let you give each teammate an order before a match: attack, defend the start, support me (the default) or follow me. During the match, **T** sends them after the enemy you're aiming at and **V** pulls them back to you. Both keys can be changed in Options.
+- **Orders.** Teams with a **tactics coach** let you give each teammate an order before a match: attack, defend the start, support me (the default) or follow me. During the match, the number keys give orders over the radio: **1** follow me, **2** flank the enemy you're aiming at, **3** attack it (with nobody in your sights, weapons free) and **4** hold where you are. Each teammate answers in their own words, and may refuse an order their personality doesn't like: less often the better your chemistry. The keys can be changed in Options.
 
 **Events and goals.** After about a third of league matches, something comes up before the next one, shown in the garage:
 - **Injury:** a teammate is out for one to three matches, and a stand-in flies instead.

@@ -276,6 +276,8 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 			# teammate less so), and your teammates may be under your orders.
 			bot.pilot.careful = bool(entry.get("careful", true))
 			bot.pilot.order = str(entry.get("order", ""))
+			bot.pilot.personality = str(entry.get("personality", ""))
+			bot.pilot.chemistry = int(entry.get("chemistry", 0))
 			bot.upgrades = _as_dict(entry.get("upgrades", {}))
 			bot.paint = str(entry.get("paint", ""))
 	var names := ["Ash", "Briar", "Cinder", "Dusk", "Ember"]
@@ -1106,35 +1108,54 @@ func _safest_spawn(slot: Slot) -> int:
 	return best_index
 
 
-## Story mode's in-match orders to your teammates (those under orders): "focus" sends them at the
-## enemy nearest your aim, "regroup" pulls them back to you for a while. Returns how many listened.
-func order_teammates(command: String) -> int:
+## Story mode's in-match orders to your teammates (those under orders, AiPilot.COMMANDS): "follow"
+## (form up on you), "flank" and "attack" (the enemy nearest your aim), "hold" (where you are now).
+## "attack" with nobody in your sights frees them to fight as they like. Each teammate may refuse,
+## by their personality and chemistry with you (Career.refuses).
+## Returns what happened: {"order": the order as given ("free" when freed, "" when it went to
+## nobody or there was no target), "replies": [{"name", "personality", "agreed"}, ...]}.
+func order_teammates(command: String, rng: RandomNumberGenerator = null) -> Dictionary:
+	var result := {"order": "", "replies": []}
 	var me: Slot = _slots.get(my_id)
-	if me == null or me.mech == null or not is_instance_valid(me.mech):
-		return 0
+	if me == null or me.mech == null or not is_instance_valid(me.mech) or me.mech.is_dead():
+		return result
 	var aimed: Mech = null
-	if command == "focus":
-		var best := 0.97
-		var origin := me.mech.aim_origin()
-		var direction := me.mech.aim_direction()
-		for slot: Slot in _slots.values():
-			if slot.team != me.team and slot.mech != null and is_instance_valid(slot.mech) and not slot.mech.is_dead():
-				var to := (slot.mech.global_position + Vector3.UP * 2.0 - origin).normalized()
-				if to.dot(direction) > best:
-					best = to.dot(direction)
-					aimed = slot.mech
-		if aimed == null:
-			return 0
-	var count := 0
+	if command == "attack" or command == "flank":
+		aimed = _aimed_enemy(me)
+		if aimed == null and command == "flank":
+			return result
+	var given := "free" if command == "attack" and aimed == null else command
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.randomize()
+	var side := 1.0
 	for slot: Slot in _slots.values():
-		if slot.pilot != null and slot.team == me.team and slot.pilot.order != "":
-			if command == "focus":
-				slot.pilot.focus = aimed
-			else:
-				slot.pilot.focus = null
-				slot.pilot.regroup_left = 12.0
-			count += 1
-	return count
+		if slot.pilot == null or slot.team != me.team or slot.pilot.order == "" or slot.mech == null or not is_instance_valid(slot.mech) or slot.mech.is_dead():
+			continue
+		var agreed := given == "free" or rng.randf() >= Career.refuse_chance(slot.pilot.personality, command, slot.pilot.chemistry)
+		if agreed:
+			slot.pilot.flank_side = side
+			slot.pilot.give_command("" if given == "free" else command, aimed, me.mech.global_position)
+			side = -side
+		result["replies"].append({"name": slot.pilot_name, "personality": slot.pilot.personality, "agreed": agreed})
+	if not result["replies"].is_empty():
+		result["order"] = given
+	return result
+
+
+## The living enemy closest to where `me` is aiming (within about 14 degrees), or null.
+func _aimed_enemy(me: Slot) -> Mech:
+	var aimed: Mech = null
+	var best := 0.97
+	var origin := me.mech.aim_origin()
+	var direction := me.mech.aim_direction()
+	for slot: Slot in _slots.values():
+		if slot.team != me.team and slot.mech != null and is_instance_valid(slot.mech) and not slot.mech.is_dead():
+			var to := (slot.mech.global_position + Vector3.UP * 2.0 - origin).normalized()
+			if to.dot(direction) > best:
+				best = to.dot(direction)
+				aimed = slot.mech
+	return aimed
 
 
 ## The paint a pilot's mech wears: their scheme for that mech ("" keeps the mech's own colours).
@@ -1193,6 +1214,8 @@ func _spawn_mech(slot: Slot, spawn_index: int) -> void:
 	mech.global_transform = Transform3D(spot.basis, spot.origin + Vector3(0.0, mech.spawn_height(), 0.0))
 	slot.mech = mech
 	slot.respawn_left = -1.0
+	if slot.pilot != null:
+		slot.pilot.on_spawn()
 	mech.destroyed.connect(func(dead: Mech) -> void: _on_mech_destroyed(slot, dead))
 	mech.hit_taken.connect(func(result: Dictionary) -> void: _on_mech_hit(slot, result))
 	mech.shot_counted.connect(func(hit: bool) -> void: _count_shot(slot, hit))

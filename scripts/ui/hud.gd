@@ -30,6 +30,8 @@ var _lock: LockIndicator
 var _minimap: Minimap
 ## Weapon XP: "+100 XP  Autocannon" lines that rise and fade, and the level-up banner.
 var _xp_list: VBoxContainer
+## Story mode's team radio (orders and teammates' answers).
+var radio: RadioLog
 var _level_label: Label
 var _xp_sound: AudioStreamPlayer
 var _level_sound: AudioStreamPlayer
@@ -119,6 +121,8 @@ func _ready() -> void:
 	_xp_list.offset_left = 70.0
 	_xp_list.offset_top = 30.0
 	add_child(_xp_list)
+	radio = RadioLog.new()
+	add_child(radio)
 	_level_label = _make_label(self, Control.PRESET_CENTER_TOP, HORIZONTAL_ALIGNMENT_CENTER)
 	_level_label.name = "LevelUp"
 	_level_label.offset_top = 150.0

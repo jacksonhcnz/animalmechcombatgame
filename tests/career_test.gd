@@ -748,7 +748,7 @@ func _teammates() -> void:
 	await process_frame
 	s.start_offline("practice_match", {"name": "Vex", "mech": "lion", "loadout": Career.current()["loadout"]}, 3, "", str(fixture["map"]), Career.match_roster(fixture))
 	_check(s._slots[-1].pilot.order == "follow" and s._slots[-2].pilot.order == "support" and s._slots[-3].pilot.order == "", "the pilots get their orders (opponents get none)")
-	_check(s.order_teammates("regroup") == 0, "no orders without your mech in the match")
+	_check(s.order_teammates("follow")["order"] == "", "no orders without your mech in the match")
 	s.free()
 	Career.retire()
 	# The AI under orders.
@@ -770,8 +770,41 @@ func _teammates() -> void:
 	mate.global_position = Vector3(5000, 0, 5040)
 	_check(pilot._goal(mate) == Vector3(5060, 0, 5000), "and goes back there if it strays")
 	pilot.order = "attack"
-	pilot.regroup_left = 5.0
-	_check(pilot._goal(mate) == me.global_position, "told to regroup, it comes back to you")
+	pilot.give_command("follow")
+	_check(pilot._goal(mate) == me.global_position, "told to follow in the match, it comes back to you")
+	mate.global_position = Vector3(5010, 0, 5000)
+	_check(pilot._goal(mate) == null, "and fights freely once it's with you")
+	pilot.give_command("hold", null, Vector3(5100, 0, 5000))
+	_check(pilot._goal(mate) == Vector3(5100, 0, 5000), "told to hold, it goes to the spot")
+	var enemy := Mech.create("lion", rules)
+	root.add_child(enemy)
+	enemy.global_position = Vector3(5000, 0, 4900)
+	pilot.flank_side = 1.0
+	pilot.give_command("flank", enemy)
+	var side: Vector3 = pilot.flank_point(mate)
+	_check(absf(side.z - 4900.0) < 0.5 and absf(absf(side.x - 5000.0) - AiPilot.FLANK_WIDTH) < 0.5, "a flank swings out square to the side of the target")
+	pilot.flank_side = -1.0
+	_check(absf(pilot.flank_point(mate).x - (10000.0 - side.x)) < 0.5, "and the other teammate takes the other side")
+	_check(pilot._goal(mate) == pilot.flank_point(mate), "flanking, it heads for the side")
+	mate.global_position = pilot.flank_point(mate)
+	_check(pilot._goal(mate) == null and pilot.command == "attack", "round the side, it attacks")
+	pilot.give_command("attack", null)
+	_check(pilot.command == "" and pilot.focus == null, "attack with no target: weapons free")
+	pilot.give_command("hold", null, Vector3(5100, 0, 5000))
+	pilot.on_spawn()
+	_check(pilot.command == "", "a fresh mech forgets the order")
+	enemy.free()
+	# Refusals and radio lines.
+	_check(Career.refuse_chance("steady", "hold", 0) == 0.0, "a steady veteran never refuses")
+	_check(Career.refuse_chance("nervous", "flank", 0) > 0.0 and Career.refuse_chance("nervous", "flank", 50) < Career.refuse_chance("nervous", "flank", 0) and Career.refuse_chance("nervous", "flank", 100) == 0.0, "a nervous rookie may refuse a flank, less often with chemistry")
+	var radio_rng := RandomNumberGenerator.new()
+	for kind: String in ["cocky", "steady", "nervous"]:
+		for command: String in ["follow", "flank", "attack", "hold", "free"]:
+			_check(Career.radio_reply(kind, command, true, radio_rng)["text"] != "", "%s has a line for %s" % [kind, command])
+			_check(Career.radio_call(command, radio_rng)["text"] != "", "you have a call for %s" % command)
+		for command: String in ["follow", "flank", "attack", "hold"]:
+			if Career.refuse_chance(kind, command, 0) > 0.0:
+				_check(Career.radio_reply(kind, command, false, radio_rng)["text"] != "", "%s has a refusal for %s" % [kind, command])
 	me.free()
 	mate.free()
 	# An old save gets a crew.

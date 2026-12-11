@@ -44,8 +44,26 @@ var order: String = ""
 ## The player this pilot takes orders from, and the enemy they were told to focus.
 var leader: Mech
 var focus: Mech
-## Seconds left of a "regroup" order: back to the leader.
-var regroup_left: float = 0.0
+## An order given during the match (COMMANDS), which outranks the pre-match `order` until the
+## pilot is destroyed or told otherwise: "follow" (stay with the leader), "flank" (swing wide round
+## `focus`, then attack it), "attack" (go for `focus`) or "hold" (stay at `command_spot`).
+const COMMANDS: Array[String] = ["follow", "flank", "attack", "hold"]
+var command: String = ""
+var command_spot := Vector3.INF
+## Which side a flank goes round (1 or -1), so two teammates take different sides.
+var flank_side: float = 1.0
+## How far out to the side a flank swings (metres), how close counts as there, and how long it
+## tries before attacking anyway (seconds).
+const FLANK_WIDTH := 45.0
+const FLANK_REACHED := 15.0
+const FLANK_TIME := 25.0
+## How much further off a flyer may circle and still count as at the spot (metres).
+const FLYER_SLACK := 35.0
+var _flank_left: float = 0.0
+## Story mode: the pilot's personality (crew.personalities) and chemistry with you (0..100), which
+## decide how they answer orders.
+var personality: String = ""
+var chemistry: int = 0
 var _home := Vector3.INF
 var _rng := RandomNumberGenerator.new()
 var _target: Mech
@@ -81,11 +99,16 @@ func think(mech: Mech, enemies: Array[Mech], delta: float) -> void:
 	if mech.is_dead():
 		return
 	_retarget_left -= delta
-	regroup_left = maxf(0.0, regroup_left - delta)
 	if _home == Vector3.INF:
 		_home = mech.global_position
 	if focus != null and (not is_instance_valid(focus) or focus.is_dead()):
 		focus = null
+	if (command == "attack" or command == "flank") and focus == null:
+		command = ""  # the target is down: back to the pre-match order
+	if command == "flank":
+		_flank_left -= delta
+		if _flank_left <= 0.0:
+			command = "attack"
 	if focus != null:
 		if _target != focus:
 			_target = focus
@@ -128,17 +151,88 @@ func _leader_ok() -> bool:
 	return leader != null and is_instance_valid(leader) and not leader.is_dead()
 
 
-## Where orders send a ground pilot this frame (null to fight freely): back to the leader when
-## regrouping, following or too far off in support, or back to the start when defending.
+## Gives an order during the match (see `command`). `target` is the enemy to flank or attack and
+## `spot` the place to hold. An empty command (or "attack" with no target) means fight freely
+## under the pre-match order again.
+func give_command(new_command: String, target: Mech = null, spot: Vector3 = Vector3.INF) -> void:
+	if not COMMANDS.has(new_command) or ((new_command == "attack" or new_command == "flank") and target == null):
+		command = ""
+		focus = null
+		return
+	command = new_command
+	focus = target if new_command == "attack" or new_command == "flank" else null
+	command_spot = spot
+	_flank_left = FLANK_TIME
+
+
+## Forgets in-match orders, for a fresh mech (a destroyed pilot comes back under the pre-match order)
+## and starts from where it now stands.
+func on_spawn() -> void:
+	command = ""
+	focus = null
+	_home = Vector3.INF
+
+
+## Whether the pilot is fighting aggressively: an "attack" order before or during the match.
+func _pressing() -> bool:
+	return command == "attack" or command == "flank" or (command == "" and order == "attack")
+
+
+## Where orders send a ground pilot this frame (null to fight freely). In-match orders come first:
+## with the leader when following, back to the held spot, or out to the side of the target when
+## flanking. Then the pre-match order: with the leader when following or too far off in support, or
+## back to the start when defending.
 func _goal(mech: Mech) -> Variant:
 	var at := mech.global_position
+	# A flyer can't stop on a spot, so it counts as there when it's circling close by (measured
+	# across the ground, since it stays up high).
+	var slack := FLYER_SLACK if mech.is_flying() else 0.0
+	match command:
+		"follow":
+			if _leader_ok() and _across(at, leader.global_position) > 18.0 + slack:
+				return leader.global_position
+			return null
+		"hold":
+			if command_spot != Vector3.INF and _across(at, command_spot) > 10.0 + slack:
+				return command_spot
+			return null
+		"flank":
+			var point := flank_point(mech)
+			if point == Vector3.INF or _across(at, point) < FLANK_REACHED + slack:
+				command = "attack"  # round the side (or nowhere to go): now go for it
+				return null
+			return point
+		"attack":
+			return null
 	if _leader_ok():
 		var gap := at.distance_to(leader.global_position)
-		if (regroup_left > 0.0 and gap > 15.0) or (order == "follow" and gap > 22.0) or (order == "support" and gap > 40.0):
+		if (order == "follow" and gap > 22.0) or (order == "support" and gap > 40.0):
 			return leader.global_position
 	if order == "defend" and _home != Vector3.INF and at.distance_to(_home) > 28.0:
 		return _home
 	return null
+
+
+## The distance between two points across the ground, ignoring height.
+static func _across(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## Where a flank aims for: out to one side of the target, square to the line from the leader (or
+## this pilot) to it, so the target is caught from two directions. INF without a target.
+func flank_point(mech: Mech) -> Vector3:
+	if focus == null or not is_instance_valid(focus):
+		return Vector3.INF
+	var from := leader.global_position if _leader_ok() else mech.global_position
+	var line := focus.global_position - from
+	line.y = 0.0
+	if line.length() < 1.0:
+		line = Vector3.FORWARD
+	line = line.normalized()
+	var side := Vector3(-line.z, 0.0, line.x) * flank_side
+	var point := focus.global_position + side * FLANK_WIDTH
+	point.y = focus.global_position.y
+	return point
 
 
 ## The height a flyer keeps above: the open-field floor, or clear of the canyon rim.
@@ -620,7 +714,7 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 	if absf(body_yaw) > FACING_DEADZONE:
 		c.turn = -clampf(body_yaw * 2.5, -1.0, 1.0)
 	var ideal := clampf(_longest_range(mech) * 0.4, 18.0, 80.0)
-	if order == "attack":
+	if _pressing():
 		ideal *= 0.7
 	var melee := _has_melee(mech)
 	var health := mech.damage.total_ratio()
@@ -803,6 +897,10 @@ func _fly(mech: Mech, c: MechControls, delta: float) -> void:
 	c.throttle = 0.85
 	# A flyer that strays far from the middle of the map turns back toward it.
 	var steer_yaw := yaw_to
+	# Under orders (follow, hold, flank): head there and circle it, fighting what comes in reach.
+	var goal: Variant = _goal(mech)
+	if goal != null:
+		steer_yaw = wrapf(atan2(-((goal as Vector3).x - origin.x), -((goal as Vector3).z - origin.z)) - mech.rotation.y, -PI, PI)
 	var leash := (minf(grid.half_x(), grid.half_z()) * 0.8) if grid != null else 600.0
 	if Vector2(origin.x, origin.z).length() > leash:
 		steer_yaw = wrapf(atan2(origin.x, origin.z) - mech.rotation.y, -PI, PI)
