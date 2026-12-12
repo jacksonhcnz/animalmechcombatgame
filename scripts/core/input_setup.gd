@@ -111,8 +111,10 @@ static func _defaults() -> Dictionary:
 		"use_equipment": [_key(KEY_F), _button(JOY_BUTTON_X)],
 		"toggle_view": [_key(KEY_C), _button(JOY_BUTTON_Y)],
 		"free_look": [_key(KEY_ALT), _button(JOY_BUTTON_DPAD_UP)],
-		"order_focus": [_key(KEY_T), _button(JOY_BUTTON_DPAD_RIGHT)],
-		"order_regroup": [_key(KEY_V)],
+		"order_follow": [_key(KEY_1)],
+		"order_flank": [_key(KEY_2)],
+		"order_focus": [_key(KEY_3), _button(JOY_BUTTON_DPAD_RIGHT)],
+		"order_hold": [_key(KEY_4)],
 	}
 
 

@@ -2,6 +2,20 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.43.0
+
+- **Story mode: team orders on the number keys, over the radio.** With a tactics coach, four keys order your teammates mid-match:
+  - **1 Follow me:** they form up on you.
+  - **2 Flank:** they swing wide round the enemy you're aiming at, one down each side, then attack it.
+  - **3 Attack my target:** they go after the enemy you're aiming at. With nobody in your sights, it's **weapons free**: they fight as they like again.
+  - **4 Hold:** they hold where you are now.
+  - An order lasts until you give another, its target goes down, or the teammate is destroyed. Flying teammates take orders too, circling the spot.
+- **The radio.** Your call and each teammate's answer show down the left of the screen, one after another with a click of static. Each personality answers in its own words: the cocky ace, the steady veteran and the nervous rookie.
+  - **Teammates can say no.** A cocky ace may refuse to follow or hold, and a nervous rookie may refuse to attack or flank ("Too hot, holding here!"). The better your chemistry, the less often they refuse, and never at 100. The steady veteran always does as told.
+  - The radio is text for now. Recorded voice lines can be added later as sound files, with no code changes.
+- **T and V are gone:** attack my target is on **3** (gamepad D-pad right as before) and regroup is now follow me on **1**. All four keys can be changed in Options.
+- Online play needs 0.43.0 on both sides.
+
 ## 0.42.2
 
 - **Computer pilots find their way round maps built in the map editor.** On maps with raised decks and ramps, like the Dome, they used to stall against a wall whenever there was no straight line to the other team. Their route finding saw only the ground floor, so every ramp looked like a wall. Now:

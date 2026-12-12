@@ -182,6 +182,32 @@ func _career() -> bool:
 
 var _career_result: Dictionary = {}
 var _career_left: float = -1.0
+## Story mode's order keys and the order each gives (AiPilot.COMMANDS).
+const ORDER_ACTIONS := {"order_follow": "follow", "order_flank": "flank", "order_focus": "attack", "order_hold": "hold"}
+var _radio_rng := RandomNumberGenerator.new()
+
+
+## Gives your teammates an order and puts it over the radio: your call, then each teammate's
+## answer a moment apart (or a refusal). Nothing goes out without a target to flank, or with no
+## teammate able to hear.
+func _radio_order(command: String) -> void:
+	var result := session.order_teammates(command, _radio_rng)
+	var given := str(result["order"])
+	if hud == null:
+		return
+	if given == "":
+		hud.flash("No target in your sights" if command == "flank" else "Nobody to order")
+		return
+	var call := Career.radio_call(given, _radio_rng)
+	hud.radio.say("You", str(call["text"]), 0.0, RadioLog.YOU_COLOUR, "you/%s_%d" % [given, int(call["index"])])
+	var delay := 0.9
+	for reply: Dictionary in result["replies"]:
+		var kind := str(reply["personality"])
+		var agreed := bool(reply["agreed"])
+		var line := Career.radio_reply(kind, given, agreed, _radio_rng)
+		var key := given if agreed else "refuse_" + given
+		hud.radio.say(str(reply["name"]), str(line["text"]), delay, RadioLog.MATE_COLOUR if agreed else RadioLog.REFUSE_COLOUR, "%s/%s_%d" % [kind, key, int(line["index"])])
+		delay += 1.1
 
 
 ## Story mode: you fly the mech and guns you own, so there's no mech-and-loadout panel, and the
@@ -192,13 +218,11 @@ func _career_process(delta: float) -> void:
 		return
 	if session.choice_window() and session.has_local_pilot() and session.phase != NetSession.Phase.FINISHED:
 		session.press_ready()
-	# Orders to your teammates, with a tactics coach.
+	# Orders to your teammates over the radio, with a tactics coach.
 	if bool(LaunchConfig.career.get("tactics", false)) and not _pause.is_open():
-		for command in ["focus", "regroup"]:
-			if InputMap.has_action("order_" + command) and Input.is_action_just_pressed("order_" + command):
-				var heard := session.order_teammates(command)
-				if hud != null:
-					hud.flash("Orders: %s" % ("focus that target" if command == "focus" else "regroup on me") if heard > 0 else "No target in your sights" if command == "focus" else "Nobody to order")
+		for action: String in ORDER_ACTIONS:
+			if InputMap.has_action(action) and Input.is_action_just_pressed(action):
+				_radio_order(str(ORDER_ACTIONS[action]))
 	if session.phase == NetSession.Phase.FINISHED and _career_result.is_empty():
 		var me := session.my_result()
 		var ours := int(session.team_wins[0 if int(me.get("team", 1)) == 1 else 1])

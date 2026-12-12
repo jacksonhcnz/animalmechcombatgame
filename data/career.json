@@ -1873,6 +1873,39 @@
 						"They got lucky.",
 						"I was carrying you out there."
 					]
+				},
+				"refuse": {
+					"follow": 0.35,
+					"hold": 0.45
+				},
+				"radio": {
+					"follow": [
+						"Fine, I'll babysit.",
+						"Right behind you. Try to keep up anyway."
+					],
+					"flank": [
+						"Going wide. Watch them panic.",
+						"Flanking. This'll be fun."
+					],
+					"attack": [
+						"That one's mine.",
+						"On it. Lights out."
+					],
+					"hold": [
+						"Holding. Boring, but holding.",
+						"Fine. I'll sit here and look good."
+					],
+					"free": [
+						"Finally. Picking my own fights."
+					],
+					"refuse": {
+						"follow": [
+							"Nah, the fight's up front."
+						],
+						"hold": [
+							"Sit still? Not a chance, I'm pushing."
+						]
+					}
 				}
 			},
 			"steady": {
@@ -1897,6 +1930,29 @@
 						"Shake it off. Repairs, then practice.",
 						"Not our day."
 					]
+				},
+				"refuse": {},
+				"radio": {
+					"follow": [
+						"Forming up on you.",
+						"With you. I've got your back."
+					],
+					"flank": [
+						"Swinging wide. Keep them busy.",
+						"Copy, flanking."
+					],
+					"attack": [
+						"Target confirmed. Engaging.",
+						"On your mark. Engaging."
+					],
+					"hold": [
+						"Holding this ground.",
+						"Copy. Nobody gets past here."
+					],
+					"free": [
+						"Weapons free. Copy."
+					],
+					"refuse": {}
 				}
 			},
 			"nervous": {
@@ -1921,7 +1977,62 @@
 						"I'll be better next time, promise.",
 						"I froze up out there."
 					]
+				},
+				"refuse": {
+					"attack": 0.3,
+					"flank": 0.45
+				},
+				"radio": {
+					"follow": [
+						"Right behind you! Don't leave me.",
+						"Coming, coming!"
+					],
+					"flank": [
+						"Round the side? Okay... okay, going."
+					],
+					"attack": [
+						"That one? Okay, shooting!",
+						"Engaging! I think!"
+					],
+					"hold": [
+						"Holding. I can hold. I think.",
+						"Staying put. Please come back."
+					],
+					"free": [
+						"On my own? Okay..."
+					],
+					"refuse": {
+						"attack": [
+							"Too hot, holding here!"
+						],
+						"flank": [
+							"Out there on my own? I can't, sorry!"
+						]
+					}
 				}
+			}
+		},
+		"radio": {
+			"calls": {
+				"follow": [
+					"Form up on me.",
+					"On me, everyone."
+				],
+				"flank": [
+					"Go wide, hit their side.",
+					"Flank my target."
+				],
+				"attack": [
+					"Focus my target.",
+					"Everyone on that one."
+				],
+				"hold": [
+					"Hold this position.",
+					"Dig in here."
+				],
+				"free": [
+					"Weapons free. Pick your targets."
+				]
 			}
 		},
 		"chemistry": {

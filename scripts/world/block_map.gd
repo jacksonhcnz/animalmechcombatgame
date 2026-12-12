@@ -50,6 +50,15 @@ static func kinds() -> Array[String]:
 	return result
 
 
+## The floor's two checker tones: the map's own "floor" if it gives one (two colours, such as an
+## overgrown green), otherwise grey.
+static func floor_tones(map_def: Dictionary) -> Array[Color]:
+	var tones: Variant = map_def.get("floor", FLOOR_TONES)
+	if not (tones is Array and tones.size() == 2 and str(tones[0]).is_valid_html_color() and str(tones[1]).is_valid_html_color()):
+		tones = FLOOR_TONES
+	return [Color(str(tones[0])), Color(str(tones[1]))]
+
+
 static func cell() -> float:
 	return float(catalog().get("cell", 8.0))
 
@@ -182,7 +191,14 @@ static func tone_color(tone: String, at: Vector3, block: Array) -> Color:
 	return Color(tones.get(tone, "#888888"))
 
 
-## The world-space box round each part of a block, for the computer pilots' map.
+## Whether a part is solid: mechs and shots hit it and computer pilots walk round it. A part with
+## "solid": false (ferns, grass, hanging vines) is only drawn, and mechs walk through it.
+static func is_solid(part: Dictionary) -> bool:
+	return bool(part.get("solid", true))
+
+
+## The world-space box round each part of a block (solid or not, in the order of its parts), for the
+## computer pilots' map.
 static func part_boxes(map_def: Dictionary, block: Array) -> Array[AABB]:
 	var xf := block_transform(map_def, block)
 	var result: Array[AABB] = []
@@ -209,7 +225,7 @@ static func add_block(into: Geometry, map_def: Dictionary, block: Array, local: 
 		if str(part.get("shape", "box")) == "wedge":
 			into.wedge(xf, lo, hi, color, part.get("glow", false))
 		else:
-			into.box(xf, lo, hi, color, part.get("glow", false))
+			into.box(xf, lo, hi, color, part.get("glow", false), is_solid(part))
 
 
 static func _vec(a: Array) -> Vector3:
@@ -241,10 +257,13 @@ static func rasterize(map_def: Dictionary) -> Canyon.Grid:
 				if c.length() > r:
 					grid.raised[j * grid.nx + i] = 1
 	for block: Array in map_def.get("blocks", []):
-		if block_def(str(block[0])).is_empty():
+		var parts: Array = block_def(str(block[0])).get("parts", [])
+		if parts.is_empty():
 			continue
-		for box in part_boxes(map_def, block):
-			if box.end.y < NAV_STEP or box.position.y > NAV_CLEAR:
+		var boxes := part_boxes(map_def, block)
+		for n in boxes.size():
+			var box := boxes[n]
+			if not is_solid(parts[n]) or box.end.y < NAV_STEP or box.position.y > NAV_CLEAR:
 				continue
 			var i0 := maxi(0, int(floor((box.position.x - grid.x0) / grid.cell + 0.15)))
 			var i1 := mini(grid.nx - 1, int(ceil((box.end.x - grid.x0) / grid.cell - 0.15)) - 1)
@@ -284,6 +303,10 @@ static func validate(map_def: Dictionary, tag: String) -> Array[String]:
 		return p
 	if not SHAPES.has(str(map_def.get("shape", "square"))):
 		p.append("%s: shape must be square or round" % tag)
+	if map_def.has("floor"):
+		var floor_def: Variant = map_def["floor"]
+		if not (floor_def is Array and floor_def.size() == 2 and str(floor_def[0]).is_valid_html_color() and str(floor_def[1]).is_valid_html_color()):
+			p.append("%s: floor must be two colours, such as [\"#7d8a6a\", \"#84916f\"]" % tag)
 	var taken := {}
 	for block: Variant in map_def.get("blocks", []):
 		if not (block is Array and block.size() == 5):
@@ -335,6 +358,8 @@ static func validate_catalog() -> Array[String]:
 				p.append("%s: unknown tone '%s'" % [tag, tone])
 			if not ["box", "wedge"].has(str(part.get("shape", ""))):
 				p.append("%s: a part's shape must be box or wedge" % tag)
+			if part.has("solid") and not (part["solid"] is bool and (part["solid"] or part.get("shape", "") == "box")):
+				p.append("%s: solid must be true or false (and only a box can be not solid)" % tag)
 			var lo := _vec(part.get("min", [0, 0, 0]))
 			var hi := _vec(part.get("max", [0, 0, 0]))
 			if hi.x <= lo.x or hi.y <= lo.y or hi.z <= lo.z:
@@ -398,20 +423,22 @@ static func _floor(into: Geometry, map_def: Dictionary) -> void:
 	var h := half_extent(map_def)
 	var c := cell()
 	var n := grid_size(map_def)
+	var tones := floor_tones(map_def)
+	var seam := SEAM if not map_def.has("floor") else tones[0].darkened(0.12)
 	if is_round(map_def):
 		var r := radius(map_def)
 		var steps := 96
 		for s in steps:
 			var a0 := TAU * s / steps
 			var a1 := TAU * (s + 1) / steps
-			into.tri(Vector3(0, 0, 0), Vector3(cos(a0) * r, 0, sin(a0) * r), Vector3(cos(a1) * r, 0, sin(a1) * r), Vector3.UP, Color(FLOOR_TONES[0]), true)
+			into.tri(Vector3(0, 0, 0), Vector3(cos(a0) * r, 0, sin(a0) * r), Vector3(cos(a1) * r, 0, sin(a1) * r), Vector3.UP, tones[0], true)
 		# Seams every two cells, cut off at the edge.
 		for g in range(-n.x / 2, n.x / 2 + 1, 2):
 			var x := float(g) * c
 			var half := sqrt(maxf(r * r - x * x, 0.0))
 			if half > 1.0:
-				into.box(Transform3D.IDENTITY, Vector3(x - 0.2, 0.0, -half), Vector3(x + 0.2, 0.03, half), SEAM, false, false)
-				into.box(Transform3D.IDENTITY, Vector3(-half, 0.0, x - 0.2), Vector3(half, 0.03, x + 0.2), SEAM, false, false)
+				into.box(Transform3D.IDENTITY, Vector3(x - 0.2, 0.0, -half), Vector3(x + 0.2, 0.03, half), seam, false, false)
+				into.box(Transform3D.IDENTITY, Vector3(-half, 0.0, x - 0.2), Vector3(half, 0.03, x + 0.2), seam, false, false)
 	else:
 		for j in range(0, n.y, 2):
 			for i in range(0, n.x, 2):
@@ -419,7 +446,7 @@ static func _floor(into: Geometry, map_def: Dictionary) -> void:
 				var z0 := -h.y + j * c
 				var x1 := minf(x0 + 2.0 * c, h.x)
 				var z1 := minf(z0 + 2.0 * c, h.y)
-				var tone := Color(FLOOR_TONES[(i / 2 + j / 2) % 2])
+				var tone := tones[(i / 2 + j / 2) % 2]
 				into.tri(Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3.UP, tone, true)
 				into.tri(Vector3(x0, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z1), Vector3.UP, tone, true)
 	# The halfway line, where the map is mirrored.
