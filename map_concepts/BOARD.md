@@ -28,7 +28,7 @@ Inspiration: Symmetric competitive arena shooter layouts
 
 ![Crossfire Court](crossfire_court/sketch.png)
 
-## Built (3)
+## Built (4)
 
 ### Oasis Spine (`oasis_spine`, terrain)
 
@@ -59,4 +59,14 @@ Inspiration: Highland river valleys, fords and shingle islands
 Note: Chosen to build
 
 ![River Ford](river_ford/sketch.png)
+
+### Shattered Towers (`shattered_towers`, blocks)
+
+A dense dead city 500 years on, swallowed by the forest. Every block between the narrow streets is built up with slim tower shells 16 to 76 m tall: rows of empty windows, vines, broken floors and trees growing from their tops, a few leaning out over the street. Ground-floor breaches let walkers cut through the blocks; blast holes up high let flyers through. A grown-over toppled skyscraper lies across the middle in three pieces; two blocks have fallen in and become woods; trees, ferns, dead lamps and rusted cranes fill the streets.
+
+Inspiration: Post-apocalyptic ruins 500 years after the fall: toppled skyscrapers, holes blown through buildings; reference pictures of overgrown, vine-covered tower blocks and a forest-filled street
+
+Note: Dense overgrown version, built.
+
+![Shattered Towers](shattered_towers/sketch.png)
 
