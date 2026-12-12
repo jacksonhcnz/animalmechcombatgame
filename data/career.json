@@ -168,7 +168,8 @@
 		"mesa_basin",
 		"oasis_spine",
 		"ring_arena",
-		"river_ford"
+		"river_ford",
+		"shattered_towers"
 	],
 	"ruleset": "practice_match",
 	"starters": {
