@@ -28,7 +28,7 @@ Inspiration: Symmetric competitive arena shooter layouts
 
 ![Crossfire Court](crossfire_court/sketch.png)
 
-## Built (4)
+## Built (5)
 
 ### Oasis Spine (`oasis_spine`, terrain)
 
@@ -39,6 +39,16 @@ Inspiration: Desert-war maps with corner bases and a rocky spine (Jackson's El A
 Note: Chosen to build (rolling ground version)
 
 ![Oasis Spine](oasis_spine/sketch.png)
+
+### Overgrown City (`overgrown_city`, terrain)
+
+The same dead city swallowed by green: ruined towers of every height on rolling, grassed-over streets, with fallen slabs leaning on the ruins as ramps, rubble mounds, bomb craters and a forest closing in at the edge.
+
+Inspiration: Post-apocalyptic ruins 500 years after the fall, reclaimed by nature
+
+Note: Picked: overgrown ruined city on rolling green ground; fallen-slab perches, centre rubble heap, forest ring.
+
+![Overgrown City](overgrown_city/sketch.png)
 
 ### Ring Arena (`ring_arena`, blocks)
 
