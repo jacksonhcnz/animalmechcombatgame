@@ -37,6 +37,13 @@ var spot_cell := PackedInt32Array()
 var cell_first := PackedInt32Array()
 var links: Array[PackedInt32Array] = []
 var patch := PackedInt32Array()
+## The spots each spot drops to: down off an edge, one way only. They are used only to reach a patch
+## that can't be walked to, so a mech up on a bush or a wall gets down but a deck is left by its ramp.
+var drops: Array[PackedInt32Array] = []
+## The patches each patch drops to.
+var _patch_drops: Dictionary = {}
+## How many metres of walking a metre of falling counts as: it goes a little further for a lower drop.
+const DROP_COST := 3.0
 
 ## Per cell: the solid boxes reaching into it (for walls between neighbours), and the ramps over it.
 var _boxes: Array = []
@@ -141,6 +148,7 @@ func _build(map_def: Dictionary) -> void:
 			if not links[t].has(s):
 				links[t].append(s)
 	_build_patches()
+	_build_drops()
 
 
 func _cell_x(x: float) -> int:
@@ -268,6 +276,57 @@ func _build_patches() -> void:
 		next += 1
 
 
+func _build_drops() -> void:
+	drops.resize(spot_y.size())
+	for s in spot_y.size():
+		drops[s] = PackedInt32Array()
+		if spot_y[s] <= FLAT_STEP:
+			continue
+		var c := spot_cell[s]
+		for d in _NEIGHBOURS:
+			var i := c % nx + d.x
+			var k := c / nx + d.y
+			if d.x != 0 and d.y != 0 or i < 0 or k < 0 or i >= nx or k >= nz:
+				continue  # straight off, not over a corner
+			# It lands on the highest spot below.
+			var t := -1
+			for below in range(cell_first[k * nx + i], cell_first[k * nx + i + 1]):
+				if spot_y[below] < spot_y[s] - FLAT_STEP:
+					t = below
+			if t < 0 or patch[t] == patch[s] or not _clear_drop(s, t):
+				continue
+			drops[s].append(t)
+			if not _patch_drops.has(patch[s]):
+				_patch_drops[patch[s]] = {}
+			_patch_drops[patch[s]][patch[t]] = true
+
+
+## Whether a mech can walk off spot `s` and fall to spot `t` beside it with nothing in the way.
+func _clear_drop(s: int, t: int) -> bool:
+	var from := spot_position(s)
+	var over := Vector3(spot_at[t].x, from.y, spot_at[t].z)
+	if not _clear_between(from, spot_cell[s], over, spot_cell[t]):
+		return false
+	for box: AABB in _boxes[spot_cell[t]]:
+		# A low ledge it can't step over, or something sticking out over the landing.
+		if box.intersects_segment(from + Vector3.UP * 0.5, over + Vector3.UP * 0.5) != null \
+				or box.intersects_segment(spot_at[t] + Vector3.UP * 0.5, over + Vector3.UP * 0.5) != null:
+			return false
+	return true
+
+
+## The patches that can be got to from `from` by dropping down, itself included.
+func _patches_below(from: int) -> Dictionary:
+	var found := {from: true}
+	var queue: Array[int] = [from]
+	while not queue.is_empty():
+		for next: int in _patch_drops.get(queue.pop_back(), {}):
+			if not found.has(next):
+				found[next] = true
+				queue.append(next)
+	return found
+
+
 ## The spot a mech at `at` is standing on (or the nearest one), -1 off the map.
 func locate(at: Vector3) -> int:
 	var i := clampi(_cell_x(at.x), 0, nx - 1)
@@ -301,8 +360,8 @@ func locate(at: Vector3) -> int:
 
 
 ## A route from one place to another as points to walk through (the last nearest the goal), or
-## empty if there is none. A goal that can't be walked to (on a block with no ramp up) is swapped
-## for the nearest spot that can.
+## empty if there is none. It drops down off edges only when the goal can't be walked to. A goal that
+## can't be got to at all (on a block with no ramp up) is swapped for the nearest spot that can.
 func plan(from: Vector3, to: Vector3) -> Array[Vector3]:
 	var route: Array[Vector3] = []
 	var start := locate(from)
@@ -313,10 +372,14 @@ func plan(from: Vector3, to: Vector3) -> Array[Vector3]:
 	var way_out := _way_out(from, start, patch[goal]) if links[start].is_empty() else -1
 	if way_out >= 0:
 		start = way_out
+	var dropping := false
 	if patch[goal] != patch[start]:
-		goal = _nearest_in_patch(to, patch[start])
-		if goal < 0:
-			return route
+		var reach := _patches_below(patch[start])
+		dropping = reach.size() > 1
+		if not reach.has(patch[goal]):
+			goal = _nearest_in_patches(to, reach)
+			if goal < 0:
+				return route
 	var count := spot_y.size()
 	var cost := PackedFloat32Array()
 	cost.resize(count)
@@ -338,6 +401,15 @@ func plan(from: Vector3, to: Vector3) -> Array[Vector3]:
 		for t in links[here]:
 			var t_at := spot_at[t]
 			var step := so_far + at.distance_to(t_at)
+			if step < cost[t]:
+				cost[t] = step
+				came[t] = here
+				_push(heap_priority, heap_spot, step + t_at.distance_to(goal_at), t)
+		if not dropping:
+			continue
+		for t in drops[here]:
+			var t_at := spot_at[t]
+			var step := so_far + at.distance_to(t_at) + (at.y - t_at.y) * DROP_COST
 			if step < cost[t]:
 				cost[t] = step
 				came[t] = here
@@ -377,11 +449,11 @@ func _way_out(from: Vector3, start: int, goal_patch: int) -> int:
 	return best
 
 
-func _nearest_in_patch(at: Vector3, which: int) -> int:
+func _nearest_in_patches(at: Vector3, which: Dictionary) -> int:
 	var best := -1
 	var best_gap := INF
 	for s in spot_y.size():
-		if patch[s] != which:
+		if not which.has(patch[s]):
 			continue
 		var p := spot_position(s)
 		var gap := Vector2(p.x - at.x, p.z - at.z).length_squared() + (p.y - at.y) * (p.y - at.y) * 4.0
