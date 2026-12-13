@@ -40,6 +40,8 @@ func _run() -> void:
 	_check(BlockMap.validate_catalog().is_empty(), "the block catalog is valid: %s" % [BlockMap.validate_catalog()])
 	_floors_and_ruins()
 	_out_from_posts()
+	_down_from_blocks()
+	await _walks_off_a_bush()
 	await process_frame
 	var id: String = await _editing()
 	await process_frame
@@ -105,6 +107,72 @@ func _out_from_posts() -> void:
 	walled["blocks"] = [["dead_lamp", 8, 0, 8, 0], ["tall_block", 9, 0, 7, 0], ["tall_block", 9, 0, 8, 0], ["tall_block", 9, 0, 9, 0]]
 	var plan := LevelNav.build(walled).plan(BlockMap.cell_centre(walled, 8, 8) + Vector3(2.5, 0, 1), BlockMap.cell_centre(walled, 12, 2))
 	_check(not plan.is_empty() and plan[0].distance_to(BlockMap.cell_centre(walled, 8, 9)) < 1.0, "between a lamp and a wall, the way out is along the wall: %s" % [plan.slice(0, 2)])
+
+
+## A mech up on something with no ramp gets a route that steps down off it, on a side that is open.
+func _down_from_blocks() -> void:
+	var up := {"bush": 3.4, "half_wall": 3.4, "cube": 4.0}
+	for kind: String in up:
+		var map := BlockMap.new_map("drop_test", "Drop Test", 16)
+		map["blocks"] = [[kind, 8, 0, 8, 0]]
+		var nav := LevelNav.build(map)
+		var start := BlockMap.cell_centre(map, 8, 8) + Vector3.UP * float(up[kind])
+		var goal := BlockMap.cell_centre(map, 8, 2)
+		if nav.spot_y[nav.locate(start)] < 1.0:
+			continue  # too thin to stand on: no spot of its own
+		var route := nav.plan(start, goal)
+		_check(not route.is_empty() and route[0].y < 0.5 and route[-1].distance_to(goal) < 1.0, "a mech on a %s is routed down off it and on: %s" % [kind, route.slice(0, 2)])
+		_check(nav.plan(goal, start).all(func(p: Vector3) -> bool: return p.y < 0.5), "but nothing is routed up onto a %s" % kind)
+	# Walled in on three sides, it goes down the fourth, not through a wall.
+	var walled := BlockMap.new_map("drop_test", "Drop Test", 16)
+	walled["blocks"] = [["bush", 8, 0, 8, 0], ["tall_block", 8, 0, 7, 0], ["tall_block", 7, 0, 8, 0], ["tall_block", 9, 0, 8, 0]]
+	var out := LevelNav.build(walled).plan(BlockMap.cell_centre(walled, 8, 8) + Vector3.UP * 3.4, BlockMap.cell_centre(walled, 8, 2))
+	_check(not out.is_empty() and out[0].distance_to(BlockMap.cell_centre(walled, 8, 9)) < 1.0, "it steps down on the open side: %s" % [out.slice(0, 2)])
+	# From the middle of a raised block it crosses the top first, and two steps down are two drops.
+	var stacked := BlockMap.new_map("drop_test", "Drop Test", 16)
+	var blocks := []
+	for i in range(6, 11):
+		for k in range(6, 11):
+			blocks.append(["cube", i, 0, k, 0])
+	blocks.append(["cube", 8, 1, 8, 0])
+	stacked["blocks"] = blocks
+	var down := LevelNav.build(stacked).plan(BlockMap.cell_centre(stacked, 8, 8) + Vector3.UP * 8.0, BlockMap.cell_centre(stacked, 8, 2))
+	_check(down.size() > 3 and absf(down[0].y - 4.0) < 0.1 and down[-1].distance_to(BlockMap.cell_centre(stacked, 8, 2)) < 1.0, "down two levels, one at a time: %s" % [down])
+	# Where there is a ramp, it is used: no jumping off a deck that can be walked off.
+	blocks.append(["ramp", 8, 0, 11, 0])
+	var ramped := LevelNav.build(stacked).plan(BlockMap.cell_centre(stacked, 8, 7) + Vector3.UP * 4.0, BlockMap.cell_centre(stacked, 8, 2))
+	_check(ramped.any(func(p: Vector3) -> bool: return p.y > 0.5 and p.y < 3.5), "a raised block with a ramp is left by the ramp")
+
+
+## The same for real: a computer pilot's raptor standing on a bush gets down and crosses the map.
+func _walks_off_a_bush() -> void:
+	await process_frame
+	var map := BlockMap.new_map("drop_test", "Drop Test", 24)
+	map["blocks"] = [["bush", 12, 0, 16, 0]]
+	for side in 4:
+		var world := Node3D.new()
+		root.add_child(world)
+		var grid := BlockMap.build(world, map)
+		var bot := Mech.create("velociraptor", Ruleset.load_id("standard"))
+		var enemy := Mech.create("lion", Ruleset.load_id("standard"))
+		world.add_child(bot)
+		world.add_child(enemy)
+		bot.position = BlockMap.cell_centre(map, 12, 16) + Vector3.UP * 4.5
+		bot.rotation.y = side * PI * 0.5
+		enemy.position = BlockMap.cell_centre(map, 12, 2) + Vector3.UP * 3.0
+		var pilot := AiPilot.new("hard")
+		pilot.grid = grid
+		var enemies: Array[Mech] = [enemy]
+		var took := INF
+		for i in 60 * 12:
+			pilot.think(bot, enemies, 1.0 / 60.0)
+			await physics_frame
+			if bot.is_on_floor() and bot.global_position.y < 1.0:
+				took = i / 60.0
+				break
+		_check(took < 8.0, "a raptor on a bush, facing %d degrees, gets down by itself (%.1f s, at %s)" % [side * 90, took, bot.global_position])
+		world.queue_free()
+		await process_frame
 
 
 ## Builds a small map in the editor and saves it. Returns its id.
