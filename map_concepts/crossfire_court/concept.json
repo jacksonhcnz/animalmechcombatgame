@@ -1,0 +1,11 @@
+{
+	"id": "crossfire_court",
+	"title": "Crossfire Court",
+	"pitch": "A compact, four-way symmetric tournament square. An 8 m central block with stairs east and west is the king of the hill, with walled flank lanes either side and low cover to trade shots over.",
+	"inspiration": "Symmetric competitive arena shooter layouts",
+	"style": "blocks",
+	"status": "new",
+	"note": "",
+	"created": "2026-12-11",
+	"updated": "2026-12-11"
+}

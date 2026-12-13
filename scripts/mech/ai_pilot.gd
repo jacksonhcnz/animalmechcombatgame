@@ -11,6 +11,11 @@ const HEAD_TOLERANCE := deg_to_rad(5.0)
 const MELEE_REACH := 11.0
 ## A flying pilot stays above this height (metres) so a turn or a stall does not put it in the ground.
 const FLY_FLOOR := 32.0
+## A take-off needs this much clear air ahead (metres), rising about this steeply (radians).
+const TAKEOFF_RUN := 30.0
+const TAKEOFF_CLIMB := 0.35
+## With something in the way on every side, a flyer waits this long (seconds) before taking off anyway.
+const TAKEOFF_WAIT := 5.0
 ## Path finding on a canyon map works on blocks this many ground cells wide.
 ## Routes are planned over blocks of about this many metres (a whole number of map cells).
 const NAV_BLOCK_METRES := 16.0
@@ -76,6 +81,8 @@ var _unstick_left: float = 0.0
 var _unstick_turn: float = 1.0
 var _noise := Vector2.ZERO
 var _noise_left: float = 0.0
+## How long a landed flyer has been looking for a clear way to take off (seconds).
+var _grounded_for: float = 0.0
 
 
 ## Switched weapons (blades, shield) whose button was pressed last frame, by mount.
@@ -126,14 +133,16 @@ func think(mech: Mech, enemies: Array[Mech], delta: float) -> void:
 		_noise = Vector2(_rng.randfn(0.0, wobble), _rng.randfn(0.0, wobble))
 		_noise_left = 0.4
 	if mech.is_flying() and mech.landed:
-		if _roof_over(mech):
+		if _roof_over(mech) or not _wings_lift(mech):
 			# Landed under a deck: taking off would only hit it. Walk out into the open first.
+			# (And with its wings too far gone to fly, it fights on foot.)
 			_walk(mech, c, delta)
 			c.jump = false
+			_grounded_for = 0.0
 		else:
-			# Down on its feet: take off again at once.
-			c.jump = true
+			_take_off(mech, c, delta)
 	elif mech.is_flying():
+		_grounded_for = 0.0
 		_fly(mech, c, delta)
 	else:
 		_walk(mech, c, delta)
@@ -145,6 +154,51 @@ func _roof_over(mech: Mech) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 14.0)
 	query.exclude = [mech.get_rid()]
 	return not mech.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+## Whether the wings can still carry the mech, flat out (one wing can, just).
+func _wings_lift(mech: Mech) -> bool:
+	return mech.stall_air_speed() < mech.top_air_speed()
+
+
+## Down on its feet: takes off again at once, unless it would fly straight into something (at a
+## spawn, often a teammate standing in front). Then it turns to the nearest clear way first.
+func _take_off(mech: Mech, c: MechControls, delta: float) -> void:
+	_grounded_for += delta
+	if _grounded_for > TAKEOFF_WAIT or _runway_clear(mech, 0.0):
+		c.jump = true
+		return
+	for step in range(1, 7):
+		for side: float in [1.0, -1.0]:
+			var turn := side * step * PI / 6.0
+			if _runway_clear(mech, turn):
+				c.turn = -side
+				return
+	# Hemmed in: walk on toward the fight and look again.
+	_walk(mech, c, delta)
+	c.jump = false
+
+
+## Whether nothing stands in the way of a take-off `turn` radians to the left of where it faces.
+func _runway_clear(mech: Mech, turn: float) -> bool:
+	var size: Vector3 = mech._collider_size()
+	var box := BoxShape3D.new()
+	box.size = size + Vector3(1.0, 0.0, 0.0)
+	var heading := Basis(Vector3.UP, mech.rotation.y + turn)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = box
+	query.collision_mask = Mech.LAYER_WORLD | Mech.LAYER_MECH
+	query.exclude = [mech.get_rid()]
+	var way := heading * Vector3(0.0, sin(TAKEOFF_CLIMB), -cos(TAKEOFF_CLIMB))
+	var start := mech.global_position + Vector3.UP * 0.6
+	var space := mech.get_world_3d().direct_space_state
+	# The sweep below doesn't see what the box touches to begin with, so look just ahead first.
+	query.transform = Transform3D(heading, start + way * 1.5)
+	if not space.intersect_shape(query, 1).is_empty():
+		return false
+	query.transform = Transform3D(heading, start)
+	query.motion = way * TAKEOFF_RUN
+	return space.cast_motion(query)[0] >= 1.0
 
 
 func _leader_ok() -> bool:
@@ -171,6 +225,7 @@ func on_spawn() -> void:
 	command = ""
 	focus = null
 	_home = Vector3.INF
+	_grounded_for = 0.0
 
 
 ## Whether the pilot is fighting aggressively: an "attack" order before or during the match.
@@ -916,6 +971,10 @@ func _fly(mech: Mech, c: MechControls, delta: float) -> void:
 	if mech.stalled and origin.y > _fly_floor() * 0.6:
 		c.vertical = minf(c.vertical, -0.3)
 		c.throttle = 1.0
+	elif mech.stalled and (mech.is_on_floor() or mech._ground_gap() < float(mech.def.get("landing", {}).get("touch_height", 0.0))):
+		# Stalled on or just off the ground: it can't climb out of that, and pulling up stops it landing.
+		# Let it settle onto its feet, so it can take off again.
+		c.vertical = 0.0
 
 	# The guns follow the head, which can look away from the nose.
 	var twist := deg_to_rad(float(mech.def["base"]["twist_limit_deg"]))

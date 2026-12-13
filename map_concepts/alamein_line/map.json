@@ -1,0 +1,511 @@
+{
+	"id": "alamein_line",
+	"name": "Alamein Line",
+	"notes": "Open desert between a coast railway and a sunken salt-flat flank. Two long low ridges and trench lines guard each side, a small station halt holds the middle, and the depression gives a hidden low route round the west. Inspired by the real El Alamein line of 1942. Mirrored across the middle (z -> -z).",
+	"terrain": true,
+	"cell": 8,
+	"size": [
+		1000,
+		1240
+	],
+	"ground": {
+		"roll": 3,
+		"wavelength": 110,
+		"seed": 42
+	},
+	"edge": {
+		"width": 60,
+		"height": 46
+	},
+	"town": {
+		"radius": 120,
+		"layout": "scatter",
+		"gap": 9,
+		"size": [
+			10,
+			20
+		],
+		"pack": 0.9,
+		"lane_width": 14,
+		"lanes": [
+			[
+				[
+					0,
+					-120
+				],
+				[
+					0,
+					120
+				]
+			],
+			[
+				[
+					-120,
+					0
+				],
+				[
+					120,
+					0
+				]
+			]
+		],
+		"square": 30,
+		"tries": 20000,
+		"height": [
+			5,
+			12
+		],
+		"seed": 3
+	},
+	"roads": [
+		{
+			"points": [
+				[
+					0,
+					-620
+				],
+				[
+					0,
+					620
+				]
+			],
+			"width": 12
+		},
+		{
+			"points": [
+				[
+					360,
+					-620
+				],
+				[
+					350,
+					-200
+				],
+				[
+					365,
+					200
+				],
+				[
+					360,
+					620
+				]
+			],
+			"width": 14
+		},
+		{
+			"points": [
+				[
+					0,
+					0
+				],
+				[
+					360,
+					0
+				]
+			],
+			"width": 12
+		}
+	],
+	"mesas": [
+		{
+			"x": -170,
+			"z": -230,
+			"rx": 110,
+			"rz": 28,
+			"height": 12,
+			"cliff": 14,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 0,
+					"length": 60,
+					"width": 30
+				},
+				{
+					"dir": 180,
+					"length": 60,
+					"width": 30
+				}
+			]
+		},
+		{
+			"x": 110,
+			"z": -240,
+			"rx": 70,
+			"rz": 24,
+			"height": 10,
+			"cliff": 14,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 0,
+					"length": 55,
+					"width": 35
+				},
+				{
+					"dir": 180,
+					"length": 55,
+					"width": 35
+				}
+			]
+		},
+		{
+			"x": 240,
+			"z": -110,
+			"rx": 45,
+			"rz": 35,
+			"height": 16,
+			"cliff": 12,
+			"ledge": true,
+			"ramps": [
+				{
+					"dir": 270,
+					"length": 70,
+					"width": 40
+				}
+			]
+		},
+		{
+			"x": -170,
+			"z": 230,
+			"rx": 110,
+			"rz": 28,
+			"height": 12,
+			"cliff": 14,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 180,
+					"length": 60,
+					"width": 30
+				},
+				{
+					"dir": 0,
+					"length": 60,
+					"width": 30
+				}
+			]
+		},
+		{
+			"x": 110,
+			"z": 240,
+			"rx": 70,
+			"rz": 24,
+			"height": 10,
+			"cliff": 14,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 180,
+					"length": 55,
+					"width": 35
+				},
+				{
+					"dir": 0,
+					"length": 55,
+					"width": 35
+				}
+			]
+		},
+		{
+			"x": 240,
+			"z": 110,
+			"rx": 45,
+			"rz": 35,
+			"height": 16,
+			"cliff": 12,
+			"ledge": true,
+			"ramps": [
+				{
+					"dir": 270,
+					"length": 70,
+					"width": 40
+				}
+			]
+		},
+		{
+			"x": -190,
+			"z": 0,
+			"rx": 75,
+			"rz": 24,
+			"height": 9,
+			"cliff": 12,
+			"ledge": false,
+			"ramps": [
+				{
+					"dir": 0,
+					"length": 50,
+					"width": 40
+				},
+				{
+					"dir": 180,
+					"length": 50,
+					"width": 40
+				}
+			]
+		}
+	],
+	"trenches": [
+		{
+			"points": [
+				[
+					-260,
+					-380
+				],
+				[
+					-230,
+					-395
+				],
+				[
+					-230,
+					-375
+				],
+				[
+					-180,
+					-395
+				],
+				[
+					-130,
+					-375
+				],
+				[
+					-60,
+					-390
+				]
+			],
+			"width": 10,
+			"shoulder": 10,
+			"depth": 4,
+			"end_depth": 4
+		},
+		{
+			"points": [
+				[
+					-260,
+					380
+				],
+				[
+					-230,
+					395
+				],
+				[
+					-230,
+					375
+				],
+				[
+					-180,
+					395
+				],
+				[
+					-130,
+					375
+				],
+				[
+					-60,
+					390
+				]
+			],
+			"width": 10,
+			"shoulder": 10,
+			"depth": 4,
+			"end_depth": 4
+		},
+		{
+			"points": [
+				[
+					50,
+					-390
+				],
+				[
+					110,
+					-375
+				],
+				[
+					170,
+					-395
+				],
+				[
+					230,
+					-378
+				],
+				[
+					300,
+					-392
+				]
+			],
+			"width": 10,
+			"shoulder": 10,
+			"depth": 4,
+			"end_depth": 4
+		},
+		{
+			"points": [
+				[
+					50,
+					390
+				],
+				[
+					110,
+					375
+				],
+				[
+					170,
+					395
+				],
+				[
+					230,
+					378
+				],
+				[
+					300,
+					392
+				]
+			],
+			"width": 10,
+			"shoulder": 10,
+			"depth": 4,
+			"end_depth": 4
+		},
+		{
+			"points": [
+				[
+					-335,
+					-560
+				],
+				[
+					-350,
+					-220
+				],
+				[
+					-315,
+					0
+				],
+				[
+					-350,
+					220
+				],
+				[
+					-335,
+					560
+				]
+			],
+			"width": 100,
+			"shoulder": 34,
+			"depth": 14,
+			"end_depth": 14
+		}
+	],
+	"boulders": {
+		"count": 160,
+		"seed": 1942,
+		"size": [
+			3,
+			9
+		],
+		"max_height": 16
+	},
+	"colors": {
+		"floor": [
+			"#d8b878",
+			"#d4b373",
+			"#dcbd7e",
+			"#cfae6d"
+		],
+		"high": [
+			"#c9a463",
+			"#c49f5e",
+			"#ceaa69"
+		],
+		"rock": [
+			"#a88a5c",
+			"#9c7f53",
+			"#b39462",
+			"#94784e"
+		],
+		"high_from": 8,
+		"road": "#5a554c",
+		"road_line": "#e8dcb0",
+		"buildings": [
+			"#e6dcc4",
+			"#ddd2b8",
+			"#d2c6aa",
+			"#efe6d0"
+		]
+	},
+	"spawns": {
+		"north": {
+			"facing": "south",
+			"points": [
+				[
+					-210,
+					-520
+				],
+				[
+					-170,
+					-520
+				],
+				[
+					-130,
+					-520
+				],
+				[
+					-90,
+					-520
+				],
+				[
+					-210,
+					-485
+				],
+				[
+					-170,
+					-485
+				],
+				[
+					-130,
+					-485
+				],
+				[
+					-90,
+					-485
+				]
+			]
+		},
+		"south": {
+			"facing": "north",
+			"points": [
+				[
+					-210,
+					520
+				],
+				[
+					-170,
+					520
+				],
+				[
+					-130,
+					520
+				],
+				[
+					-90,
+					520
+				],
+				[
+					-210,
+					485
+				],
+				[
+					-170,
+					485
+				],
+				[
+					-130,
+					485
+				],
+				[
+					-90,
+					485
+				]
+			]
+		}
+	}
+}

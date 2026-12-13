@@ -1,0 +1,431 @@
+{
+	"id": "canyon_fork",
+	"name": "Canyon Fork",
+	"notes": "Each team starts in a basin deep in a canyon that splits round a high island of rock and joins again at the far end. Ramps climb from the canyon floor to the outer rims, onto the island and up beside each stem. Four-way symmetric.",
+	"terrain": true,
+	"cell": 8,
+	"size": [
+		900,
+		1100
+	],
+	"ground": {
+		"roll": 6,
+		"wavelength": 100,
+		"seed": 5
+	},
+	"edge": {
+		"width": 60,
+		"height": 40
+	},
+	"trenches": [
+		{
+			"points": [
+				[
+					0,
+					-620
+				],
+				[
+					0,
+					-300
+				],
+				[
+					-170,
+					-170
+				],
+				[
+					-195,
+					0
+				]
+			],
+			"width": 56,
+			"shoulder": 12,
+			"depth": 28,
+			"end_depth": 28
+		},
+		{
+			"points": [
+				[
+					0,
+					620
+				],
+				[
+					0,
+					300
+				],
+				[
+					-170,
+					170
+				],
+				[
+					-195,
+					0
+				]
+			],
+			"width": 56,
+			"shoulder": 12,
+			"depth": 28,
+			"end_depth": 28
+		},
+		{
+			"points": [
+				[
+					0,
+					-620
+				],
+				[
+					0,
+					-300
+				],
+				[
+					170,
+					-170
+				],
+				[
+					195,
+					0
+				]
+			],
+			"width": 56,
+			"shoulder": 12,
+			"depth": 28,
+			"end_depth": 28
+		},
+		{
+			"points": [
+				[
+					0,
+					620
+				],
+				[
+					0,
+					300
+				],
+				[
+					170,
+					170
+				],
+				[
+					195,
+					0
+				]
+			],
+			"width": 56,
+			"shoulder": 12,
+			"depth": 28,
+			"end_depth": 28
+		},
+		{
+			"points": [
+				[
+					0,
+					-470
+				],
+				[
+					0,
+					-380
+				]
+			],
+			"width": 120,
+			"shoulder": 12,
+			"depth": 28,
+			"end_depth": 28
+		},
+		{
+			"points": [
+				[
+					0,
+					470
+				],
+				[
+					0,
+					380
+				]
+			],
+			"width": 120,
+			"shoulder": 12,
+			"depth": 28,
+			"end_depth": 28
+		},
+		{
+			"points": [
+				[
+					-205,
+					0
+				],
+				[
+					-340,
+					20
+				]
+			],
+			"width": 22,
+			"shoulder": 10,
+			"depth": 28,
+			"end_depth": 0
+		},
+		{
+			"points": [
+				[
+					-205,
+					0
+				],
+				[
+					-340,
+					-20
+				]
+			],
+			"width": 22,
+			"shoulder": 10,
+			"depth": 28,
+			"end_depth": 0
+		},
+		{
+			"points": [
+				[
+					205,
+					0
+				],
+				[
+					340,
+					20
+				]
+			],
+			"width": 22,
+			"shoulder": 10,
+			"depth": 28,
+			"end_depth": 0
+		},
+		{
+			"points": [
+				[
+					205,
+					0
+				],
+				[
+					340,
+					-20
+				]
+			],
+			"width": 22,
+			"shoulder": 10,
+			"depth": 28,
+			"end_depth": 0
+		},
+		{
+			"points": [
+				[
+					-180,
+					30
+				],
+				[
+					-70,
+					60
+				]
+			],
+			"width": 22,
+			"shoulder": 10,
+			"depth": 28,
+			"end_depth": 0
+		},
+		{
+			"points": [
+				[
+					-180,
+					-30
+				],
+				[
+					-70,
+					-60
+				]
+			],
+			"width": 22,
+			"shoulder": 10,
+			"depth": 28,
+			"end_depth": 0
+		},
+		{
+			"points": [
+				[
+					180,
+					30
+				],
+				[
+					70,
+					60
+				]
+			],
+			"width": 22,
+			"shoulder": 10,
+			"depth": 28,
+			"end_depth": 0
+		},
+		{
+			"points": [
+				[
+					180,
+					-30
+				],
+				[
+					70,
+					-60
+				]
+			],
+			"width": 22,
+			"shoulder": 10,
+			"depth": 28,
+			"end_depth": 0
+		},
+		{
+			"points": [
+				[
+					-20,
+					-330
+				],
+				[
+					-150,
+					-360
+				]
+			],
+			"width": 22,
+			"shoulder": 10,
+			"depth": 28,
+			"end_depth": 0
+		},
+		{
+			"points": [
+				[
+					-20,
+					330
+				],
+				[
+					-150,
+					360
+				]
+			],
+			"width": 22,
+			"shoulder": 10,
+			"depth": 28,
+			"end_depth": 0
+		},
+		{
+			"points": [
+				[
+					20,
+					-330
+				],
+				[
+					150,
+					-360
+				]
+			],
+			"width": 22,
+			"shoulder": 10,
+			"depth": 28,
+			"end_depth": 0
+		},
+		{
+			"points": [
+				[
+					20,
+					330
+				],
+				[
+					150,
+					360
+				]
+			],
+			"width": 22,
+			"shoulder": 10,
+			"depth": 28,
+			"end_depth": 0
+		}
+	],
+	"boulders": {
+		"count": 150,
+		"seed": 515,
+		"size": [
+			4,
+			11
+		],
+		"max_height": 30
+	},
+	"colors": {
+		"floor": [
+			"#b8643a",
+			"#b26038",
+			"#bd6a40",
+			"#ad5c35"
+		],
+		"high": [
+			"#c98552",
+			"#c27e4c",
+			"#cf8b58"
+		],
+		"rock": [
+			"#8e4a2c",
+			"#9a5232",
+			"#84442a",
+			"#a05a38"
+		],
+		"high_from": -10
+	},
+	"spawns": {
+		"north": {
+			"facing": "south",
+			"points": [
+				[
+					-40,
+					-455
+				],
+				[
+					0,
+					-455
+				],
+				[
+					40,
+					-455
+				],
+				[
+					-40,
+					-420
+				],
+				[
+					0,
+					-420
+				],
+				[
+					40,
+					-420
+				]
+			]
+		},
+		"south": {
+			"facing": "north",
+			"points": [
+				[
+					-40,
+					455
+				],
+				[
+					0,
+					455
+				],
+				[
+					40,
+					455
+				],
+				[
+					-40,
+					420
+				],
+				[
+					0,
+					420
+				],
+				[
+					40,
+					420
+				]
+			]
+		}
+	}
+}

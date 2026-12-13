@@ -1,0 +1,12 @@
+{
+	"id": "ring_arena",
+	"title": "Ring Arena",
+	"pitch": "A round tournament arena under the dome. A raised square ring walkway, 12 m up, circles a pillbox in the middle, with long stairs up from all four sides and watchtowers east and west for flyers. Fight on the ring, under it, or round the outside.",
+	"inspiration": "Symmetric arena maps with a raised central ring",
+	"style": "blocks",
+	"status": "built",
+	"note": "Chosen to build",
+	"created": "2026-12-11",
+	"updated": "2026-12-11",
+	"map_id": "ring_arena"
+}

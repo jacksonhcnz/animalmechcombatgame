@@ -165,7 +165,11 @@
 		"cliff_falls",
 		"crater_town",
 		"dome",
-		"mesa_basin"
+		"mesa_basin",
+		"oasis_spine",
+		"ring_arena",
+		"river_ford",
+		"shattered_towers"
 	],
 	"ruleset": "practice_match",
 	"starters": {
