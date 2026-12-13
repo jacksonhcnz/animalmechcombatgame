@@ -229,6 +229,8 @@ func _career_process(delta: float) -> void:
 		var theirs := int(session.team_wins[1 if int(me.get("team", 1)) == 1 else 0])
 		_career_result = Career.record_result(ours > theirs, [ours, theirs], int(me.get("kills", 0)), int(me.get("deaths", 0)), false, session.career_wear)
 		session.result_text = "%s %d - %d\nYou earned %s (prize %s, team cut %s)" % ["VICTORY" if _career_result.get("won", false) else "DEFEAT", ours, theirs, CareerHub._cr(int(_career_result.get("paid", 0))), CareerHub._cr(int(_career_result.get("prize", 0))), CareerHub._cr(int(_career_result.get("team_cut", 0)))]
+		for g: Dictionary in _career_result.get("loot", []):
+			session.result_text += "\nFound: %s (%s)" % [Guns.gun_name(g), Guns.summary(g)]
 		_career_left = 6.0
 	if _career_left > 0.0:
 		_career_left -= delta

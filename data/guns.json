@@ -1,0 +1,1287 @@
+{
+	"notes": "Story mode's generated guns (scripts/core/guns.gd): gun = type + maker + rarity + level + parts + element; name = prefix + title.",
+	"max_level": 20,
+	"level_damage": 0.01,
+	"price": {
+		"base": 800,
+		"per_level": 0.25,
+		"sell_back": 0.25
+	},
+	"locker": 30,
+	"stock": 6,
+	"leagues": {
+		"scrap": {
+			"levels": [
+				1,
+				5
+			],
+			"rarity": {
+				"common": 60,
+				"uncommon": 30,
+				"rare": 8.5,
+				"epic": 1.3,
+				"legendary": 0.2
+			},
+			"bot_chance": 0.0
+		},
+		"regional": {
+			"levels": [
+				6,
+				10
+			],
+			"rarity": {
+				"common": 38,
+				"uncommon": 38,
+				"rare": 19,
+				"epic": 4.2,
+				"legendary": 0.8
+			},
+			"bot_chance": 0.4
+		},
+		"pro": {
+			"levels": [
+				11,
+				15
+			],
+			"rarity": {
+				"common": 18,
+				"uncommon": 36,
+				"rare": 31,
+				"epic": 12.5,
+				"legendary": 2.5
+			},
+			"bot_chance": 0.75
+		},
+		"championship": {
+			"levels": [
+				16,
+				20
+			],
+			"rarity": {
+				"common": 6,
+				"uncommon": 26,
+				"rare": 38,
+				"epic": 24,
+				"legendary": 6
+			},
+			"bot_chance": 1.0
+		}
+	},
+	"drops": {
+		"win": 2,
+		"loss": 1,
+		"title": 3,
+		"title_floor": "epic"
+	},
+	"unique_chance": 0.12,
+	"rarities": [
+		{
+			"id": "common",
+			"name": "Common",
+			"color": "#e8edf2",
+			"damage": 1.0,
+			"price": 1.0,
+			"accessory": 0.0,
+			"element": 0.15
+		},
+		{
+			"id": "uncommon",
+			"name": "Uncommon",
+			"color": "#5fd35f",
+			"damage": 1.03,
+			"price": 1.8,
+			"accessory": 0.35,
+			"element": 0.3
+		},
+		{
+			"id": "rare",
+			"name": "Rare",
+			"color": "#4aa3ff",
+			"damage": 1.06,
+			"price": 3.5,
+			"accessory": 0.75,
+			"element": 0.45
+		},
+		{
+			"id": "epic",
+			"name": "Epic",
+			"color": "#b36bff",
+			"damage": 1.1,
+			"price": 7.0,
+			"accessory": 1.0,
+			"element": 0.6
+		},
+		{
+			"id": "legendary",
+			"name": "Legendary",
+			"color": "#ff9d2e",
+			"damage": 1.14,
+			"price": 15.0,
+			"accessory": 1.0,
+			"element": 0.6
+		}
+	],
+	"types": [
+		{
+			"id": "pistol",
+			"name": "Pistol",
+			"base": "autocannon",
+			"stats": [
+				{
+					"stat": "damage",
+					"set": 16
+				},
+				{
+					"stat": "fire_interval",
+					"set": 0.22
+				},
+				{
+					"stat": "magazine",
+					"set": 14
+				},
+				{
+					"stat": "reload_time",
+					"set": 1.5
+				},
+				{
+					"stat": "ammo",
+					"set": 220
+				},
+				{
+					"stat": "range",
+					"set": 260
+				},
+				{
+					"stat": "spread_deg",
+					"set": 0.5
+				}
+			]
+		},
+		{
+			"id": "smg",
+			"name": "SMG",
+			"base": "machine_gun",
+			"stats": []
+		},
+		{
+			"id": "rifle",
+			"name": "Assault Rifle",
+			"base": "autocannon",
+			"stats": []
+		},
+		{
+			"id": "shotgun",
+			"name": "Shotgun",
+			"base": "shotgun",
+			"stats": []
+		},
+		{
+			"id": "sniper",
+			"name": "Sniper",
+			"base": "autocannon",
+			"sound": "sniper_shot",
+			"stats": [
+				{
+					"stat": "damage",
+					"set": 34
+				},
+				{
+					"stat": "fire_interval",
+					"set": 0.62
+				},
+				{
+					"stat": "magazine",
+					"set": 7
+				},
+				{
+					"stat": "reload_time",
+					"set": 2.6
+				},
+				{
+					"stat": "ammo",
+					"set": 84
+				},
+				{
+					"stat": "range",
+					"set": 600
+				},
+				{
+					"stat": "spread_deg",
+					"set": 0.05
+				},
+				{
+					"stat": "projectile.speed",
+					"set": 520
+				},
+				{
+					"stat": "ammo_weight",
+					"set": 0.3
+				}
+			]
+		},
+		{
+			"id": "launcher",
+			"name": "Launcher",
+			"base": "rocket_pod",
+			"stats": []
+		},
+		{
+			"id": "laser",
+			"name": "Laser",
+			"base": "machine_gun",
+			"hitscan": true,
+			"stats": [
+				{
+					"stat": "damage",
+					"set": 6
+				},
+				{
+					"stat": "fire_interval",
+					"set": 0.1
+				},
+				{
+					"stat": "magazine",
+					"set": 60
+				},
+				{
+					"stat": "reload_time",
+					"set": 2.4
+				},
+				{
+					"stat": "ammo",
+					"set": 540
+				},
+				{
+					"stat": "range",
+					"set": 350
+				},
+				{
+					"stat": "spread_deg",
+					"set": 0.25
+				}
+			]
+		}
+	],
+	"makers": [
+		{
+			"id": "kestrel",
+			"name": "Kestrel Arms",
+			"trait": "burst",
+			"trait_text": "Fires in three-round bursts",
+			"changes": [],
+			"laser_word": "Talon",
+			"titles": {
+				"pistol": [
+					"Merlin",
+					"Hobby",
+					"Falconet"
+				],
+				"smg": [
+					"Flurry",
+					"Stoop",
+					"Windhover"
+				],
+				"rifle": [
+					"Sentry",
+					"Patrol",
+					"Vanguard"
+				],
+				"sniper": [
+					"Perch",
+					"Overwatch",
+					"Farsight"
+				]
+			}
+		},
+		{
+			"id": "meridian",
+			"name": "Meridian Dynamics",
+			"trait": "steady",
+			"trait_text": "Gets more accurate the longer it fires",
+			"changes": [],
+			"laser_word": "Axis",
+			"titles": {
+				"pistol": [
+					"Tangent",
+					"Vector",
+					"Apex"
+				],
+				"smg": [
+					"Ratio",
+					"Quotient",
+					"Integral"
+				],
+				"shotgun": [
+					"Bracket",
+					"Sum",
+					"Array"
+				],
+				"sniper": [
+					"Datum",
+					"Parallax",
+					"Zenith"
+				]
+			}
+		},
+		{
+			"id": "oxbow",
+			"name": "Oxbow & Daughters",
+			"trait": "semi",
+			"trait_text": "Hits hard and fires as fast as you press the trigger",
+			"no_element": true,
+			"changes": [
+				{
+					"stat": "damage",
+					"mult": 1.25
+				},
+				{
+					"stat": "magazine",
+					"mult": 0.75
+				},
+				{
+					"stat": "fire_interval",
+					"mult": 0.92
+				}
+			],
+			"titles": {
+				"pistol": [
+					"Bucker",
+					"Drover",
+					"Longhorn"
+				],
+				"rifle": [
+					"Fencepost",
+					"Rancher",
+					"Homestead"
+				],
+				"shotgun": [
+					"Barnstormer",
+					"Plough",
+					"Gatekeeper"
+				],
+				"sniper": [
+					"Scarecrow",
+					"Timber",
+					"Horizon"
+				]
+			}
+		},
+		{
+			"id": "prisma",
+			"name": "Prisma Labs",
+			"trait": "elemental",
+			"trait_text": "Always elemental, and its effects last longer",
+			"always_element": true,
+			"changes": [
+				{
+					"stat": "damage",
+					"mult": 0.94
+				}
+			],
+			"laser_word": "Spectrum",
+			"element_titles": true,
+			"titles": {}
+		},
+		{
+			"id": "magpie",
+			"name": "Magpie Salvage",
+			"trait": "none",
+			"trait_text": "Huge magazine, poor accuracy",
+			"changes": [
+				{
+					"stat": "magazine",
+					"mult": 2.0
+				},
+				{
+					"stat": "ammo",
+					"mult": 1.35
+				},
+				{
+					"stat": "spread_deg",
+					"mult": 1.8
+				},
+				{
+					"stat": "reload_time",
+					"mult": 1.25
+				},
+				{
+					"stat": "damage",
+					"mult": 1.05
+				}
+			],
+			"titles": {
+				"pistol": [
+					"Pincher",
+					"Rattler",
+					"Pilferer"
+				],
+				"smg": [
+					"Clatter",
+					"Racket",
+					"Ruckus"
+				],
+				"rifle": [
+					"Junker",
+					"Scrounger",
+					"Heap"
+				],
+				"shotgun": [
+					"Bucket",
+					"Dustbin",
+					"Drainpipe"
+				],
+				"launcher": [
+					"Kettle",
+					"Boiler",
+					"Chimney"
+				]
+			}
+		},
+		{
+			"id": "badger",
+			"name": "Badger Ordnance",
+			"trait": "gyrojet",
+			"trait_text": "Fires slow, explosive rocket rounds",
+			"force_element": "explosive",
+			"changes": [
+				{
+					"stat": "damage",
+					"mult": 0.92
+				},
+				{
+					"stat": "projectile.speed",
+					"mult": 0.55
+				}
+			],
+			"titles": {
+				"pistol": [
+					"Nip",
+					"Snarl",
+					"Gnaw"
+				],
+				"rifle": [
+					"Burrow",
+					"Digger",
+					"Excavator"
+				],
+				"shotgun": [
+					"Sett",
+					"Cave-in",
+					"Landslide"
+				],
+				"launcher": [
+					"Thump",
+					"Wallop",
+					"Earthmover"
+				]
+			}
+		},
+		{
+			"id": "hornet",
+			"name": "Hornet Works",
+			"trait": "rapid",
+			"trait_text": "Very high rate of fire",
+			"changes": [
+				{
+					"stat": "fire_interval",
+					"mult": 0.62
+				},
+				{
+					"stat": "damage",
+					"mult": 0.64
+				},
+				{
+					"stat": "magazine",
+					"mult": 1.4
+				},
+				{
+					"stat": "ammo",
+					"mult": 1.4
+				},
+				{
+					"stat": "spread_deg",
+					"mult": 1.15
+				}
+			],
+			"titles": {
+				"pistol": [
+					"Gnat",
+					"Wasp",
+					"Stinger"
+				],
+				"rifle": [
+					"Swarm",
+					"Drone",
+					"Hive"
+				],
+				"sniper": [
+					"Needle",
+					"Barb",
+					"Lancet"
+				],
+				"launcher": [
+					"Nest",
+					"Brood",
+					"Colony"
+				]
+			}
+		}
+	],
+	"elements": [
+		{
+			"id": "fire",
+			"name": "Fire",
+			"color": "#ff7a2e",
+			"text": "Sets parts burning",
+			"effect": {
+				"burn_time": 3.0
+			},
+			"changes": [],
+			"titles": [
+				"Cinder",
+				"Brazier",
+				"Wildfire"
+			]
+		},
+		{
+			"id": "shock",
+			"name": "Shock",
+			"color": "#6ab8ff",
+			"text": "Drains boost and breaks lock-ons",
+			"effect": {
+				"emp_time": 1.0
+			},
+			"changes": [
+				{
+					"stat": "damage",
+					"mult": 1.05
+				}
+			],
+			"titles": [
+				"Static",
+				"Circuit",
+				"Thunderhead"
+			]
+		},
+		{
+			"id": "corrosive",
+			"name": "Corrosive",
+			"color": "#9be34a",
+			"text": "Eats through armour over time",
+			"effect": {
+				"acid_time": 5.0
+			},
+			"changes": [],
+			"titles": [
+				"Verdigris",
+				"Solvent",
+				"Bog"
+			]
+		},
+		{
+			"id": "cryo",
+			"name": "Cryo",
+			"color": "#bff4ff",
+			"text": "Slows the target",
+			"effect": {
+				"chill_time": 2.0
+			},
+			"changes": [],
+			"titles": [
+				"Rime",
+				"Sleet",
+				"Glacier"
+			]
+		},
+		{
+			"id": "explosive",
+			"name": "Explosive",
+			"color": "#ffd23e",
+			"text": "Bursts on impact",
+			"effect": {
+				"he": 1.0
+			},
+			"changes": [
+				{
+					"stat": "damage",
+					"mult": 0.9
+				}
+			],
+			"titles": [
+				"Pop",
+				"Clap",
+				"Boom"
+			]
+		}
+	],
+	"parts": {
+		"body": [
+			{
+				"id": "light",
+				"name": "Light body",
+				"changes": [
+					{
+						"stat": "reload_time",
+						"mult": 0.9
+					},
+					{
+						"stat": "damage",
+						"mult": 0.97
+					}
+				]
+			},
+			{
+				"id": "standard",
+				"name": "Standard body",
+				"changes": []
+			},
+			{
+				"id": "heavy",
+				"name": "Heavy body",
+				"changes": [
+					{
+						"stat": "damage",
+						"mult": 1.06
+					},
+					{
+						"stat": "reload_time",
+						"mult": 1.08
+					}
+				]
+			}
+		],
+		"barrel": [
+			{
+				"id": "short",
+				"name": "Short barrel",
+				"prefix": "Snub",
+				"changes": [
+					{
+						"stat": "fire_interval",
+						"mult": 0.94
+					},
+					{
+						"stat": "spread_deg",
+						"mult": 1.2
+					},
+					{
+						"stat": "range",
+						"mult": 0.85
+					}
+				]
+			},
+			{
+				"id": "standard",
+				"name": "Standard barrel",
+				"prefix": "Field",
+				"changes": []
+			},
+			{
+				"id": "long",
+				"name": "Long barrel",
+				"prefix": "Far",
+				"changes": [
+					{
+						"stat": "damage",
+						"mult": 1.06
+					},
+					{
+						"stat": "spread_deg",
+						"mult": 0.8
+					},
+					{
+						"stat": "range",
+						"mult": 1.15
+					},
+					{
+						"stat": "fire_interval",
+						"mult": 1.06
+					}
+				]
+			}
+		],
+		"laser_barrel": [
+			{
+				"id": "blaster",
+				"name": "Blaster",
+				"title": "Blaster",
+				"maker": "kestrel",
+				"prefix": "Pulsing",
+				"changes": [
+					{
+						"stat": "damage",
+						"mult": 1.5
+					},
+					{
+						"stat": "fire_interval",
+						"mult": 1.4
+					}
+				],
+				"beam": {
+					"width": 0.22,
+					"fade": 0.12
+				}
+			},
+			{
+				"id": "railgun",
+				"name": "Railgun",
+				"title": "Railgun",
+				"maker": "meridian",
+				"prefix": "Piercing",
+				"changes": [
+					{
+						"stat": "damage",
+						"mult": 5
+					},
+					{
+						"stat": "fire_interval",
+						"mult": 4.8
+					},
+					{
+						"stat": "magazine",
+						"mult": 0.2
+					},
+					{
+						"stat": "ammo",
+						"mult": 0.22
+					},
+					{
+						"stat": "spread_deg",
+						"mult": 0.2
+					},
+					{
+						"stat": "range",
+						"mult": 1.5
+					}
+				],
+				"beam": {
+					"width": 0.5,
+					"fade": 0.5
+				}
+			},
+			{
+				"id": "beam",
+				"name": "Beam",
+				"title": "Beam",
+				"maker": "prisma",
+				"prefix": "Steady",
+				"changes": [
+					{
+						"stat": "damage",
+						"mult": 0.48
+					},
+					{
+						"stat": "fire_interval",
+						"mult": 0.5
+					},
+					{
+						"stat": "magazine",
+						"mult": 2
+					},
+					{
+						"stat": "ammo",
+						"mult": 2
+					},
+					{
+						"stat": "spread_deg",
+						"mult": 0.3
+					},
+					{
+						"stat": "range",
+						"mult": 0.8
+					}
+				],
+				"beam": {
+					"width": 0.16,
+					"fade": 0.07
+				}
+			},
+			{
+				"id": "splitter",
+				"name": "Splitter",
+				"title": "Splitter",
+				"prefix": "Forked",
+				"changes": [
+					{
+						"stat": "damage",
+						"mult": 1.0
+					},
+					{
+						"stat": "fire_interval",
+						"mult": 4.5
+					},
+					{
+						"stat": "pellets",
+						"set": 5
+					},
+					{
+						"stat": "magazine",
+						"mult": 0.25
+					},
+					{
+						"stat": "ammo",
+						"mult": 0.25
+					},
+					{
+						"stat": "spread_deg",
+						"add": 1.6
+					},
+					{
+						"stat": "range",
+						"mult": 0.55
+					}
+				],
+				"beam": {
+					"width": 0.16,
+					"fade": 0.14
+				}
+			}
+		],
+		"grip": [
+			{
+				"id": "rubber",
+				"name": "Rubber grip",
+				"prefix": "",
+				"changes": []
+			},
+			{
+				"id": "ribbed",
+				"name": "Ribbed grip",
+				"prefix": "Steady",
+				"changes": [
+					{
+						"stat": "spread_deg",
+						"mult": 0.88
+					}
+				]
+			},
+			{
+				"id": "quick",
+				"name": "Quick grip",
+				"prefix": "Nimble",
+				"changes": [
+					{
+						"stat": "reload_time",
+						"mult": 0.87
+					}
+				]
+			},
+			{
+				"id": "weighted",
+				"name": "Weighted grip",
+				"prefix": "Stubborn",
+				"changes": [
+					{
+						"stat": "damage",
+						"mult": 1.04
+					},
+					{
+						"stat": "reload_time",
+						"mult": 1.05
+					}
+				]
+			}
+		],
+		"sight": [
+			{
+				"id": "iron",
+				"name": "Iron sight",
+				"changes": []
+			},
+			{
+				"id": "reflex",
+				"name": "Reflex sight",
+				"changes": [
+					{
+						"stat": "spread_deg",
+						"mult": 0.94
+					}
+				]
+			},
+			{
+				"id": "optic",
+				"name": "Long optic",
+				"changes": [
+					{
+						"stat": "range",
+						"mult": 1.12
+					}
+				]
+			}
+		],
+		"stock": [
+			{
+				"id": "none",
+				"name": "No stock",
+				"changes": [
+					{
+						"stat": "reload_time",
+						"mult": 0.95
+					},
+					{
+						"stat": "spread_deg",
+						"mult": 1.06
+					}
+				]
+			},
+			{
+				"id": "frame",
+				"name": "Frame stock",
+				"changes": []
+			},
+			{
+				"id": "braced",
+				"name": "Braced stock",
+				"changes": [
+					{
+						"stat": "spread_deg",
+						"mult": 0.86
+					}
+				]
+			}
+		],
+		"accessory": [
+			{
+				"id": "drum",
+				"name": "Drum magazine",
+				"prefix": "Bottomless",
+				"changes": [
+					{
+						"stat": "magazine",
+						"mult": 1.35
+					},
+					{
+						"stat": "reload_time",
+						"mult": 1.08
+					}
+				]
+			},
+			{
+				"id": "racker",
+				"name": "Racking arm",
+				"prefix": "Restless",
+				"changes": [
+					{
+						"stat": "fire_interval",
+						"mult": 0.88
+					}
+				]
+			},
+			{
+				"id": "weights",
+				"name": "Tungsten weights",
+				"prefix": "Brutal",
+				"changes": [
+					{
+						"stat": "damage",
+						"mult": 1.12
+					}
+				]
+			},
+			{
+				"id": "gyro",
+				"name": "Gyro mount",
+				"prefix": "Unerring",
+				"changes": [
+					{
+						"stat": "spread_deg",
+						"mult": 0.65
+					}
+				]
+			},
+			{
+				"id": "loader",
+				"name": "Spring loader",
+				"prefix": "Eager",
+				"changes": [
+					{
+						"stat": "reload_time",
+						"mult": 0.7
+					}
+				]
+			},
+			{
+				"id": "pannier",
+				"name": "Ammo pannier",
+				"prefix": "Well-fed",
+				"changes": [
+					{
+						"stat": "ammo",
+						"mult": 1.4
+					}
+				]
+			},
+			{
+				"id": "rifling",
+				"name": "Deep rifling",
+				"prefix": "Ranging",
+				"changes": [
+					{
+						"stat": "range",
+						"mult": 1.25
+					},
+					{
+						"stat": "projectile.speed",
+						"mult": 1.2
+					}
+				]
+			}
+		]
+	},
+	"fixed": [
+		{
+			"id": "first_light",
+			"name": "First Light",
+			"rarity": "legendary",
+			"type": "rifle",
+			"maker": "kestrel",
+			"element": "fire",
+			"parts": {
+				"body": "heavy",
+				"barrel": "long",
+				"grip": "weighted",
+				"sight": "reflex",
+				"stock": "braced",
+				"accessory": "racker"
+			},
+			"changes": [
+				{
+					"stat": "burn_time",
+					"mult": 1.6
+				},
+				{
+					"stat": "fire_interval",
+					"mult": 0.85
+				}
+			],
+			"text": "The dawn patrol never needed an alarm."
+		},
+		{
+			"id": "long_division",
+			"name": "Long Division",
+			"rarity": "legendary",
+			"type": "shotgun",
+			"maker": "meridian",
+			"element": "shock",
+			"parts": {
+				"body": "heavy",
+				"barrel": "long",
+				"grip": "weighted",
+				"sight": "reflex",
+				"stock": "braced",
+				"accessory": "weights"
+			},
+			"changes": [
+				{
+					"stat": "pellets",
+					"add": 3
+				},
+				{
+					"stat": "spread_deg",
+					"mult": 0.7
+				}
+			],
+			"text": "Shows its working."
+		},
+		{
+			"id": "last_orchard",
+			"name": "The Last Orchard",
+			"rarity": "legendary",
+			"type": "sniper",
+			"maker": "oxbow",
+			"element": "",
+			"parts": {
+				"body": "heavy",
+				"barrel": "long",
+				"grip": "weighted",
+				"sight": "reflex",
+				"stock": "braced",
+				"accessory": "gyro"
+			},
+			"changes": [
+				{
+					"stat": "damage",
+					"mult": 1.2
+				}
+			],
+			"text": "One apple, one shot, no arguments."
+		},
+		{
+			"id": "aurora_engine",
+			"name": "Aurora Engine",
+			"rarity": "legendary",
+			"type": "laser",
+			"maker": "prisma",
+			"element": "cryo",
+			"parts": {
+				"body": "heavy",
+				"barrel": "beam",
+				"grip": "weighted",
+				"sight": "reflex",
+				"stock": "braced",
+				"accessory": "drum"
+			},
+			"changes": [
+				{
+					"stat": "damage",
+					"mult": 1.2
+				},
+				{
+					"stat": "chill_time",
+					"mult": 1.5
+				}
+			],
+			"text": "Pretty, until your legs stop."
+		},
+		{
+			"id": "everything_drawer",
+			"name": "The Everything Drawer",
+			"rarity": "legendary",
+			"type": "smg",
+			"maker": "magpie",
+			"element": "corrosive",
+			"parts": {
+				"body": "heavy",
+				"barrel": "standard",
+				"grip": "weighted",
+				"sight": "reflex",
+				"stock": "braced",
+				"accessory": "drum"
+			},
+			"changes": [
+				{
+					"stat": "magazine",
+					"mult": 1.8
+				},
+				{
+					"stat": "ammo",
+					"mult": 1.5
+				}
+			],
+			"text": "It's in here somewhere."
+		},
+		{
+			"id": "groundbreaker",
+			"name": "Groundbreaker",
+			"rarity": "legendary",
+			"type": "launcher",
+			"maker": "badger",
+			"element": "explosive",
+			"parts": {
+				"body": "heavy",
+				"barrel": "long",
+				"grip": "weighted",
+				"sight": "reflex",
+				"stock": "braced",
+				"accessory": "weights"
+			},
+			"changes": [
+				{
+					"stat": "projectile.splash_radius",
+					"mult": 1.6
+				},
+				{
+					"stat": "projectile.splash_damage",
+					"mult": 1.4
+				}
+			],
+			"text": "Planning permission pending."
+		},
+		{
+			"id": "queens_answer",
+			"name": "The Queen's Answer",
+			"rarity": "legendary",
+			"type": "rifle",
+			"maker": "hornet",
+			"element": "shock",
+			"parts": {
+				"body": "heavy",
+				"barrel": "standard",
+				"grip": "weighted",
+				"sight": "reflex",
+				"stock": "braced",
+				"accessory": "racker"
+			},
+			"changes": [
+				{
+					"stat": "fire_interval",
+					"mult": 0.8
+				},
+				{
+					"stat": "magazine",
+					"mult": 1.5
+				}
+			],
+			"text": "The question was a mistake."
+		},
+		{
+			"id": "lunch_bell",
+			"name": "Lunch Bell",
+			"rarity": "rare",
+			"type": "shotgun",
+			"maker": "oxbow",
+			"element": "",
+			"parts": {
+				"body": "heavy",
+				"barrel": "short",
+				"grip": "weighted",
+				"sight": "reflex",
+				"stock": "braced",
+				"accessory": "racker"
+			},
+			"changes": [
+				{
+					"stat": "pellets",
+					"add": 2
+				}
+			],
+			"text": "Come and get it."
+		},
+		{
+			"id": "wet_paint",
+			"name": "Wet Paint",
+			"rarity": "rare",
+			"type": "smg",
+			"maker": "prisma",
+			"element": "corrosive",
+			"parts": {
+				"body": "heavy",
+				"barrel": "short",
+				"grip": "weighted",
+				"sight": "reflex",
+				"stock": "braced",
+				"accessory": "drum"
+			},
+			"changes": [
+				{
+					"stat": "acid_time",
+					"mult": 1.5
+				}
+			],
+			"text": "Do not touch."
+		},
+		{
+			"id": "lost_property",
+			"name": "Lost Property",
+			"rarity": "rare",
+			"type": "launcher",
+			"maker": "magpie",
+			"element": "fire",
+			"parts": {
+				"body": "heavy",
+				"barrel": "long",
+				"grip": "weighted",
+				"sight": "reflex",
+				"stock": "braced",
+				"accessory": "pannier"
+			},
+			"changes": [
+				{
+					"stat": "magazine",
+					"mult": 1.3
+				}
+			],
+			"text": "Unclaimed after thirty days."
+		}
+	]
+}

@@ -472,6 +472,16 @@ func _contracts() -> void:
 		Career.record_result(true, [3, 0], 1, 0)
 	var hub: CareerHub = load("res://scenes/career_hub.tscn").instantiate()
 	root.add_child(hub)
+	_check(hub._main_menu.visible, "the garage has a Main menu button")
+	for screen in ["_loadout_open", "_shop_open", "_repairs_open", "_upgrades_open", "_paint_open"]:
+		hub.set(screen, true)
+		hub.render()
+		await process_frame
+		await process_frame
+		var ways_back := hub.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text.to_lower() == "back to the garage")
+		_check(not hub._main_menu.visible and not ways_back.is_empty(), "%s: no Main menu button, only the way back to the garage" % screen)
+		hub.set(screen, false)
+	hub.render()
 	await process_frame
 	await process_frame
 	(hub.find_child("SeeOffers", true, false) as Button).pressed.emit()
@@ -1029,8 +1039,12 @@ func _ammo() -> void:
 	root.add_child(hub)
 	await process_frame
 	await process_frame
+	hub._loadout_open = true
+	hub.render()
+	await process_frame
+	await process_frame
 	var pick := hub.find_child("Ammo_primary", true, false) as OptionButton
-	_check(pick != null and pick.item_count == 5, "the garage offers ammo for the autocannon (standard, tracer, high-explosive, armour-piercing, flak)")
+	_check(pick != null and pick.item_count == 5, "the loadout page offers ammo for the autocannon (standard, tracer, high-explosive, armour-piercing, flak)")
 	hub.queue_free()
 	await process_frame
 	Career.retire()
@@ -1265,17 +1279,19 @@ func _hub() -> void:
 	(hub.find_child("CloseShop", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
-	var pick := hub.find_child("Pick_primary", true, false) as OptionButton
-	var index := -1
-	for i in pick.item_count:
-		if pick.get_item_metadata(i) == "autocannon":
-			index = i
-	_check(index >= 0, "back in the garage the autocannon can be picked")
-	pick.select(index)
-	pick.item_selected.emit(index)
+	(hub.find_child("OpenLoadout", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
-	_check(Career.current()["loadout"]["primary"] == "autocannon", "and picking it fits it to your mech")
+	var page := hub.find_child("StoryLoadout", true, false) as StoryLoadout
+	var bought := page.inventory("weapon").filter(func(e: Dictionary) -> bool: return e["id"] == "autocannon" and (e["gun"] as Dictionary).is_empty())
+	_check(hub._title.text == "Loadout" and bought.size() == 1, "the loadout page has a card for the autocannon")
+	page.fit(bought[0], "primary")
+	await process_frame
+	await process_frame
+	_check(Career.current()["loadout"]["primary"] == "autocannon", "and fitting it puts it on your mech")
+	(hub.find_child("CloseLoadout", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
 	Career.current()["condition"] = {"torso": 0.0, "leg_fl": 0.4}
 	hub.render()
 	await process_frame

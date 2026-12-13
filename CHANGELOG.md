@@ -2,6 +2,28 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.44.0
+
+- **Story mode: generated guns.** Every gun is now put together from a type, a maker, a rarity, a level, its parts and sometimes an element, and named from them ("Brutal Racket").
+  - **Seven types:** pistol, SMG, assault rifle, shotgun, sniper, launcher and laser.
+  - **Seven makers,** each with its own trick: Kestrel Arms (three-round bursts), Meridian Dynamics (more accurate as it fires), Oxbow & Daughters (heavy hits, as fast as you press), Prisma Labs (always elemental), Magpie Salvage (huge magazines, poor aim), Badger Ordnance (explosive rocket rounds) and Hornet Works (very fast).
+  - **Five elements:** fire burns, shock drains boost and breaks lock-ons, corrosive eats through armour, cryo slows and explosive bursts.
+  - **Five rarities,** common to legendary. The seven legendaries and three rare uniques have fixed names and parts.
+  - **Loot after every match** you finish: two guns for a win, one for a loss, three for the league title (one of them epic or better). Higher leagues drop better ones.
+  - **The gun market** in the shop sells six guns with their exact stats, new after every match. Your locker holds 30; what doesn't fit is sold.
+  - Computer pilots bring these guns too, from the Regional Circuit up.
+- **Story mode: a loadout page of its own** (Change loadout in the garage). Everything you own is a card in a carousel: drag one onto a slot to fit it, drag one gun slot onto the other to swap them, or drag equipment or a perk back down to take it off. The slots a card fits light up, and double-clicking a card fits it straight away. Ammo and naming your mech are on this page too.
+- **Menus have depth:** panels, cards and buttons stand up from the page with a lit top, a thick lower edge and a shadow. Buttons sink when pressed, and text boxes and drop-downs are set into the page.
+- Story mode's loadout, shop, repairs, upgrades and paint screens no longer show a Main menu button, only the one back to the garage.
+- The standard weapons are still there, and online play uses only those. Online play needs 0.44.0 on both sides.
+
+## 0.43.1
+
+- **Fights are deadlier.** Mechs went down too slowly, so you ended up just running at them.
+  - **No wasted hits.** Damage on a part that's already destroyed now carries on into the body: a shot on a lost leg, wing or tail hits the part it hangs from, and on to the torso. A hit bigger than what a part has left carries the rest on the same way. A ruleset can turn this down with `damage_spill` (1 carries it all, 0 wastes it as before).
+  - **Less health.** Every part has 30% less health in Standard and Practice. Hardcore goes from 0.6 to 0.4 and Arcade from 1.5 to 1.0.
+- Online play needs 0.43.1 on both sides.
+
 ## 0.43.0
 
 - **Story mode: team orders on the number keys, over the radio.** With a tactics coach, four keys order your teammates mid-match:

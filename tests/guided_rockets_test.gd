@@ -134,6 +134,8 @@ func _test_lock_on() -> void:
 	var shooter: Mech = pair[0]
 	var target: Mech = pair[1]
 	target.velocity = Vector3(10.0, 0.0, 0.0)
+	# Tough enough to live through the rocket, so it can be locked again.
+	target.damage = DamageModel.new(target.def, Ruleset.from_dict({"durability_mult": 10.0}))
 	var frames := 0
 	var locked_at := -1
 	while frames < 150:

@@ -9,6 +9,6 @@
 	"equipment_knockout": false,
 	"ammo_limits": false,
 	"friendly_fire": false,
-	"durability_mult": 1.5,
+	"durability_mult": 1.0,
 	"match_time": 300.0
 }

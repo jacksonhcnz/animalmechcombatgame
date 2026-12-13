@@ -9,7 +9,7 @@
 	"equipment_knockout": true,
 	"ammo_limits": true,
 	"friendly_fire": false,
-	"durability_mult": 1.0,
+	"durability_mult": 0.7,
 	"match_time": 300.0,
 	"map": "crater_town",
 	"best_of": 7,

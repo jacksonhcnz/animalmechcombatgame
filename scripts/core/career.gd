@@ -23,6 +23,7 @@ extends RefCounted
 ##
 ## {"version", "pilot", "mech", "loadout", "condition", "owned": {"weapon", "equipment", "perk"}, "credits",
 ##  "earned", "paid_to_team", "spent", "seed",
+##  "guns": [generated gun (Guns)...], "gun_slots": {slot: gun uid}, "gun_stock": {"key", "guns"},
 ##  "contract": {"team", "seasons", "seasons_left", "team_cut", "signing_bonus", "services" (Contracts)},
 ##  "rank_points", "offers" (when the contract has run out), "moved" (the team you left, this season),
 ##  "league", "season": {"number", "schedule": [{"opponent", "map"}], "played": [result...],
@@ -448,6 +449,7 @@ static func match_roster(fixture: Dictionary) -> Array:
 			mate_tuned["tuning"] = tuning
 		if not league_ammo(teammate_loadout()).is_empty():
 			mate_tuned["ammo"] = league_ammo(teammate_loadout())
+		_bring_guns(mate_tuned, teammate_loadout(), fixture, str(mate["name"]))
 		roster.append({"name": mate["name"], "mech": mate["mech"], "team": 1, "level": mate_level(mate), "loadout": teammate_loadout(), "upgrades": mate_tuned, "paint": _team_paint(mine),
 			"careful": bool(_personality(mate).get("careful", true)), "order": order_for(str(mate["name"])),
 			"personality": str(mate.get("personality", "")), "chemistry": int(mate.get("chemistry", 0))})
@@ -459,7 +461,9 @@ static func match_roster(fixture: Dictionary) -> Array:
 	if not former.is_empty() and not pilots.is_empty():
 		pilots[0] = former["name"]
 	for i in mechs.size():
-		roster.append({"name": str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1), "mech": mechs[i], "team": 2, "level": team_level(them), "loadout": them.get("loadout", {}), "upgrades": _with_ammo(tuned, them.get("loadout", {})), "paint": _team_paint(them)})
+		var their_tuned := _with_ammo(tuned, them.get("loadout", {}))
+		_bring_guns(their_tuned, them.get("loadout", {}), fixture, "%s %d" % [them.get("id", ""), i])
+		roster.append({"name": str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1), "mech": mechs[i], "team": 2, "level": team_level(them), "loadout": them.get("loadout", {}), "upgrades": their_tuned, "paint": _team_paint(them)})
 	return roster
 
 
@@ -542,6 +546,7 @@ static func record_result(won: bool, rounds: Array, kills: int, deaths: int, for
 	_data["earned"] = int(_data["earned"]) + int(result["paid"])
 	_data["paid_to_team"] = int(_data["paid_to_team"]) + int(result["team_cut"])
 	_add_wear(wear)
+	_drop_loot(result, won, forfeit, stage)
 	var s: Dictionary = _data["season"]
 	(s["played"] as Array).append(result)
 	if stage == "":
@@ -1616,6 +1621,8 @@ static func mech_upgrades() -> Dictionary:
 		levels["tuning"] = (service("tuning", {}) as Dictionary).duplicate()
 	if not ammo_choice().is_empty():
 		levels["ammo"] = ammo_choice()
+	if not gun_choice().is_empty():
+		levels["guns"] = gun_choice()
 	return levels
 
 
@@ -2085,7 +2092,11 @@ static func equipped(kind: String, id: String) -> bool:
 	_ensure()
 	var loadout: Dictionary = _data.get("loadout", {})
 	if kind == "weapon":
-		return loadout.get("primary") == id or loadout.get("secondary") == id
+		# A slot holding a generated gun isn't using the standard weapon it is built on.
+		for slot in ["primary", "secondary"]:
+			if loadout.get(slot) == id and gun_in(slot).is_empty():
+				return true
+		return false
 	return loadout.get(kind) == id
 
 
@@ -2152,12 +2163,21 @@ static func sell(kind: String, id: String) -> String:
 
 
 ## Changes your mech's loadout. Returns why not ("" when changed): something you don't own or
-## your mech can't use, or too heavy to carry.
-static func set_loadout(choice: Dictionary) -> String:
+## your mech can't use, or too heavy to carry. A slot keeps its generated gun unless its weapon
+## changes or it is listed in `standard` (the standard weapon was picked for it). `fitting` is a
+## generated gun going in: {slot: uid}.
+static func set_loadout(choice: Dictionary, standard: Array = [], fitting: Dictionary = {}) -> String:
 	_ensure()
 	var mech_id := str(_data["mech"])
 	var made := Loadout.complete(choice, mech_id)
+	var slots := {}
+	for slot in ["primary", "secondary"]:
+		var uid := str(fitting.get(slot, "" if standard.has(slot) else gun_in(slot).get("uid", "")))
+		if uid != "" and Guns.base_of(gun(uid)) == made[slot]:
+			slots[slot] = uid
 	for slot in Loadout.SLOTS:
+		if slots.has(slot):
+			continue
 		var kind := "weapon" if slot == "primary" or slot == "secondary" else ("perk" if slot == "perk" else "equipment")
 		if made[slot] != choice.get(slot, made[slot]) or not owns(kind, str(made[slot])):
 			return "You don't own %s." % str(_data_entry(kind, str(choice.get(slot, ""))).get("name", choice.get(slot, "that")))
@@ -2165,8 +2185,172 @@ static func set_loadout(choice: Dictionary) -> String:
 	if not Loadout.fits(mech, made):
 		return "Too heavy: %d of %d carried." % [roundi(Loadout.weight(mech, made)), roundi(Points.carry_capacity(mech))]
 	_data["loadout"] = made
+	_data["gun_slots"] = slots
 	save()
 	return ""
+
+
+## --- Generated guns ---
+## Guns found after matches or bought from the gun market (Guns). They fit either gun slot: the
+## loadout then names the weapon the gun is built on, and `gun_slots` the gun itself.
+
+## Every generated gun you own.
+static func guns() -> Array:
+	_ensure()
+	return (_data.get("guns", []) as Array).filter(func(g: Variant) -> bool: return Guns.valid(g))
+
+
+static func gun(uid: String) -> Dictionary:
+	for g: Dictionary in guns():
+		if g["uid"] == uid:
+			return g
+	return {}
+
+
+## The generated gun in a slot, or empty for a standard weapon.
+static func gun_in(slot: String) -> Dictionary:
+	_ensure()
+	var g := gun(str((_data.get("gun_slots", {}) as Dictionary).get(slot, "")))
+	return g if not g.is_empty() and Guns.base_of(g) == str(_data.get("loadout", {}).get(slot, "")) else {}
+
+
+static func gun_choice() -> Dictionary:
+	var choice := {}
+	for slot in ["primary", "secondary"]:
+		if not gun_in(slot).is_empty():
+			choice[slot] = gun_in(slot)
+	return choice
+
+
+static func gun_equipped(uid: String) -> bool:
+	return gun_in("primary").get("uid", "") == uid or gun_in("secondary").get("uid", "") == uid
+
+
+## Puts a generated gun in a slot. Returns why not ("" when fitted).
+static func fit_gun(uid: String, slot: String) -> String:
+	var g := gun(uid)
+	if g.is_empty() or not ["primary", "secondary"].has(slot):
+		return "You don't own it."
+	var other := "secondary" if slot == "primary" else "primary"
+	if gun_in(other).get("uid", "") == uid:
+		return "It's already in your other gun slot."
+	var choice: Dictionary = (_data["loadout"] as Dictionary).duplicate()
+	if Loadout.is_two_slot(str(choice[other])):
+		return "Your %s takes both slots: swap it for another weapon first." % _weapon_name(str(choice[other]))
+	choice[slot] = Guns.base_of(g)
+	return set_loadout(choice, [], {slot: uid})
+
+
+## Swaps the guns in your two gun slots, each with its ammo. Returns why not ("" when swapped).
+static func swap_guns() -> String:
+	_ensure()
+	var choice: Dictionary = (_data["loadout"] as Dictionary).duplicate()
+	if Loadout.is_two_slot(str(choice["primary"])):
+		return "It already fills both gun slots."
+	var ammo := [ammo_for("primary"), ammo_for("secondary")]
+	var uids := {"primary": str(gun_in("secondary").get("uid", "")), "secondary": str(gun_in("primary").get("uid", ""))}
+	var first: String = choice["primary"]
+	choice["primary"] = choice["secondary"]
+	choice["secondary"] = first
+	var problem := set_loadout(choice, [], uids)
+	if problem == "":
+		_data["ammo"] = {"primary": ammo[1], "secondary": ammo[0]}
+		save()
+	return problem
+
+
+static func _gun_rng(what: String) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s %s" % [int(_data.get("seed", 0)), what])
+	return rng
+
+
+## Changes with every match played, so the market restocks after each one.
+static func _match_key() -> String:
+	return "%d-%d" % [int(season().get("number", 0)), (season().get("played", []) as Array).size()]
+
+
+## What you find after a match: more for a win, and something special for the title. Guns that
+## don't fit in the locker are sold. Adds "loot" and "loot_sold" (credits) to the result.
+static func _drop_loot(result: Dictionary, won: bool, forfeit: bool, stage: String) -> void:
+	result["loot"] = []
+	result["loot_sold"] = 0
+	if forfeit:
+		return
+	var drops: Dictionary = Guns.table()["drops"]
+	var title := stage == "final" and won
+	var rng := _gun_rng("loot " + _match_key())
+	if not _data.has("guns"):
+		_data["guns"] = []
+	for i in int(drops["title" if title else ("win" if won else "loss")]):
+		var g := Guns.roll(str(_data["league"]), rng, str(drops["title_floor"]) if title and i == 0 else "")
+		(result["loot"] as Array).append(g)
+		if guns().size() < int(Guns.table()["locker"]):
+			(_data["guns"] as Array).append(g)
+		else:
+			result["loot_sold"] = int(result["loot_sold"]) + Guns.sell_price(g)
+	_data["credits"] = int(_data["credits"]) + int(result["loot_sold"])
+
+
+## The gun market's guns, each shown exactly as it is sold. New ones come in after every match.
+static func gun_stock() -> Array:
+	_ensure()
+	var key := "%s %s" % [_data.get("league", ""), _match_key()]
+	var stock: Dictionary = _data.get("gun_stock", {})
+	if str(stock.get("key", "")) != key:
+		var rng := _gun_rng("market " + key)
+		var list: Array = []
+		for i in int(Guns.table()["stock"]):
+			var g := Guns.roll(str(_data["league"]), rng)
+			# No more than two from one maker or of one type, so there's a choice.
+			for attempt in 20:
+				if list.filter(func(e: Dictionary) -> bool: return e["maker"] == g["maker"]).size() < 2 and list.filter(func(e: Dictionary) -> bool: return e["type"] == g["type"]).size() < 2:
+					break
+				g = Guns.roll(str(_data["league"]), rng)
+			list.append(g)
+		stock = {"key": key, "guns": list}
+		_data["gun_stock"] = stock
+	return (stock["guns"] as Array).filter(func(g: Variant) -> bool: return Guns.valid(g))
+
+
+## Buys a gun from the market. Returns why not ("" when bought).
+static func buy_gun(uid: String) -> String:
+	for g: Dictionary in gun_stock():
+		if g["uid"] != uid:
+			continue
+		var cost := Guns.price(g)
+		if int(_data["credits"]) < cost:
+			return "You need %d more CR." % (cost - int(_data["credits"]))
+		if guns().size() >= int(Guns.table()["locker"]):
+			return "Your gun locker is full: sell one first."
+		_data["credits"] = int(_data["credits"]) - cost
+		_data["spent"] = int(_data.get("spent", 0)) + cost
+		if not _data.has("guns"):
+			_data["guns"] = []
+		(_data["guns"] as Array).append(g)
+		(_data["gun_stock"]["guns"] as Array).erase(g)
+		save()
+		return ""
+	return "That gun has gone."
+
+
+static func sell_gun(uid: String) -> String:
+	var g := gun(uid)
+	if g.is_empty():
+		return "You don't own it."
+	if gun_equipped(uid):
+		return "Take it off your mech first."
+	_data["credits"] = int(_data["credits"]) + Guns.sell_price(g)
+	(_data["guns"] as Array).erase(g)
+	save()
+	return ""
+
+
+## Gives a computer pilot its generated guns for a match (the same ones each time it is asked).
+static func _bring_guns(levels: Dictionary, loadout: Dictionary, fixture: Dictionary, who: String) -> void:
+	var choice := Guns.for_bot(loadout, str(_data.get("league", "")), _gun_rng("%s %s %s" % [who, fixture.get("opponent", ""), _match_key()]))
+	if not choice.is_empty():
+		levels["guns"] = choice
 
 
 ## --- Damage and repairs ---
@@ -2399,6 +2583,7 @@ static func validate() -> Array[String]:
 	p.append_array(PartUpgrades.validate(t.get("leagues", []), shop.get("leagues", {})))
 	p.append_array(Contracts.validate())
 	p.append_array(SpecialAmmo.validate(t, shop.get("leagues", {})))
+	p.append_array(Guns.validate((shop.get("leagues", {}) as Dictionary).keys()))
 	if not shop.has("items") or not shop.has("leagues") or not (shop.get("sell_back", -1.0) is float):
 		p.append("career.json: shop needs sell_back, leagues and items")
 	else:

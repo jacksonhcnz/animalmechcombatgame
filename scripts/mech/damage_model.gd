@@ -23,6 +23,8 @@ var _armor: float = 1.0
 var _pool: float = 0.0
 var _pool_max: float = 0.0
 var _destroyed: bool = false
+## Below 1 while a cryo hit slows the mech (Mech.chill).
+var chill_mult: float = 1.0
 
 
 func _init(mech_def: Dictionary, rules: Ruleset) -> void:
@@ -67,18 +69,45 @@ func apply_damage(part_id: String, amount: float) -> Dictionary:
 		target = _parts[target].get("parent", "torso")
 	result["part"] = target
 
-	var before: float = health[target]
-	health[target] = maxf(0.0, before - dmg)
-	result["applied"] = before - health[target]
-	if before > 0.0 and health[target] <= 0.0:
-		_disabled[target] = true
-		_crippled_cache.clear()
-		result["disabled"] = true
-		part_disabled.emit(target)
-		if _parts[target].get("fatal", false):
-			_destroy()
-			result["destroyed"] = true
+	# Damage a part has no health left to take (it was already destroyed, or this hit was more
+	# than it had left) spills on up the body to its parent, and on to the torso, so no hit is
+	# wasted. damage_spill sets how much of it carries on.
+	var spill := clampf(_rules.damage_spill, 0.0, 1.0)
+	var seen := {}
+	while dmg > 0.0 and target != "" and not seen.has(target):
+		seen[target] = true
+		var before: float = health[target]
+		health[target] = maxf(0.0, before - dmg)
+		var taken: float = before - health[target]
+		result["applied"] = float(result["applied"]) + taken
+		dmg = (dmg - taken) * spill
+		if before > 0.0 and health[target] <= 0.0:
+			_disabled[target] = true
+			_crippled_cache.clear()
+			result["disabled"] = true
+			part_disabled.emit(target)
+			if _parts[target].get("fatal", false):
+				_destroy()
+				result["destroyed"] = true
+				return result
+		target = _spill_target(target)
 	return result
+
+
+## The part that takes damage spilling over from `part_id`: its parent (skipping visible pieces
+## that have no health of their own), or the torso for a part with no parent. "" for the torso
+## itself, or a fatal part (losing one already destroyed the mech).
+func _spill_target(part_id: String) -> String:
+	if _parts[part_id].get("fatal", false) and not _parts[part_id].has("parent"):
+		return ""
+	var next: String = _parts[part_id].get("parent", "torso")
+	var hops := 0
+	while _parts.has(next) and not health.has(next) and hops < 16:
+		next = _parts[next].get("parent", "torso")
+		hops += 1
+	if not health.has(next) or next == part_id:
+		return ""
+	return next
 
 
 ## Destroys the mech outright (an ion cannon hit): every fatal part goes out at once.
@@ -221,7 +250,7 @@ func mount_online(mount_id: String) -> bool:
 
 
 func speed_mult() -> float:
-	return _effect_product("speed_mult")
+	return _effect_product("speed_mult") * chill_mult
 
 
 func turn_mult() -> float:

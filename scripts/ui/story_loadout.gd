@@ -1,0 +1,535 @@
+class_name StoryLoadout
+extends VBoxContainer
+## Story mode's loadout page: your mech with its four slots on top, and everything you own below as
+## a carousel of cards. Drag a card onto a slot to fit it (the slots it can go in light up), drag
+## one slot's gun onto the other to swap them, and drag equipment or a perk back down to take it
+## off. Double-clicking a card, or Enter on it, fits it in the first slot it can go in.
+##
+## A card stands for an item: {"kind": "weapon"|"equipment"|"perk", "id": data id,
+## "gun": generated gun record or {}}. Dragging carries {"item", "from": slot or ""}.
+
+signal closed
+
+const CARD_SIZE := Vector2(204, 214)
+const KINDS := {"primary": "weapon", "secondary": "weapon", "equipment": "equipment", "perk": "perk"}
+const FILTERS := {"all": "All", "weapon": "Guns", "equipment": "Equipment", "perk": "Perks"}
+
+## What happened to the last thing tried (too heavy, swapped...).
+var notice: String = ""
+var _filter: String = "all"
+var _notice_label: Label
+var _weight_label: Label
+var _weight_box: VBoxContainer
+var _preview: MechPreview
+var _slots: Dictionary = {}
+var _tabs: HBoxContainer
+var _count: Label
+var _scroll: ScrollContainer
+var _row: HBoxContainer
+## A picture of each weapon's model, drawn once: {weapon id: Texture2D}.
+var _pictures: Dictionary = {}
+
+
+func _ready() -> void:
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_theme_constant_override("separation", 12)
+	_build_top()
+	_build_stage()
+	_build_inventory()
+	refresh()
+
+
+func _build_top() -> void:
+	var top := UiKit.hbox(self, 14)
+	var back := UiKit.outline_button("Back to the garage", func() -> void: closed.emit())
+	back.name = "CloseLoadout"
+	top.add_child(back)
+	_notice_label = UiKit.label("", 14, UiKit.LIME)
+	_notice_label.name = "Notice"
+	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_notice_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_notice_label)
+	if Career.can_name_mech():
+		var field := LineEdit.new()
+		field.name = "MechName"
+		field.placeholder_text = "Name your mech"
+		field.text = Career.mech_name()
+		field.max_length = 24
+		UiKit.style_input(field)
+		field.custom_minimum_size = Vector2(190, 44)
+		top.add_child(field)
+		var save := UiKit.outline_button("Name", func() -> void:
+			Career.set_mech_name(field.text)
+			notice = "Name saved."
+			refresh())
+		save.name = "SaveMechName"
+		top.add_child(save)
+	_weight_box = UiKit.vbox(top, 6)
+	_weight_box.custom_minimum_size = Vector2(210, 0)
+	_weight_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_weight_label = UiKit.mono("", UiKit.DIM, 11)
+	_weight_label.name = "WeightLine"
+	_weight_box.add_child(_weight_label)
+
+
+func _build_stage() -> void:
+	var stage := UiKit.hbox(self, 12)
+	for slot: String in ["primary", "secondary"]:
+		_add_slot(stage, slot)
+	var stand := UiKit.panel(UiKit.INNER, UiKit.BORDER, 4)
+	stand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage.add_child(stand)
+	_preview = MechPreview.new()
+	_preview.name = "MechPreview"
+	_preview.custom_minimum_size = Vector2(200, 200)
+	stand.add_child(_preview)
+	for slot: String in ["equipment", "perk"]:
+		_add_slot(stage, slot)
+
+
+func _add_slot(parent: Control, slot: String) -> void:
+	var socket := Slot.new(self, slot)
+	socket.name = "Slot_" + slot
+	parent.add_child(socket)
+	_slots[slot] = socket
+
+
+func _build_inventory() -> void:
+	var tray := Tray.new(self)
+	tray.name = "Inventory"
+	tray.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(tray)
+	var box := UiKit.vbox(tray, 10)
+	_tabs = UiKit.hbox(box, 8)
+	var title := UiKit.heading("Inventory", 22)
+	title.custom_minimum_size = Vector2(130, 0)
+	_tabs.add_child(title)
+	for id: String in FILTERS:
+		var tab := UiKit.outline_button(FILTERS[id], func() -> void:
+			_filter = id
+			_scroll.scroll_horizontal = 0
+			refresh())
+		tab.name = "Filter_" + id
+		_tabs.add_child(tab)
+	_count = UiKit.label("", 13, UiKit.DIM)
+	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_tabs.add_child(_count)
+	var belt := UiKit.hbox(box, 10)
+	belt.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	belt.add_child(_arrow("<", -1))
+	_scroll = ScrollContainer.new()
+	_scroll.name = "Carousel"
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	_scroll.follow_focus = true
+	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	belt.add_child(_scroll)
+	_row = UiKit.hbox(_scroll, 12)
+	_row.mouse_filter = Control.MOUSE_FILTER_PASS
+	belt.add_child(_arrow(">", 1))
+
+
+func _arrow(text: String, way: int) -> Button:
+	var b := UiKit.outline_button(text, func() -> void:
+		var to := _scroll.scroll_horizontal + way * int(CARD_SIZE.x + 12.0) * 3
+		create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(_scroll, "scroll_horizontal", maxi(to, 0), 0.3))
+	b.name = "Next" if way > 0 else "Previous"
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size = Vector2(44, 0)
+	b.add_theme_font_size_override("font_size", 24)
+	return b
+
+
+## Draws everything again from the saved career.
+func refresh() -> void:
+	var data := Career.current()
+	var mech_id := str(data["mech"])
+	var mech := GameData.get_entry("mechs", mech_id)
+	var loadout: Dictionary = data["loadout"]
+	_notice_label.text = notice
+	_preview.show_mech(mech_id, loadout, LoadoutStore.paint(mech_id), Career.mech_upgrades())
+	var weight := Loadout.weight(mech, loadout)
+	var limit := Points.carry_capacity(mech)
+	_weight_label.text = "WEIGHT %d OF %d" % [roundi(weight), roundi(limit)]
+	if _weight_box.get_child_count() > 1:
+		_weight_box.get_child(1).free()
+	_weight_box.add_child(UiKit.progress(weight, limit))
+	for slot: String in _slots:
+		(_slots[slot] as Slot).fill()
+	for id: String in FILTERS:
+		var tab := _tabs.get_node("Filter_" + id) as Button
+		tab.add_theme_color_override("font_color", UiKit.LIME if id == _filter else UiKit.TEXT)
+	for child in _row.get_children():
+		_row.remove_child(child)
+		child.queue_free()
+	var items := inventory(_filter)
+	for item in items:
+		_row.add_child(Card.new(self, item, ""))
+	if items.is_empty():
+		_row.add_child(UiKit.label("Nothing spare here. The shop sells more, and you find guns after matches.", 14, UiKit.DIM))
+	_count.text = "Drag a card onto a slot   /   %d card%s" % [items.size(), "" if items.size() == 1 else "s"]
+
+
+## The cards in the carousel: what you own that isn't on your mech, best generated guns first. A
+## standard weapon stays while only one slot has it, as two of the same can be carried.
+func inventory(kind: String = "all") -> Array[Dictionary]:
+	var data := Career.current()
+	var loadout: Dictionary = data["loadout"]
+	var items: Array[Dictionary] = []
+	if kind in ["all", "weapon"]:
+		var guns := Career.guns().filter(func(g: Dictionary) -> bool: return not Career.gun_equipped(str(g["uid"])))
+		guns.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var rank_a := Guns.rarity_rank(str(a["rarity"]))
+			var rank_b := Guns.rarity_rank(str(b["rarity"]))
+			if rank_a != rank_b:
+				return rank_a > rank_b
+			return int(a["level"]) > int(b["level"]) if int(a["level"]) != int(b["level"]) else str(a["uid"]) < str(b["uid"]))
+		for g: Dictionary in guns:
+			items.append({"kind": "weapon", "id": Guns.base_of(g), "gun": g})
+	for each: String in ["weapon", "equipment", "perk"]:
+		if kind != "all" and kind != each:
+			continue
+		for id: String in data["owned"].get(each, []):
+			if id == "none" or not Career.usable(each, id):
+				continue
+			if each != "weapon" and loadout[each] == id:
+				continue
+			if each == "weapon" and Career.equipped("weapon", id):
+				var one_only := bool(GameData.get_entry("weapons", id).get("one_only", false))
+				if one_only or (_standard_in("primary", id) and _standard_in("secondary", id)):
+					continue
+			items.append({"kind": each, "id": id, "gun": {}})
+	return items
+
+
+func _standard_in(slot: String, id: String) -> bool:
+	return str(Career.current()["loadout"][slot]) == id and Career.gun_in(slot).is_empty()
+
+
+## What is in a slot, or {} for an empty one.
+func item_in(slot: String) -> Dictionary:
+	var id := str(Career.current()["loadout"][slot])
+	if id == "none":
+		return {}
+	return {"kind": KINDS[slot], "id": id, "gun": Career.gun_in(slot) if KINDS[slot] == "weapon" else {}}
+
+
+func accepts(slot: String, data: Variant) -> bool:
+	return data is Dictionary and data.has("item") and data["item"]["kind"] == KINDS[slot] and data["from"] != slot
+
+
+## Fits an item in a slot; from the other gun slot, the two swap.
+func fit(item: Dictionary, slot: String, from: String = "") -> void:
+	var problem := ""
+	if from != "":
+		problem = Career.swap_guns()
+	elif not (item["gun"] as Dictionary).is_empty():
+		problem = Career.fit_gun(str(item["gun"]["uid"]), slot)
+	else:
+		var id := str(item["id"])
+		var choice: Dictionary = (Career.current()["loadout"] as Dictionary).duplicate()
+		# A two-slot weapon (the Ion Cannon) takes both gun slots; swapping away from one frees the other.
+		if KINDS[slot] == "weapon":
+			var other := "secondary" if slot == "primary" else "primary"
+			if Loadout.is_two_slot(id) or Loadout.is_two_slot(str(choice[other])):
+				choice[other] = id
+		choice[slot] = id
+		problem = Career.set_loadout(choice, [slot])
+	if problem != "":
+		notice = problem
+	else:
+		notice = "Swapped your guns." if from != "" else "Fitted the %s." % item_name(item)
+	refresh.call_deferred()
+
+
+## Takes something off your mech. A gun slot always holds a gun.
+func take_off(slot: String) -> void:
+	if KINDS[slot] == "weapon":
+		notice = "A gun slot can't be empty: drop another gun on it instead."
+	else:
+		var taken := item_name(item_in(slot))
+		var choice: Dictionary = (Career.current()["loadout"] as Dictionary).duplicate()
+		choice[slot] = "none"
+		var problem := Career.set_loadout(choice)
+		notice = problem if problem != "" else "Took off the %s." % taken
+	refresh.call_deferred()
+
+
+static func item_name(item: Dictionary) -> String:
+	if not (item["gun"] as Dictionary).is_empty():
+		return Guns.gun_name(item["gun"])
+	return str(entry_of(item).get("name", str(item["id"]).capitalize()))
+
+
+static func entry_of(item: Dictionary) -> Dictionary:
+	return GameData.get_entry({"weapon": "weapons", "equipment": "equipment", "perk": "perks"}[item["kind"]], str(item["id"]))
+
+
+## A picture of a weapon's 3D model, side on with the barrel to the right. Null if it has none.
+func picture(weapon_id: String) -> Texture2D:
+	if _pictures.has(weapon_id):
+		return _pictures[weapon_id]
+	var made: Texture2D = null
+	var visual: Array = GameData.get_entry("weapons", weapon_id).get("visual", [])
+	if not visual.is_empty():
+		var builder := Mech.new()
+		var model := Node3D.new()
+		builder._build_visual("", model, visual, {"primary": "#8f9a9e", "accent": "#c3cf72", "dark": "#4a5458"})
+		var shot := Silhouette.new(model, Vector2i(360, 130), Vector3(1.0, 0.25, 0.25), true)
+		# In its own colours and lit, not the HUD's flat black.
+		var paint := StandardMaterial3D.new()
+		paint.vertex_color_use_as_albedo = true
+		paint.vertex_color_is_srgb = true
+		for mesh in shot._meshes(shot.model):
+			mesh.material_override = paint
+		var light := DirectionalLight3D.new()
+		light.rotation_degrees = Vector3(-50, 60, 0)
+		light.light_energy = 1.3
+		shot.viewport.add_child(light)
+		var env := Environment.new()
+		env.background_mode = Environment.BG_CLEAR_COLOR
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.8, 0.84, 0.86)
+		env.ambient_light_energy = 0.6
+		var world := WorldEnvironment.new()
+		world.environment = env
+		shot.viewport.add_child(world)
+		shot.attach(self)
+		made = shot.viewport.get_texture()
+		model.free()
+		builder.free()
+	_pictures[weapon_id] = made
+	return made
+
+
+## One item. In the carousel `slot` is "", on the mech it is the slot that holds it.
+class Card:
+	extends PanelContainer
+
+	var item: Dictionary
+	var slot: String
+	var _page: StoryLoadout
+
+
+	func _init(page: StoryLoadout, what: Dictionary, in_slot: String, floating: bool = false) -> void:
+		_page = page
+		item = what
+		slot = in_slot
+		custom_minimum_size = CARD_SIZE
+		mouse_filter = Control.MOUSE_FILTER_IGNORE if floating else Control.MOUSE_FILTER_PASS
+		if not floating:
+			mouse_default_cursor_shape = Control.CURSOR_DRAG
+			focus_mode = Control.FOCUS_ALL
+			mouse_entered.connect(_style.bind(true))
+			mouse_exited.connect(func() -> void: _style(has_focus()))
+			focus_entered.connect(_style.bind(true))
+			focus_exited.connect(_style.bind(false))
+		_style(floating)
+		_fill()
+
+
+	func _colour() -> Color:
+		var gun: Dictionary = item["gun"]
+		if not gun.is_empty():
+			return Guns.rarity_color(gun)
+		return {"weapon": Color("b9c4c7"), "equipment": Color("7fc4d6"), "perk": Color("d9a5e0")}[item["kind"]]
+
+
+	func _style(lit: bool) -> void:
+		var colour := _colour()
+		add_theme_stylebox_override("panel", UiKit.raised(UiKit.PANEL.lightened(0.1 if lit else 0.04), colour if lit else colour.darkened(0.45), 12, 7))
+
+
+	func _fill() -> void:
+		var gun: Dictionary = item["gun"]
+		var entry := StoryLoadout.entry_of(item)
+		var box := UiKit.vbox(self, 3)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var caption := str(item["kind"]).capitalize() if item["kind"] != "weapon" else "Standard gun"
+		if not gun.is_empty():
+			caption = "Lv %d %s %s" % [int(gun["level"]), Guns.rarity(str(gun["rarity"]))["name"], Guns.type(str(gun["type"]))["name"]]
+		var top := UiKit.mono(caption, _colour(), 9)
+		top.clip_text = true
+		box.add_child(top)
+		var weapon_id := str(item["id"]) if item["kind"] == "weapon" else Loadout.equipment_weapon(str(item["id"]))
+		var image: Texture2D = _page.picture(weapon_id) if weapon_id != "" else null
+		if image != null:
+			var rect := TextureRect.new()
+			rect.texture = image
+			rect.custom_minimum_size = Vector2(0, 58)
+			rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			box.add_child(rect)
+		var title := UiKit.heading(StoryLoadout.item_name(item), 19)
+		title.name = "CardName"
+		box.add_child(title)
+		var lines: Array[String] = []
+		var tip := str(entry.get("description", ""))
+		if not gun.is_empty():
+			var about := Guns.details(gun)
+			lines.assign([about[0], about[1].get_slice("   Ammo", 0)])
+			lines.append(str(Guns.maker(str(gun["maker"]))["name"]))
+			tip = Guns.summary(gun) + "\n" + "\n".join(about) + "\n" + Guns.parts_text(gun)
+		elif item["kind"] == "weapon" and str(entry.get("kind", "ranged")) != "melee" and entry.has("magazine") and float(entry.get("fire_interval", 0.0)) > 0.0:
+			var pellets := int(entry.get("pellets", 1))
+			lines.append("Damage %s%s   Shots/s %s" % [Guns._short(float(entry["damage"])), " x%d" % pellets if pellets > 1 else "", Guns._short(1.0 / float(entry["fire_interval"]))])
+			lines.append("Clip %d   Reload %s s" % [int(entry["magazine"]), Guns._short(float(entry.get("reload_time", 0.0)))])
+		else:
+			lines.append(tip if image == null else CareerHub._first_sentence(tip))
+		for line in lines:
+			var text := UiKit.label(line, 12, UiKit.DIM)
+			text.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
+			if lines.size() == 1:
+				text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				text.custom_minimum_size = Vector2(CARD_SIZE.x - 24.0, 0)
+				text.max_lines_visible = 3 if image != null else 7
+			box.add_child(text)
+		UiKit.spacer(box).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var foot: Array[String] = []
+		if item["kind"] != "perk":
+			var weight := float(entry.get("weight", 0.0))
+			if item["kind"] == "equipment" and weapon_id != "":
+				weight += float(GameData.get_entry("weapons", weapon_id).get("weight", 0.0))
+			foot.append("Weight %d" % roundi(weight))
+		if not gun.is_empty() and str(gun["element"]) != "":
+			foot.append(str(Guns.element(str(gun["element"]))["name"]))
+		elif item["kind"] == "weapon" and Loadout.is_two_slot(str(item["id"])):
+			foot.append("Both slots")
+		if not foot.is_empty():
+			box.add_child(UiKit.mono("  /  ".join(foot), UiKit.TEXT, 10))
+		tooltip_text = tip
+
+
+	func _get_drag_data(at: Vector2) -> Variant:
+		var holder := Control.new()
+		holder.z_index = 100
+		var ghost := Card.new(_page, item, "", true)
+		ghost.size = CARD_SIZE
+		ghost.pivot_offset = at
+		ghost.position = -at
+		ghost.rotation_degrees = 3.0
+		# Pages are drawn smaller in small windows: the card in hand matches.
+		holder.scale = get_global_transform().get_scale()
+		holder.add_child(ghost)
+		set_drag_preview(holder)
+		modulate.a = 0.35
+		return {"item": item, "from": slot}
+
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_DRAG_END:
+			modulate.a = 1.0
+
+
+	func _gui_input(event: InputEvent) -> void:
+		var double: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.double_click
+		if slot == "" and (double or event.is_action_pressed("ui_accept")):
+			accept_event()
+			_page.fit(item, "primary" if item["kind"] == "weapon" else str(item["kind"]))
+
+
+## A socket on the mech that takes cards of its kind.
+class Slot:
+	extends PanelContainer
+
+	var slot: String
+	var _page: StoryLoadout
+	var _box: VBoxContainer
+
+
+	func _init(page: StoryLoadout, id: String) -> void:
+		_page = page
+		slot = id
+		custom_minimum_size = Vector2(CARD_SIZE.x + 20.0, 0)
+		_mark(false)
+		_box = UiKit.vbox(self, 8)
+		_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+	## Lit while a card that fits here is being dragged.
+	func _mark(lit: bool) -> void:
+		add_theme_stylebox_override("panel", UiKit.sunken(UiKit.LIME_SOFT if lit else UiKit.INNER, UiKit.LIME if lit else UiKit.BORDER, 10, 2 if lit else 1))
+
+
+	func fill() -> void:
+		for child in _box.get_children():
+			_box.remove_child(child)
+			child.queue_free()
+		_box.add_child(UiKit.mono({"primary": "Primary gun", "secondary": "Secondary gun"}.get(slot, slot), UiKit.DIM, 10))
+		var item := _page.item_in(slot)
+		if item.is_empty():
+			var empty := UiKit.label("Empty\nDrop %s here" % ("a perk" if slot == "perk" else "equipment"), 14, UiKit.DIM)
+			empty.custom_minimum_size = CARD_SIZE
+			empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			_box.add_child(empty)
+		else:
+			_box.add_child(Card.new(_page, item, slot))
+		if KINDS[slot] == "weapon":
+			_add_ammo()
+
+
+	## Special ammo for the gun: the team's, or bought for the match.
+	func _add_ammo() -> void:
+		var pick := OptionButton.new()
+		pick.name = "Ammo_%s" % slot
+		pick.fit_to_longest_item = false
+		pick.clip_text = true
+		for option: Dictionary in Career.ammo_options(slot):
+			var text := "Ammo: " + str(SpecialAmmo.type(str(option["id"])).get("short", option["name"]))
+			if option["id"] != "standard":
+				text += ", team" if bool(option["supplied"]) else ", %s" % CareerHub._cr(int(option["price"]))
+			pick.add_item(text)
+			pick.set_item_metadata(pick.item_count - 1, option["id"])
+			pick.set_item_tooltip(pick.item_count - 1, "%s: %s" % [option["name"], SpecialAmmo.type(str(option["id"])).get("description", "")])
+			if option["id"] == Career.ammo_for(slot):
+				pick.select(pick.item_count - 1)
+		if pick.item_count == 0:
+			pick.add_item("Ammo: standard")
+		pick.disabled = pick.item_count <= 1
+		UiKit.style_input(pick)
+		pick.item_selected.connect(func(index: int) -> void: Career.set_ammo(slot, str(pick.get_item_metadata(index))))
+		_box.add_child(pick)
+
+
+	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+		return _page.accepts(slot, data)
+
+
+	func _drop_data(_at: Vector2, data: Variant) -> void:
+		_page.fit(data["item"], slot, str(data["from"]))
+
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_DRAG_BEGIN:
+			var fits := _page.accepts(slot, get_viewport().gui_get_drag_data())
+			_mark(fits)
+			modulate.a = 1.0 if fits else 0.5
+		elif what == NOTIFICATION_DRAG_END:
+			_mark(false)
+			modulate.a = 1.0
+
+
+## The inventory: dropping something from the mech here takes it off.
+class Tray:
+	extends PanelContainer
+
+	var _page: StoryLoadout
+
+
+	func _init(page: StoryLoadout) -> void:
+		_page = page
+		add_theme_stylebox_override("panel", UiKit.raised(UiKit.PANEL, UiKit.BORDER, 16))
+
+
+	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+		return data is Dictionary and str(data.get("from", "")) != ""
+
+
+	func _drop_data(_at: Vector2, data: Variant) -> void:
+		_page.take_off(str(data["from"]))
