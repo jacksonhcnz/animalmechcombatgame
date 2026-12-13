@@ -181,9 +181,9 @@ put("crane", 11, 0, 9)
 
 # The streets: trees, dead lamps, ferns, rubble and grass breaking through.
 # (kept clear of the towers' side doors, at k 14-15 and 24-25, so nobody gets wedged)
-for k in (9, 17, 21):
-    put("dead_lamp", 29, 0, k)
-    put("dead_lamp", 34, 0, k)
+# Lamps stand down the middle of the avenue: against the tower walls, mechs got wedged behind them.
+for i, k in ((31, 15), (32, 19), (31, 23)):
+    put("dead_lamp", i, 0, k)
 for k in (12, 19, 27):
     put("tree", 29, 0, k)
     put("tree", 34, 0, k)
