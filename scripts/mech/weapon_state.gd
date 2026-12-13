@@ -17,6 +17,15 @@ var button_was_down: bool = false
 ## `loaded` is what is left in it; `reload_left` the seconds until it is full again (0: not reloading).
 var loaded: int = 0
 var reload_left: float = 0.0
+## Generated guns (Guns): shots left in the burst being fired, how settled a steady gun is (0 to 1),
+## and for a semi-automatic the wait while the button is held and a press not yet fired.
+var burst_left: int = 0
+var settled: float = 0.0
+var hold_wait: float = 0.0
+var pressed: bool = false
+
+const HOLD_SLOWDOWN := 1.8
+const BURST_SPEED := 0.45
 
 
 ## Which fire button works the weapon. It belongs to the mount, not the weapon, so any ranged
@@ -108,10 +117,30 @@ func reload_ratio() -> float:
 
 func tick(delta: float) -> void:
 	cooldown = maxf(0.0, cooldown - delta)
+	hold_wait = maxf(0.0, hold_wait - delta)
+	if cooldown <= 0.0:
+		settled = maxf(0.0, settled - delta * 1.5)
 	if reload_left > 0.0:
 		reload_left = maxf(0.0, reload_left - delta)
 		if reload_left <= 0.0:
 			loaded = magazine()
+
+
+## Whether the trigger fires the gun this frame, given the button: a burst finishes by itself, and
+## a semi-automatic fires on each press and more slowly while held.
+func trigger(held: bool) -> bool:
+	if def.has("semi"):
+		if held and not button_was_down:
+			pressed = true
+		button_was_down = held
+		return pressed or (held and hold_wait <= 0.0)
+	return held or burst_left > 0
+
+
+## The gun's spread now, in degrees: a steady one starts loose and tightens as it fires.
+func spread_deg() -> float:
+	var spread := float(def.get("spread_deg", 0.0))
+	return spread * lerpf(1.5, 0.35, settled) if def.has("steady") else spread
 
 
 func ready_to_fire() -> bool:
@@ -126,6 +155,15 @@ func has_ammo(rules: Ruleset) -> bool:
 ## Uses one shot: starts the cooldown and spends ammo if limits are on.
 func consume(rules: Ruleset) -> void:
 	cooldown = float(def.get("fire_interval", 0.5))
+	pressed = false
+	hold_wait = cooldown * HOLD_SLOWDOWN
+	if def.has("steady"):
+		settled = minf(1.0, settled + maxf(0.08, cooldown * 0.6))
+	if def.has("burst"):
+		# The shots of a burst come quickly and the pause after makes up the time.
+		var shots := int(def["burst"])
+		burst_left = shots - 1 if burst_left <= 0 else burst_left - 1
+		cooldown *= BURST_SPEED if burst_left > 0 else shots - (shots - 1) * BURST_SPEED
 	if rules.ammo_limits and not is_melee():
 		ammo = maxi(0, ammo - 1)
 	if magazine() > 0:
@@ -133,3 +171,5 @@ func consume(rules: Ruleset) -> void:
 		# The magazine is empty: reload it, if there is ammo left for another.
 		if loaded <= 0 and (ammo > 0 or not rules.ammo_limits):
 			reload_left = reload_time()
+		if loaded <= 0:
+			burst_left = 0

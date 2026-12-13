@@ -43,12 +43,8 @@ static func load_into(weapon_def: Dictionary, id: String) -> Dictionary:
 			WeaponUpgrades._apply_change(result, change)
 	var cfg: Variant = result.get("projectile")
 	# High-explosive: a gun that already bursts bursts wider; one that doesn't gets a small blast.
-	if float(result.get("he", 0.0)) > 0.0 and cfg is Dictionary:
-		if float(cfg.get("splash_radius", 0.0)) > 0.0:
-			cfg["splash_radius"] = float(cfg["splash_radius"]) * 1.3
-		else:
-			cfg["splash_radius"] = 3.0
-			cfg["splash_damage"] = float(result["damage"]) * 0.6
+	if float(result.get("he", 0.0)) > 0.0:
+		add_blast(result)
 	# Flak: a proximity fuse for flyers, and a burst.
 	if float(result.get("flak", 0.0)) > 0.0 and cfg is Dictionary:
 		cfg["proximity"] = 5.0
@@ -60,6 +56,19 @@ static func load_into(weapon_def: Dictionary, id: String) -> Dictionary:
 		result["spread_deg"] = float(result.get("spread_deg", 0.0)) * 0.5
 	result["ammo_type"] = id
 	return result
+
+
+## Makes a gun's rounds burst on impact, or burst wider if they already do (high-explosive ammo,
+## and generated guns with the explosive element).
+static func add_blast(weapon_def: Dictionary) -> void:
+	var cfg: Variant = weapon_def.get("projectile")
+	if not cfg is Dictionary:
+		return
+	if float(cfg.get("splash_radius", 0.0)) > 0.0:
+		cfg["splash_radius"] = float(cfg["splash_radius"]) * 1.3
+	else:
+		cfg["splash_radius"] = 3.0
+		cfg["splash_damage"] = float(weapon_def["damage"]) * 0.6
 
 
 ## A mech's data with its ammo loaded: `choice` is {slot: type} ("primary", "secondary").

@@ -19,6 +19,7 @@ const DEFAULTS := {
 	"jumping": true,
 	"sprinting": true,
 	"durability_mult": 1.0,
+	"damage_spill": 1.0,
 	"match_time": 0.0,
 	"map": "field",
 	"best_of": 0,
@@ -52,6 +53,9 @@ var jumping: bool
 var sprinting: bool
 ## Multiplies every part's health.
 var durability_mult: float
+## How much of the damage a part cannot take (already destroyed, or the hit was more than it had
+## left) carries on to its parent part and then the torso. 1 wastes no damage; 0 wastes it all.
+var damage_spill: float
 ## Match length in seconds. 0 means untimed. In a round match (best_of above 0) it is the length of one round.
 var match_time: float
 ## Which map the match is played on: "field" (open ground with blocks) or the id of a file in data/maps.

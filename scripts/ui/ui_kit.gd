@@ -5,9 +5,9 @@ extends RefCounted
 ## condensed face the system has), so no font files ship with the game.
 
 const BG := Color("0a0e10")
-const PANEL := Color("131a1c")
+const PANEL := Color("1a2326")
 const INNER := Color("0d1315")
-const BORDER := Color("273134")
+const BORDER := Color("303c40")
 const LIME := Color("dcf26b")
 const LIME_SOFT := Color("232c13")
 const TEXT := Color("f2f2e8")
@@ -72,8 +72,85 @@ static func box(fill: Color, border: Color = BORDER, pad: int = 0, radius: int =
 
 static func panel(fill: Color = PANEL, border: Color = BORDER, pad: int = 22) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", box(fill, border, pad))
+	p.add_theme_stylebox_override("panel", sunken(fill, border, pad) if fill == INNER else raised(fill, border, pad))
 	return p
+
+
+## A plate that stands up from the page: lit along its top, with a thick lower edge and a shadow.
+## `height` is how thick that edge is.
+static func raised(fill: Color, border: Color = BORDER, pad: int = 0, height: int = 7) -> DeepBox:
+	var s := DeepBox.new()
+	s.fill = fill
+	s.border = border
+	s.height = height
+	s.set_content_margin_all(pad)
+	s.content_margin_bottom = pad + height
+	return s
+
+
+## A well cut into the page: shaded along its top, with light catching its lower edge.
+static func sunken(fill: Color = INNER, border: Color = BORDER, pad: int = 0, border_width: int = 1) -> DeepBox:
+	var s := DeepBox.new()
+	s.fill = fill
+	s.border = border
+	s.border_width = border_width
+	s.inset = true
+	s.set_content_margin_all(pad)
+	return s
+
+
+## Panels and buttons with height (UiKit.raised) or depth (UiKit.sunken).
+class DeepBox:
+	extends StyleBox
+
+	@export var fill: Color = Color.BLACK
+	@export var border: Color = Color.WHITE
+	@export var border_width: int = 1
+	## How far it stands up, in pixels of lower edge.
+	@export var height: int = 4
+	## How far it is pushed down, for a pressed button.
+	@export var sink: int = 0
+	@export var inset: bool = false
+	@export var radius: int = 5
+
+
+	func _draw(canvas: RID, rect: Rect2) -> void:
+		var flat := StyleBoxFlat.new()
+		flat.set_corner_radius_all(radius)
+		if inset:
+			flat.bg_color = fill
+			flat.border_color = border
+			flat.set_border_width_all(border_width)
+			flat.draw(canvas, rect)
+			_shade(canvas, rect.grow(-border_width), Color(0, 0, 0, 0.5), 9.0)
+			RenderingServer.canvas_item_add_line(canvas, Vector2(rect.position.x + radius, rect.end.y + 0.5), Vector2(rect.end.x - radius, rect.end.y + 0.5), Color(1, 1, 1, 0.09), 1.0)
+			return
+		# The edge, with the shadow it casts, then the face on top of it.
+		flat.bg_color = Color(fill.darkened(0.42), fill.a)
+		flat.shadow_color = Color(0, 0, 0, 0.5)
+		flat.shadow_size = 3 + height * 2
+		flat.shadow_offset = Vector2(0, height)
+		var body := Rect2(rect.position + Vector2(0, sink), rect.size - Vector2(0, sink))
+		flat.draw(canvas, body)
+		var face := Rect2(body.position, body.size - Vector2(0, height))
+		flat.shadow_size = 0
+		flat.bg_color = fill
+		flat.border_color = border
+		flat.set_border_width_all(border_width)
+		flat.draw(canvas, face)
+		var inside := face.grow(-border_width)
+		_shade(canvas, inside, Color(1, 1, 1, 0.075), minf(inside.size.y, 90.0))
+		RenderingServer.canvas_item_add_line(canvas, inside.position + Vector2(radius, 0.5), Vector2(inside.end.x - radius, inside.position.y + 0.5), Color(1, 1, 1, 0.22), 1.0)
+
+
+	## A band across the top that fades out downwards.
+	func _shade(canvas: RID, rect: Rect2, colour: Color, deep: float) -> void:
+		if rect.size.x <= 2.0 or rect.size.y <= 2.0:
+			return
+		var low := rect.position.y + minf(deep, rect.size.y)
+		var none := Color(colour, 0.0)
+		var corners := PackedVector2Array([rect.position + Vector2(1, 1), Vector2(rect.end.x - 1, rect.position.y + 1), Vector2(rect.end.x - 1, low), Vector2(rect.position.x + 1, low)])
+		RenderingServer.canvas_item_add_polygon(canvas, corners, PackedColorArray([colour, colour, none, none]))
 
 
 static func vbox(parent: Node, gap: int = 8) -> VBoxContainer:
@@ -111,11 +188,15 @@ static func rule(parent: Node) -> HSeparator:
 
 
 static func _button_styles(b: Button, fill: Color, hover: Color, border: Color, text_color: Color) -> void:
-	b.add_theme_stylebox_override("normal", box(fill, border, 12))
-	b.add_theme_stylebox_override("hover", box(hover, border, 12))
-	b.add_theme_stylebox_override("pressed", box(hover, border, 12))
-	b.add_theme_stylebox_override("focus", box(fill, LIME, 12))
-	b.add_theme_stylebox_override("disabled", box(fill.darkened(0.3), border, 12))
+	b.add_theme_stylebox_override("normal", raised(fill, border, 11, 4))
+	b.add_theme_stylebox_override("hover", raised(hover, border.lightened(0.15), 11, 4))
+	# Pressing it pushes it down, and its text with it.
+	var pressed := raised(fill.darkened(0.08), border, 11, 1)
+	pressed.sink = 3
+	pressed.content_margin_top = 14
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("focus", raised(fill, LIME if fill != LIME else TEXT, 11, 4))
+	b.add_theme_stylebox_override("disabled", sunken(fill.darkened(0.3) if fill != LIME else PANEL, BORDER, 12))
 	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(key, text_color)
 	b.add_theme_color_override("font_disabled_color", DIM)
@@ -166,7 +247,7 @@ static func style_input(c: Control) -> void:
 	for key in ["normal", "hover", "pressed", "focus", "read_only"]:
 		if c is LineEdit and key == "pressed":
 			continue
-		c.add_theme_stylebox_override(key, box(INNER, LIME if key == "focus" else BORDER.lightened(0.15), 12))
+		c.add_theme_stylebox_override(key, sunken(INNER, LIME if key == "focus" else BORDER.lightened(0.15), 12))
 	c.add_theme_color_override("font_color", TEXT)
 	c.custom_minimum_size = Vector2(0, 44)
 	if c is OptionButton:
@@ -215,6 +296,7 @@ static func page(parent: Control) -> VBoxContainer:
 	holder.add_child(margin)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.clip_contents = false  # so panels at the edges keep their shadows
 	margin.add_child(scroll)
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL

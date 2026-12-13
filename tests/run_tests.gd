@@ -15,6 +15,7 @@ func _initialize() -> void:
 	_test_equipment_knockout()
 	_test_location_damage_off()
 	_test_fatal_parts()
+	_test_damage_spill()
 	_test_durability_and_armor()
 	_test_effects()
 	_test_weapon_state()
@@ -83,7 +84,7 @@ func _test_damage_basics() -> void:
 
 func _test_joint_criticals() -> void:
 	var on := _model("lion", "practice")
-	var result := on.apply_damage("knee_fl", 200.0)
+	var result := on.apply_damage("knee_fl", on.max_health["knee_fl"] * on.armor())
 	_check(result["part"] == "knee_fl" and result["disabled"], "knee is disabled when joint criticals are on")
 	_check(on.is_part_disabled("knee_fl"), "knee reports disabled")
 	_check(on.is_crippled("leg_fl"), "leg is crippled by its disabled knee")
@@ -100,13 +101,13 @@ func _test_joint_criticals() -> void:
 func _test_equipment_knockout() -> void:
 	var m := _model("velociraptor", "standard")
 	_check(m.mount_online("gun_l"), "left gun starts online")
-	m.apply_damage("shoulder_l", 500.0)
+	m.apply_damage("shoulder_l", m.max_health["shoulder_l"] * m.armor() + 0.01)
 	_check(not m.mount_online("gun_l"), "a crippled shoulder knocks the left gun offline")
 	_check(m.mount_online("gun_r"), "the right gun is unaffected")
 
 	var off := Ruleset.from_dict({"equipment_knockout": false}, "test")
 	var m2 := DamageModel.new(GameData.get_entry("mechs", "velociraptor"), off)
-	m2.apply_damage("arm_l", 500.0)
+	m2.apply_damage("arm_l", m2.max_health["arm_l"] * m2.armor())
 	_check(m2.is_part_disabled("arm_l"), "arm is still destroyed")
 	_check(m2.mount_online("gun_l"), "with knockout off the gun stays online")
 
@@ -137,29 +138,49 @@ func _test_fatal_parts() -> void:
 	_check(not m.mount_online("gun_l"), "a destroyed mech has no weapons online")
 
 	var tail_only := _model("pterodactyl", "practice")
-	tail_only.apply_damage("tail", 1000.0)
-	_check(not tail_only.is_destroyed(), "losing the tail alone is not fatal")
+	tail_only.apply_damage("tail", tail_only.max_health["tail"] * tail_only.armor())
+	_check(tail_only.is_part_disabled("tail") and not tail_only.is_destroyed(), "losing the tail alone is not fatal")
+	var torso_before: float = tail_only.health["torso"]
+	tail_only.apply_damage("tail", 10.0 * tail_only.armor())
+	_check(is_equal_approx(tail_only.health["torso"], torso_before - 10.0), "a hit on a lost tail spills on to the torso")
+
+
+func _test_damage_spill() -> void:
+	var m := _model("lion", "practice")
+	var a := m.armor()
+	var r := m.apply_damage("knee_fl", (m.health["knee_fl"] + 30.0) * a)
+	_check(r["disabled"] and is_equal_approx(m.health["leg_fl"], m.max_health["leg_fl"] - 30.0), "a hit bigger than the knee carries on into the leg")
+	m.apply_damage("leg_fl", (m.health["leg_fl"] + 20.0) * a)
+	_check(is_equal_approx(m.health["torso"], m.max_health["torso"] - 20.0), "a front leg spills past the shoulder piece into the torso")
+	m.apply_damage("pod_l", 1000.0)
+	_check(m.is_destroyed(), "enough damage on a weapon pod works down the mast to the torso and kills")
+	var half := DamageModel.new(GameData.get_entry("mechs", "lion"), Ruleset.from_dict({"damage_spill": 0.5}, "test"))
+	half.apply_damage("tail", (half.health["tail"] + 20.0) * half.armor())
+	_check(is_equal_approx(half.health["hips"], half.max_health["hips"] - 10.0), "damage_spill 0.5 carries half on")
+	var none := DamageModel.new(GameData.get_entry("mechs", "lion"), Ruleset.from_dict({"damage_spill": 0.0}, "test"))
+	none.apply_damage("tail", 1000.0)
+	_check(none.health["hips"] == none.max_health["hips"], "damage_spill 0 wastes the extra")
 
 
 func _test_durability_and_armor() -> void:
 	var normal := _model("lion", "standard")
 	var hardcore := _model("lion", "hardcore")
-	_check(is_equal_approx(hardcore.max_health["torso"], normal.max_health["torso"] * 0.6), "hardcore scales health by 0.6")
+	_check(is_equal_approx(hardcore.max_health["torso"], normal.max_health["torso"] * 0.4 / 0.7), "hardcore scales health by 0.4 against standard's 0.7")
 	var arcade := _model("lion", "arcade")
-	_check(is_equal_approx(arcade.max_health["head"], normal.max_health["head"] * 1.5), "arcade scales health by 1.5")
+	_check(is_equal_approx(arcade.max_health["head"], normal.max_health["head"] * 1.0 / 0.7), "arcade scales health by 1.0 against standard's 0.7")
 
 
 func _test_effects() -> void:
 	var m := _model("pterodactyl", "practice")
 	_check(m.lift_mult() == 1.0, "fresh pterodactyl has full lift")
-	m.apply_damage("wing_l", 500.0)
+	m.apply_damage("wing_l", m.max_health["wing_l"] * m.armor())
 	_check(is_equal_approx(m.lift_mult(), 0.5), "one lost wing halves lift")
 	_check(m.turn_mult() < 1.0, "a lost wing hurts turning")
-	m.apply_damage("wing_r", 500.0)
+	m.apply_damage("wing_r", m.max_health["wing_r"] * m.armor())
 	_check(m.lift_mult() < 0.5, "two lost wings cannot hold altitude")
 
 	var joint := _model("pterodactyl", "practice")
-	joint.apply_damage("wing_joint_l", 500.0)
+	joint.apply_damage("wing_joint_l", joint.max_health["wing_joint_l"] * joint.armor())
 	_check(is_equal_approx(joint.lift_mult(), 0.7), "a wing joint loses some lift")
 	_check(joint.is_crippled("wing_l"), "wing is crippled by its joint")
 

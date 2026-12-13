@@ -28,6 +28,8 @@ signal countermeasure_used(what: String, at: Vector3, extra: Vector3)
 ## it counts as a hit once however many enemies it hurts.
 signal shot_counted(hit: bool)
 
+## How fast a mech slowed by a cryo gun still moves.
+const CHILL_SPEED := 0.65
 const LAYER_WORLD := 1
 ## Mechs start this far above the ground and drop onto it (well within a safe landing), so none
 ## can start caught in it.
@@ -65,6 +67,7 @@ var pilot_name: String = ""
 ## seconds left of an EMP (no boost, no lock-ons).
 var burns: Dictionary = {}
 var emp_left: float = 0.0
+var chill_left: float = 0.0
 var _burn_tick: float = 0.0
 ## Network mode: the mech is a display copy. It does no physics or shooting of its own;
 ## a client moves it from server snapshots and mirrors damage from server events.
@@ -202,7 +205,9 @@ static func create_remote(mech_id: String, ruleset: Ruleset, paint: String = "",
 
 func setup(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "", upgrades: Dictionary = {}) -> void:
 	def = PartUpgrades.apply(Loadout.apply(GameData.get_entry("mechs", mech_id), loadout), upgrades)
-	# Story mode's special ammo, loaded into the guns (SpecialAmmo).
+	# Story mode's generated guns (Guns), then special ammo loaded into the guns (SpecialAmmo).
+	if upgrades.get("guns") is Dictionary:
+		Guns.apply(def, upgrades["guns"])
 	if upgrades.get("ammo") is Dictionary:
 		SpecialAmmo.apply(def, upgrades["ammo"])
 	countermeasure_charges = int(def.get("countermeasure", {}).get("charges", 0))
@@ -328,16 +333,25 @@ func take_hit(part_id: String, amount: float, attacker: Mech = null, weapon_id: 
 	return result
 
 
-## Special ammo: sets a part burning (a fresh fire replaces a weaker one) for `seconds`.
-func ignite(part_id: String, dps: float, seconds: float, attacker: Mech, weapon_id: String) -> void:
+## Special ammo: sets a part burning (a fresh fire replaces a weaker one) for `seconds`. `acid`
+## is a corrosive gun's: it burns green and armour doesn't help against it.
+func ignite(part_id: String, dps: float, seconds: float, attacker: Mech, weapon_id: String, acid: bool = false) -> void:
 	if _dead or (attacker != null and attacker.team == team and not rules.friendly_fire):
 		return
 	var now: Dictionary = burns.get(part_id, {})
 	if not now.is_empty() and float(now["dps"]) > dps:
 		now["left"] = maxf(float(now["left"]), seconds)
 		return
-	burns[part_id] = {"dps": dps, "left": seconds, "by": attacker, "weapon": weapon_id}
-	_show_fire(part_id, true)
+	burns[part_id] = {"dps": dps, "left": seconds, "by": attacker, "weapon": weapon_id, "acid": acid}
+	_show_fire(part_id, true, acid)
+
+
+## A cryo gun: slows the mech for `seconds`.
+func chill(seconds: float, attacker: Mech = null) -> void:
+	if _dead or (attacker != null and attacker.team == team and not rules.friendly_fire):
+		return
+	chill_left = maxf(chill_left, seconds)
+	damage.chill_mult = CHILL_SPEED
 
 
 ## Special ammo: an EMP drains the boost and jams lock-ons for `seconds`.
@@ -355,6 +369,10 @@ func _tick_ammo_effects(delta: float) -> void:
 	emp_left = maxf(0.0, emp_left - delta)
 	if emp_left > 0.0:
 		boost_left = 0.0
+	if chill_left > 0.0:
+		chill_left = maxf(0.0, chill_left - delta)
+		if chill_left <= 0.0:
+			damage.chill_mult = 1.0
 	if burns.is_empty():
 		return
 	_burn_tick -= delta
@@ -366,14 +384,15 @@ func _tick_ammo_effects(delta: float) -> void:
 		burn["left"] = float(burn["left"]) - delta
 		if step and not _dead:
 			var by: Mech = burn["by"] if is_instance_valid(burn["by"]) else null
-			take_hit(part_id, float(burn["dps"]) * 0.5, by, str(burn["weapon"]))
+			var armor := damage.armor() if bool(burn.get("acid", false)) else 1.0
+			take_hit(part_id, float(burn["dps"]) * 0.5 * armor, by, str(burn["weapon"]))
 		if float(burn["left"]) <= 0.0 or _dead:
 			burns.erase(part_id)
 			_show_fire(part_id, false)
 
 
 ## A small flickering flame on a burning part.
-func _show_fire(part_id: String, on: bool) -> void:
+func _show_fire(part_id: String, on: bool, acid: bool = false) -> void:
 	var holder: Node3D = _part_meshes.get(part_id)
 	if holder == null:
 		return
@@ -382,7 +401,9 @@ func _show_fire(part_id: String, on: bool) -> void:
 		if fire != null:
 			fire.queue_free()
 		return
+	var colour := Color(0.45, 0.95, 0.2, 0.8) if acid else Color(1.0, 0.45, 0.1, 0.8)
 	if fire != null:
+		(fire.material_override as StandardMaterial3D).albedo_color = colour
 		return
 	fire = MeshInstance3D.new()
 	fire.name = "Fire"
@@ -392,7 +413,7 @@ func _show_fire(part_id: String, on: bool) -> void:
 	fire.mesh = sphere
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(1.0, 0.45, 0.1, 0.8)
+	material.albedo_color = colour
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fire.material_override = material
 	fire.position = Vector3.UP * 0.5
@@ -1237,7 +1258,7 @@ func _handle_fire(delta: float) -> void:
 				continue
 			_fire_charged(weapon, held)
 			continue
-		if not wanted or not usable:
+		if not weapon.trigger(wanted) or not usable:
 			continue
 		weapon.consume(rules)
 		_fire(weapon)
@@ -1262,9 +1283,16 @@ func _fire(weapon: WeaponState) -> void:
 	_weapon_sound(weapon)
 	if not weapon.is_melee():
 		begin_shot()
+	# A splitter laser sends out several beams at once.
+	for ray in maxi(1, int(weapon.def.get("pellets", 1))):
+		_fire_ray(weapon)
+
+
+## One straight, instant shot (or strike) along the aim.
+func _fire_ray(weapon: WeaponState) -> void:
 	var origin := aim_origin()
 	var dir := aim_direction()
-	var spread := deg_to_rad(float(weapon.def.get("spread_deg", 0.0)))
+	var spread := deg_to_rad(weapon.spread_deg())
 	if spread > 0.0:
 		dir = _apply_spread(dir, spread)
 	var reach := float(weapon.def["range"])
@@ -1299,7 +1327,10 @@ func _fire(weapon: WeaponState) -> void:
 				else:
 					var amount := float(weapon.def["damage"]) * float(def.get("damage_mult", 1.0))
 					amount = Projectile.through_armor(target, amount, float(weapon.def.get("penetration", 0.0)), float(weapon.def.get("glance_mult", 0.15)))
+					if float(weapon.def.get("armor_pierce", 0.0)) > 0.0:
+						amount = SpecialAmmo.pierce(target, amount)
 					target.take_hit(collider.get_meta("part_id"), amount, self, str(weapon.def.get("id", "")))
+					_element_hit(weapon.def, target, str(collider.get_meta("part_id")), amount)
 				if not weapon.is_melee():
 					note_hit(current_shot, target)
 
@@ -1314,6 +1345,21 @@ func _fire(weapon: WeaponState) -> void:
 		var muzzle := mount_position(weapon.mount_id)
 		fired.emit(muzzle, end, tracer_color)
 		spawn_tracer(get_parent(), muzzle, end, tracer_color)
+
+
+## What a laser's element (or special ammo) does to a mech it hit, as Projectile does for rounds.
+func _element_hit(weapon_def: Dictionary, target: Mech, part_id: String, amount: float) -> void:
+	if target.is_dead():
+		return
+	var id := str(weapon_def.get("id", ""))
+	if weapon_def.has("burn_time"):
+		target.ignite(part_id, float(weapon_def.get("burn_dps", amount * 0.5)), float(weapon_def["burn_time"]), self, id)
+	if weapon_def.has("acid_time"):
+		target.ignite(part_id, float(weapon_def["acid_dps"]), float(weapon_def["acid_time"]), self, id, true)
+	if weapon_def.has("emp_time"):
+		target.emp(float(weapon_def["emp_time"]), self)
+	if weapon_def.has("chill_time"):
+		target.chill(float(weapon_def["chill_time"]), self)
 
 
 ## Counts a ranged shot for accuracy, and makes it the shot that hits are credited to.
@@ -1400,7 +1446,7 @@ func _launch(weapon: WeaponState, burst_height: float = 0.0) -> void:
 func _launch_one(weapon: WeaponState, burst_height: float) -> void:
 	var origin := aim_origin()
 	var dir := aim_direction()
-	var spread := deg_to_rad(float(weapon.def.get("spread_deg", 0.0)))
+	var spread := deg_to_rad(weapon.spread_deg())
 	# With a targeting computer, a shot fired with the aim on an enemy's lead marker goes to it.
 	var led: Variant = Targeting.locked_lead(self, weapon, origin, dir)
 	if led != null:

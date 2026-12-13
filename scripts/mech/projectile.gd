@@ -43,6 +43,11 @@ var proximity_air: bool = false
 var armor_pierce: bool = false
 var burn_time: float = 0.0
 var emp_time: float = 0.0
+## Generated guns' elements (Guns): fire at a set rate, acid, and cold.
+var burn_dps: float = 0.0
+var acid_time: float = 0.0
+var acid_dps: float = 0.0
+var chill_time: float = 0.0
 var _flown: float = 0.0
 ## Guided rockets (see Guidance): the enemy a lock-on rocket chases, or a laser-guided rocket
 ## following its shooter's laser, and how fast either may turn (radians a second).
@@ -100,6 +105,10 @@ static func fire(weapon_def: Dictionary, muzzle: Vector3, aim_point: Vector3, sh
 	p.armor_pierce = float(weapon_def.get("armor_pierce", 0.0)) > 0.0
 	p.burn_time = float(weapon_def.get("burn_time", 0.0))
 	p.emp_time = float(weapon_def.get("emp_time", 0.0))
+	p.burn_dps = float(weapon_def.get("burn_dps", 0.0)) * damage_mult
+	p.acid_time = float(weapon_def.get("acid_time", 0.0))
+	p.acid_dps = float(weapon_def.get("acid_dps", 0.0)) * damage_mult
+	p.chill_time = float(weapon_def.get("chill_time", 0.0))
 	p.shooter = shooter_mech
 	p.weapon_id = str(weapon_def.get("id", ""))
 	p.authoritative = true
@@ -408,9 +417,13 @@ func _special(target: Mech, part_id: String) -> void:
 	if target == null or not is_instance_valid(target) or target.is_dead():
 		return
 	if burn_time > 0.0:
-		target.ignite(part_id, damage_amount * 0.5, burn_time, shooter, weapon_id)
+		target.ignite(part_id, burn_dps if burn_dps > 0.0 else damage_amount * 0.5, burn_time, _shooter(), weapon_id)
 	if emp_time > 0.0:
-		target.emp(emp_time, shooter)
+		target.emp(emp_time, _shooter())
+	if acid_time > 0.0:
+		target.ignite(part_id, acid_dps, acid_time, _shooter(), weapon_id, true)
+	if chill_time > 0.0:
+		target.chill(chill_time, _shooter())
 
 
 func _end(exploded: bool) -> void:

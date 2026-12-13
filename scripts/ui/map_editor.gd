@@ -685,8 +685,8 @@ static func _small(b: Button, minimum: Vector2, font_size: int = 14) -> void:
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for style in ["normal", "hover", "pressed", "focus"]:
 		var box: StyleBox = b.get_theme_stylebox(style)
-		if box is StyleBoxFlat:
-			var copy := (box as StyleBoxFlat).duplicate() as StyleBoxFlat
+		if box != null:
+			var copy := box.duplicate() as StyleBox
 			copy.content_margin_left = 8
 			copy.content_margin_right = 8
 			copy.content_margin_top = 4

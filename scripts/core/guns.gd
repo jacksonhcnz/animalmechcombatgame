@@ -1,0 +1,362 @@
+class_name Guns
+extends RefCounted
+## Story mode's generated guns (data/guns.json). A gun is type + maker + rarity + level + parts +
+## element, and its name is a prefix (from its accessory, grip or barrel) and a title (from its
+## barrel and maker, or its element). Legendaries and a few rare uniques have fixed names and parts.
+##
+## A gun is kept as a small record, and everything else is worked out from it:
+##   {"uid", "type", "maker", "rarity", "level", "element" ("" for none),
+##    "parts": {"body", "barrel", "grip", "sight", "stock", "accessory" ("" for none)},
+##    "fixed" (the id of a fixed-name gun, or "")}
+## Each type is built on one of the game's weapons (its "base"), which gives its model, sound and
+## weight and decides what special ammo fits. Online play never uses these guns.
+##
+## New weapon stats a built gun can have, read by WeaponState, Mech and Projectile:
+##   burst       shots fired for each pull (finishes by itself)
+##   steady      spread tightens while it keeps firing
+##   semi        each press fires as soon as it can; holding fires slower
+##   burn_dps, acid_time, acid_dps, chill_time   elements (burn_time and emp_time are special ammo's)
+
+const PATH := "res://data/guns.json"
+const PARTS: Array[String] = ["body", "barrel", "grip", "sight", "stock", "accessory"]
+
+
+static func table() -> Dictionary:
+	return GameData.read_json(PATH)
+
+
+static func _find(list: Array, id: String) -> Dictionary:
+	for entry: Dictionary in list:
+		if entry["id"] == id:
+			return entry
+	return {}
+
+
+static func type(id: String) -> Dictionary:
+	return _find(table()["types"], id)
+
+
+static func maker(id: String) -> Dictionary:
+	return _find(table()["makers"], id)
+
+
+static func rarity(id: String) -> Dictionary:
+	return _find(table()["rarities"], id)
+
+
+static func element(id: String) -> Dictionary:
+	return _find(table()["elements"], id)
+
+
+static func fixed(id: String) -> Dictionary:
+	return _find(table()["fixed"], id)
+
+
+static func rarity_rank(id: String) -> int:
+	return (table()["rarities"] as Array).find(rarity(id))
+
+
+static func rarity_color(record: Dictionary) -> Color:
+	return Color.html(str(rarity(str(record["rarity"])).get("color", "#ffffff")))
+
+
+## The barrels a type can have: lasers have their own, which set how they fire.
+static func part_list(kind: String, type_id: String) -> Array:
+	return table()["parts"]["laser_barrel" if kind == "barrel" and type_id == "laser" else kind]
+
+
+static func part(record: Dictionary, kind: String) -> Dictionary:
+	return _find(part_list(kind, str(record["type"])), str(record["parts"].get(kind, "")))
+
+
+static func makes(maker_entry: Dictionary, type_id: String) -> bool:
+	if type_id == "laser":
+		return maker_entry.has("laser_word")
+	if bool(maker_entry.get("element_titles", false)):
+		return ["pistol", "smg", "sniper", "launcher"].has(type_id)
+	return (maker_entry["titles"] as Dictionary).has(type_id)
+
+
+static func makers_of(type_id: String) -> Array:
+	return (table()["makers"] as Array).filter(func(e: Dictionary) -> bool: return makes(e, type_id))
+
+
+static func base_of(record: Dictionary) -> String:
+	return str(type(str(record.get("type", ""))).get("base", ""))
+
+
+## Whether everything a saved record names still exists.
+static func valid(record: Variant) -> bool:
+	if not record is Dictionary or not record.get("parts") is Dictionary:
+		return false
+	if type(str(record.get("type", ""))).is_empty() or maker(str(record.get("maker", ""))).is_empty() or rarity(str(record.get("rarity", ""))).is_empty():
+		return false
+	if str(record.get("element", "")) != "" and element(str(record["element"])).is_empty():
+		return false
+	if str(record.get("fixed", "")) != "" and fixed(str(record["fixed"])).is_empty():
+		return false
+	for kind in PARTS:
+		if part(record, kind).is_empty() and (kind != "accessory" or str(record["parts"].get(kind, "")) != ""):
+			return false
+	return true
+
+
+## --- Rolling ---
+
+static func _pick(list: Array, rng: RandomNumberGenerator) -> Variant:
+	return list[rng.randi() % list.size()]
+
+
+## A rarity by a league's odds, never below `floor_id`.
+static func roll_rarity(league_id: String, rng: RandomNumberGenerator, floor_id: String = "") -> String:
+	var odds: Dictionary = table()["leagues"][league_id]["rarity"]
+	var total := 0.0
+	for id: String in odds:
+		total += float(odds[id])
+	var at := rng.randf() * total
+	var got := str(odds.keys()[0])
+	for id: String in odds:
+		got = id
+		at -= float(odds[id])
+		if at < 0.0:
+			break
+	return floor_id if floor_id != "" and rarity_rank(got) < rarity_rank(floor_id) else got
+
+
+## A random gun from a league. `types` limits what kind of gun it can be (empty: any).
+static func roll(league_id: String, rng: RandomNumberGenerator, floor_id: String = "", types: Array = []) -> Dictionary:
+	var grade := roll_rarity(league_id, rng, floor_id)
+	var levels: Array = table()["leagues"][league_id]["levels"]
+	var level := rng.randi_range(int(levels[0]), int(levels[1]))
+	# Legendaries all have fixed names; a few rares do too.
+	if grade == "legendary" or (grade == "rare" and rng.randf() < float(table()["unique_chance"])):
+		var named := (table()["fixed"] as Array).filter(func(e: Dictionary) -> bool: return e["rarity"] == grade and (types.is_empty() or types.has(e["type"])))
+		if not named.is_empty():
+			return make_fixed(str(_pick(named, rng)["id"]), level, rng)
+		if grade == "legendary":
+			grade = "epic"
+	var type_id := str(_pick(types, rng)) if not types.is_empty() else str(_pick(table()["types"], rng)["id"])
+	var by: Dictionary = _pick(makers_of(type_id), rng)
+	var parts := {}
+	for kind in PARTS:
+		parts[kind] = str(_pick(part_list(kind, type_id), rng)["id"])
+	if rng.randf() >= float(rarity(grade)["accessory"]):
+		parts["accessory"] = ""
+	# A maker's lasers mostly use its own style of barrel (the splitter is nobody's own).
+	if type_id == "laser" and rng.randf() < 0.7:
+		for barrel: Dictionary in part_list("barrel", "laser"):
+			if barrel.get("maker", "") == by["id"]:
+				parts["barrel"] = barrel["id"]
+	return {"uid": _uid(rng), "type": type_id, "maker": str(by["id"]), "rarity": grade, "level": level, "element": _roll_element(by, type_id, grade, rng), "parts": parts, "fixed": ""}
+
+
+static func _roll_element(by: Dictionary, type_id: String, grade: String, rng: RandomNumberGenerator) -> String:
+	if bool(by.get("no_element", false)):
+		return ""
+	if by.has("force_element"):
+		return str(by["force_element"])
+	if not bool(by.get("always_element", false)) and rng.randf() >= float(rarity(grade)["element"]):
+		return ""
+	# A laser has no round to burst.
+	var choices := (table()["elements"] as Array).filter(func(e: Dictionary) -> bool: return type_id != "laser" or e["id"] != "explosive")
+	return str(_pick(choices, rng)["id"])
+
+
+static func make_fixed(id: String, level: int, rng: RandomNumberGenerator) -> Dictionary:
+	var e := fixed(id)
+	return {"uid": _uid(rng), "type": e["type"], "maker": e["maker"], "rarity": e["rarity"], "level": level, "element": e["element"], "parts": (e["parts"] as Dictionary).duplicate(), "fixed": id}
+
+
+static func _uid(rng: RandomNumberGenerator) -> String:
+	return "%08x%08x" % [rng.randi(), rng.randi()]
+
+
+## --- What a gun is ---
+
+static func gun_name(record: Dictionary) -> String:
+	if str(record.get("fixed", "")) != "":
+		return str(fixed(str(record["fixed"]))["name"])
+	var barrel := part(record, "barrel")
+	var by := maker(str(record["maker"]))
+	var index := part_list("barrel", str(record["type"])).find(barrel)
+	var title := ""
+	if record["type"] == "laser":
+		title = "%s %s" % [by["laser_word"], barrel["title"]]
+	elif bool(by.get("element_titles", false)):
+		title = str(element(str(record["element"]))["titles"][index])
+	else:
+		title = str(by["titles"][record["type"]][index])
+	var prefix := str(part(record, "accessory").get("prefix", ""))
+	if prefix == "":
+		prefix = str(part(record, "grip").get("prefix", ""))
+	if prefix == "":
+		prefix = str(barrel.get("prefix", ""))
+	return ("%s %s" % [prefix, title]).strip_edges()
+
+
+## The gun as weapon data: its type's base weapon with everything it is made of applied.
+static func build(record: Dictionary) -> Dictionary:
+	var kind := type(str(record["type"]))
+	var by := maker(str(record["maker"]))
+	var made := GameData.get_entry("weapons", str(kind["base"])).duplicate(true)
+	made["name"] = gun_name(record)
+	made.erase("upgrades")
+	if kind.has("sound"):
+		made["sound"] = kind["sound"]
+	_change(made, kind["stats"])
+	_change(made, by["changes"])
+	for slot in PARTS:
+		_change(made, part(record, slot).get("changes", []))
+	var boost := float(rarity(str(record["rarity"]))["damage"]) * (1.0 + float(table()["level_damage"]) * (int(record["level"]) - 1))
+	_change(made, [{"stat": "damage", "mult": boost}, {"stat": "projectile.splash_damage", "mult": boost}])
+	if bool(kind.get("hitscan", false)):
+		made.erase("projectile")
+		made["beam"] = (part(record, "barrel")["beam"] as Dictionary).duplicate()
+	match str(by["trait"]):
+		"burst":
+			made["burst"] = 3
+		"steady":
+			made["steady"] = true
+		"semi":
+			made["semi"] = true
+		"gyrojet":
+			if made.has("projectile"):
+				made["projectile"]["model"] = "rocket"
+	var el := element(str(record["element"]))
+	if not el.is_empty():
+		_change(made, el["changes"])
+		made["tracer_color"] = el["color"]
+		for key: String in el["effect"]:
+			made[key] = float(el["effect"][key]) * (1.4 if by["trait"] == "elemental" and key != "he" else 1.0)
+	if str(record.get("fixed", "")) != "":
+		_change(made, fixed(str(record["fixed"]))["changes"])
+	made["magazine"] = maxi(1, int(made["magazine"]))
+	made["ammo"] = maxi(int(made["magazine"]), int(made["ammo"]))
+	if made.has("he"):
+		made.erase("he")
+		SpecialAmmo.add_blast(made)
+	# Fire and acid burn for a share of the gun's damage a second, so slow and fast guns are even.
+	var dps := damage_per_second(made)
+	if made.has("burn_time"):
+		made["burn_dps"] = dps * 0.14
+	if made.has("acid_time"):
+		made["acid_dps"] = dps * 0.09
+	return made
+
+
+static func _change(def: Dictionary, changes: Array) -> void:
+	for change: Dictionary in changes:
+		WeaponUpgrades._apply_change(def, change)
+
+
+static func damage_per_second(def: Dictionary) -> float:
+	return float(def["damage"]) * int(def.get("pellets", 1)) / maxf(0.01, float(def["fire_interval"]))
+
+
+## Puts generated guns on a mech: `choice` is {slot: record}. A gun only goes on a mount that
+## already carries its base weapon.
+static func apply(def: Dictionary, choice: Dictionary) -> void:
+	for mount: Dictionary in def.get("mounts", []):
+		var record: Variant = choice.get(str(mount.get("slot", "")))
+		if valid(record) and base_of(record) == str(mount.get("weapon", "")):
+			mount["weapon_def"] = build(record)
+
+
+static func price(record: Dictionary) -> int:
+	var p: Dictionary = table()["price"]
+	return int(round(float(p["base"]) * (1.0 + float(p["per_level"]) * (int(record["level"]) - 1)) * float(rarity(str(record["rarity"]))["price"]) / 10.0)) * 10
+
+
+static func sell_price(record: Dictionary) -> int:
+	return int(floor(price(record) * float(table()["price"]["sell_back"])))
+
+
+## "Level 3 Rare SMG by Hornet Works"
+static func summary(record: Dictionary) -> String:
+	return "Level %d %s %s by %s" % [int(record["level"]), rarity(str(record["rarity"]))["name"], type(str(record["type"]))["name"], maker(str(record["maker"]))["name"]]
+
+
+## What to read on its card: stats, what its maker and element do, and its parts.
+static func details(record: Dictionary) -> Array[String]:
+	var def := build(record)
+	var pellets := int(def.get("pellets", 1))
+	var lines: Array[String] = []
+	lines.append("Damage %s%s   Shots/s %s" % [_short(float(def["damage"])), " x%d" % pellets if pellets > 1 else "", _short(1.0 / float(def["fire_interval"]))])
+	lines.append("Clip %d   Reload %s s   Ammo %d" % [int(def["magazine"]), _short(float(def["reload_time"])), int(def["ammo"])])
+	lines.append("Spread %s°   Range %d m" % [_short(float(def["spread_deg"])), roundi(float(def["range"]))])
+	lines.append(str(maker(str(record["maker"]))["trait_text"]) + ".")
+	var el := element(str(record["element"]))
+	if not el.is_empty():
+		lines.append("%s: %s." % [el["name"], str(el["text"]).to_lower()])
+	if str(record.get("fixed", "")) != "":
+		lines.append("\"%s\"" % fixed(str(record["fixed"]))["text"])
+	return lines
+
+
+static func parts_text(record: Dictionary) -> String:
+	var names: Array[String] = []
+	for kind in PARTS:
+		var p := part(record, kind)
+		if not p.is_empty():
+			names.append(str(p["name"]))
+	return ", ".join(names)
+
+
+static func _short(value: float) -> String:
+	return ("%.2f" % value if value < 1.0 else "%.1f" % value).trim_suffix("0").trim_suffix(".")
+
+
+## --- Computer pilots ---
+
+## The generated guns a computer pilot brings in place of its standard ones, by its league's odds.
+static func for_bot(loadout: Dictionary, league_id: String, rng: RandomNumberGenerator) -> Dictionary:
+	var choice := {}
+	if not (table()["leagues"] as Dictionary).has(league_id):
+		return choice
+	for slot in ["primary", "secondary"]:
+		var types: Array = []
+		for entry: Dictionary in table()["types"]:
+			if entry["base"] == loadout.get(slot, ""):
+				types.append(entry["id"])
+		if not types.is_empty() and rng.randf() < float(table()["leagues"][league_id]["bot_chance"]):
+			choice[slot] = roll(league_id, rng, "", types)
+	return choice
+
+
+static func validate(league_ids: Array) -> Array[String]:
+	var p: Array[String] = []
+	var t := table()
+	if t.is_empty():
+		p.append("guns.json: missing")
+		return p
+	for id in league_ids:
+		if not (t["leagues"] as Dictionary).has(id):
+			p.append("guns.json: no entry for league '%s'" % id)
+	for key in ["types", "makers", "rarities", "elements", "fixed"]:
+		var seen := {}
+		for entry: Dictionary in t[key]:
+			if seen.has(entry["id"]):
+				p.append("guns.json: %s has '%s' twice" % [key, entry["id"]])
+			seen[entry["id"]] = true
+	for league_id in t["leagues"]:
+		for id in t["leagues"][league_id]["rarity"]:
+			if rarity(str(id)).is_empty():
+				p.append("guns.json: league %s has unknown rarity '%s'" % [league_id, id])
+	for entry: Dictionary in t["types"]:
+		if GameData.get_entry("weapons", str(entry["base"])).is_empty():
+			p.append("guns.json: type %s has unknown base '%s'" % [entry["id"], entry["base"]])
+		if makers_of(str(entry["id"])).is_empty():
+			p.append("guns.json: nobody makes a %s" % entry["id"])
+	for entry: Dictionary in t["makers"]:
+		for type_id in entry["titles"]:
+			if type(str(type_id)).is_empty() or (entry["titles"][type_id] as Array).size() != (t["parts"]["barrel"] as Array).size():
+				p.append("guns.json: %s needs one %s title per barrel" % [entry["id"], type_id])
+	for entry: Dictionary in t["elements"]:
+		if (entry["titles"] as Array).size() != (t["parts"]["barrel"] as Array).size():
+			p.append("guns.json: element %s needs one title per barrel" % entry["id"])
+	var rng := RandomNumberGenerator.new()
+	for entry: Dictionary in t["fixed"]:
+		var made := make_fixed(str(entry["id"]), 1, rng)
+		if not valid(made) or not makes(maker(str(entry["maker"])), str(entry["type"])):
+			p.append("guns.json: fixed gun %s is not a gun its maker could build" % entry["id"])
+	return p
