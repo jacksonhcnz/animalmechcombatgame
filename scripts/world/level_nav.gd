@@ -234,16 +234,19 @@ func spot_near(c: int, y: float, reach: float) -> int:
 
 ## Whether a wall, railing or post stands between two neighbouring spots.
 func _wall_between(a: int, b: int) -> bool:
-	var from := spot_position(a)
-	var to := spot_position(b)
+	return not _clear_between(spot_position(a), spot_cell[a], spot_position(b), spot_cell[b])
+
+
+## Whether nothing solid lies between two points on the ground, in the cells they stand in.
+func _clear_between(from: Vector3, from_cell: int, to: Vector3, to_cell: int) -> bool:
 	for lift: float in [1.2, 3.0, clear - 0.3]:
 		var p := from + Vector3.UP * lift
 		var q := to + Vector3.UP * lift
-		for c: int in [spot_cell[a], spot_cell[b]]:
+		for c: int in [from_cell, to_cell]:
 			for box: AABB in _boxes[c]:
 				if box.intersects_segment(p, q) != null:
-					return true
-	return false
+					return false
+	return true
 
 
 func _build_patches() -> void:
@@ -306,6 +309,10 @@ func plan(from: Vector3, to: Vector3) -> Array[Vector3]:
 	var goal := locate(to)
 	if start < 0 or goal < 0:
 		return route
+	# Pushed up against a post: its cell joins none of those around it, so start from one that does.
+	var way_out := _way_out(from, start, patch[goal]) if links[start].is_empty() else -1
+	if way_out >= 0:
+		start = way_out
 	if patch[goal] != patch[start]:
 		goal = _nearest_in_patch(to, patch[start])
 		if goal < 0:
@@ -342,7 +349,32 @@ func plan(from: Vector3, to: Vector3) -> Array[Vector3]:
 	while s != -1 and (s != start or route.is_empty()):
 		route.push_front(spot_position(s))
 		s = came[s]
+	if way_out >= 0 and route[0] != spot_position(way_out):
+		route.push_front(spot_position(way_out))
 	return route
+
+
+## The nearest spot beside a cut-off one that a mech at `from` can step to with nothing in between
+## (-1 if there is none). Spots on the goal's patch are taken before any others.
+func _way_out(from: Vector3, start: int, goal_patch: int) -> int:
+	var c := spot_cell[start]
+	var best := -1
+	var best_gap := INF
+	for d in _NEIGHBOURS:
+		if d.x != 0 and d.y != 0:
+			continue  # straight out, not across a corner
+		var i := c % nx + d.x
+		var k := c / nx + d.y
+		if i < 0 or k < 0 or i >= nx or k >= nz:
+			continue
+		var s := spot_near(k * nx + i, spot_y[start], FLAT_STEP)
+		if s < 0 or links[s].is_empty() or not _clear_between(Vector3(from.x, spot_y[start], from.z), c, spot_position(s), spot_cell[s]):
+			continue
+		var gap := from.distance_to(spot_position(s)) + (0.0 if patch[s] == goal_patch else 1000.0)
+		if gap < best_gap:
+			best_gap = gap
+			best = s
+	return best
 
 
 func _nearest_in_patch(at: Vector3, which: int) -> int:

@@ -39,6 +39,7 @@ func _run() -> void:
 	InputSetup.ensure_actions()
 	_check(BlockMap.validate_catalog().is_empty(), "the block catalog is valid: %s" % [BlockMap.validate_catalog()])
 	_floors_and_ruins()
+	_out_from_posts()
 	await process_frame
 	var id: String = await _editing()
 	await process_frame
@@ -82,6 +83,28 @@ func _floors_and_ruins() -> void:
 	var drawn := BlockMap.Geometry.new()
 	BlockMap.add_block(drawn, map, ["fern", 4, 0, 4, 0])
 	_check(not drawn.positions.is_empty() and drawn.faces.is_empty(), "ferns are drawn but have nothing to bump into")
+
+
+## A mech pushed up against a post gets a route that leads away from it, whichever side it is on:
+## the cell a post stands in joins none of its neighbours.
+func _out_from_posts() -> void:
+	for kind in ["dead_lamp", "light_pylon", "tree", "support"]:
+		var map := BlockMap.new_map("post_test", "Post Test", 16)
+		map["blocks"] = [[kind, 8, 0, 8, 0]]
+		var nav := LevelNav.build(map)
+		var post := BlockMap.cell_centre(map, 8, 8)
+		var goal := BlockMap.cell_centre(map, 8, 2)
+		for side: Vector3 in [Vector3(3, 0, 0), Vector3(-3, 0, 0), Vector3(0, 0, 3), Vector3(0, 0, -3)]:
+			var from := post + side
+			var route := nav.plan(from, goal)
+			var off := not route.is_empty() and (route[0] - from).dot(side) >= 0.0 and Vector2(route[0].x - post.x, route[0].z - post.z).length() > 4.0
+			_check(off, "a mech beside a %s (%s) is routed away from it: %s" % [kind, side, route.slice(0, 2)])
+			_check(not route.is_empty() and route[-1].distance_to(goal) < 1.0, "and on to where it was going (%s, %s)" % [kind, side])
+	# Shut in against a wall, it leaves by the open side.
+	var walled := BlockMap.new_map("post_test", "Post Test", 16)
+	walled["blocks"] = [["dead_lamp", 8, 0, 8, 0], ["tall_block", 9, 0, 7, 0], ["tall_block", 9, 0, 8, 0], ["tall_block", 9, 0, 9, 0]]
+	var plan := LevelNav.build(walled).plan(BlockMap.cell_centre(walled, 8, 8) + Vector3(2.5, 0, 1), BlockMap.cell_centre(walled, 12, 2))
+	_check(not plan.is_empty() and plan[0].distance_to(BlockMap.cell_centre(walled, 8, 9)) < 1.0, "between a lamp and a wall, the way out is along the wall: %s" % [plan.slice(0, 2)])
 
 
 ## Builds a small map in the editor and saves it. Returns its id.
