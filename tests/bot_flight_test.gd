@@ -90,6 +90,8 @@ func _run() -> void:
 	_check(took < 6.0, "fallen against a teammate it gets away within 6 s (%.1f)" % took)
 	_other.global_position = Vector3(200.0, 3.0, 200.0)
 
+	# Only the wings go: damage they can't take would otherwise carry on into the body.
+	_bot.rules.damage_spill = 0.0
 	_bot.take_hit("wing_l", 9999.0)
 	_stall_on_ground()
 	took = await _time_to_air(8.0)
