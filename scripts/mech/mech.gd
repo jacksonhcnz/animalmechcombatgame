@@ -921,12 +921,14 @@ func _fly(delta: float) -> void:
 		return
 	var c := controls
 	_update_boost(delta)
-	# Close to the ground and slowed down (and not pulling up): settle onto it and walk.
+	# Close to the ground and slowed down (and not pulling up): settle onto it and walk. Stalled and
+	# resting on something counts too, even with a hole or a drop under its middle (a broken floor, the
+	# edge of a roof), or it could never get up again.
 	var landing: Dictionary = def.get("landing", {})
 	_takeoff_grace = maxf(0.0, _takeoff_grace - delta)
 	if not landing.is_empty() and _takeoff_grace <= 0.0 and c.vertical < 0.3 and not c.vtol:
 		var cruise_speed := float(def["base"]["speed"]) * damage.speed_mult() * Points.flight("max_speed_mult") * Points.flight("cruise_fraction")
-		if air_speed < cruise_speed * 0.8 and _ground_gap() < float(landing.get("touch_height", 3.0)):
+		if air_speed < cruise_speed * 0.8 and ((stalled and is_on_floor()) or _ground_gap() < float(landing.get("touch_height", 3.0))):
 			_land()
 			_walk_landed(delta)
 			return

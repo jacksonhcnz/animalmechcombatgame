@@ -81,5 +81,32 @@ func _run() -> void:
 	await _frames(5)
 	_check(not pterodactyl.landed, "at cruise speed it skims instead of landing")
 
+	# Come down stalled across a hole in a broken floor: solid under both sides, nothing under its
+	# middle. It still gets onto its feet, and can take off again.
+	for side: float in [-1.0, 1.0]:
+		Arena.add_block(range_scene, Vector3(side * 4.0, 39.0, 150.0), Vector3(6.4, 2.0, 12.0), Color.GRAY)
+	pterodactyl.global_position = Vector3(0.0, 41.5, 150.0)
+	pterodactyl.rotation = Vector3.ZERO
+	pterodactyl.air_speed = 1.8
+	pterodactyl.flight_pitch = 0.0
+	pterodactyl.flight_roll = 0.0
+	pterodactyl.velocity = Vector3.ZERO
+	pterodactyl.controls.clear()
+	await _frames(90)
+	_check(pterodactyl._ground_gap() == INF and pterodactyl.global_position.y > 39.0, "it rests across the hole")
+	_check(pterodactyl.landed, "stalled and resting across a hole, it lands")
+	pterodactyl.controls.jump = true
+	await _frames(3)
+	pterodactyl.controls.jump = false
+	await _frames(60)
+	_check(not pterodactyl.landed and not pterodactyl.stalled, "and takes off again from there")
+
+	# Stalled in mid-air with nothing under it, it falls: it does not land on nothing.
+	pterodactyl.global_position = Vector3(150.0, 90.0, 150.0)
+	pterodactyl.air_speed = 1.8
+	pterodactyl.velocity = Vector3.ZERO
+	await _frames(10)
+	_check(pterodactyl.stalled and not pterodactyl.landed, "stalled in mid-air it does not land")
+
 	print("landing_test: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
