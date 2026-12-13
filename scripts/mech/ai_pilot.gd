@@ -971,8 +971,8 @@ func _fly(mech: Mech, c: MechControls, delta: float) -> void:
 	if mech.stalled and origin.y > _fly_floor() * 0.6:
 		c.vertical = minf(c.vertical, -0.3)
 		c.throttle = 1.0
-	elif mech.stalled and mech._ground_gap() < float(mech.def.get("landing", {}).get("touch_height", 0.0)):
-		# Stalled just off the ground: it can't climb out of that, and pulling up stops it landing.
+	elif mech.stalled and (mech.is_on_floor() or mech._ground_gap() < float(mech.def.get("landing", {}).get("touch_height", 0.0))):
+		# Stalled on or just off the ground: it can't climb out of that, and pulling up stops it landing.
 		# Let it settle onto its feet, so it can take off again.
 		c.vertical = 0.0
 
