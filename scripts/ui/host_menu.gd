@@ -72,6 +72,7 @@ func _build() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 440)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	left.add_child(scroll)
 	var inset := MarginContainer.new()
 	inset.add_theme_constant_override("margin_right", 14)

@@ -9,6 +9,7 @@ var _failures := 0
 
 
 func _initialize() -> void:
+	OldWeapons.use()
 	create_timer(120.0).timeout.connect(func() -> void:
 		printerr("FAIL: aim test timed out")
 		quit(1))

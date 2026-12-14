@@ -176,8 +176,8 @@
 	"starters": {
 		"lion": {
 			"loadout": {
-				"primary": "machine_gun",
-				"secondary": "shotgun",
+				"primary": "meridian_smg",
+				"secondary": "meridian_shotgun",
 				"equipment": "none",
 				"perk": "none"
 			},
@@ -185,8 +185,8 @@
 		},
 		"velociraptor": {
 			"loadout": {
-				"primary": "shotgun",
-				"secondary": "machine_gun",
+				"primary": "meridian_shotgun",
+				"secondary": "meridian_smg",
 				"equipment": "none",
 				"perk": "none"
 			},
@@ -194,8 +194,8 @@
 		},
 		"pterodactyl": {
 			"loadout": {
-				"primary": "machine_gun",
-				"secondary": "machine_gun",
+				"primary": "meridian_smg",
+				"secondary": "meridian_smg",
 				"equipment": "none",
 				"perk": "none"
 			},
@@ -278,25 +278,15 @@
 				"pterodactyl": "air"
 			},
 			"weapon": {
-				"shotgun": "striker",
-				"autocannon": "striker",
 				"side_blades": "striker",
-				"rocket_pod": "striker",
-				"sniper_cannon": "marksman",
-				"ion_cannon": "marksman",
 				"energy_shield": "tank",
-				"grenade_launcher": "tank",
-				"lockon_rockets": "support",
-				"aa_gun": "support",
-				"laser_rockets": "air",
 				"air_bomb": "air"
 			},
 			"equipment": {
 				"armor_plating": "tank",
 				"smoke_screen": "support",
-				"ammo_crate": "support",
 				"flares": "support",
-				"sniper_rifle": "marksman",
+				"ammo_crate": "support",
 				"targeting_computer": "marksman",
 				"booster": "striker",
 				"air_bomb": "air"
@@ -306,6 +296,15 @@
 				"sprinter": "striker",
 				"sharpshooter": "marksman",
 				"silent_stride": "marksman"
+			},
+			"gun": {
+				"pistol": "striker",
+				"rifle": "striker",
+				"shotgun": "striker",
+				"launcher": "tank",
+				"homing": "support",
+				"sniper": "marksman",
+				"laser": "marksman"
 			}
 		}
 	},
@@ -389,15 +388,7 @@
 			"chance": 0.25,
 			"sponsor": {
 				"bonus_wins": 0.2,
-				"missed_trust": -5,
-				"names": [
-					"Kestrel Arms",
-					"Voltline Dynamics",
-					"Hammerfall Munitions",
-					"Bluefin Optics",
-					"Redwing Ballistics",
-					"Coldforge Industries"
-				]
+				"missed_trust": -5
 			},
 			"image": {
 				"cut_off": 0.03,
@@ -465,36 +456,6 @@
 		},
 		"items": [
 			{
-				"kind": "weapon",
-				"id": "machine_gun",
-				"price": 1000,
-				"league": "scrap"
-			},
-			{
-				"kind": "weapon",
-				"id": "shotgun",
-				"price": 1200,
-				"league": "scrap"
-			},
-			{
-				"kind": "weapon",
-				"id": "autocannon",
-				"price": 2500,
-				"league": "scrap"
-			},
-			{
-				"kind": "weapon",
-				"id": "rocket_pod",
-				"price": 3000,
-				"league": "scrap"
-			},
-			{
-				"kind": "weapon",
-				"id": "grenade_launcher",
-				"price": 3500,
-				"league": "scrap"
-			},
-			{
 				"kind": "equipment",
 				"id": "smoke_screen",
 				"price": 1500,
@@ -511,24 +472,6 @@
 				"id": "sprinter",
 				"price": 2000,
 				"league": "scrap"
-			},
-			{
-				"kind": "weapon",
-				"id": "aa_gun",
-				"price": 5000,
-				"league": "regional"
-			},
-			{
-				"kind": "weapon",
-				"id": "lockon_rockets",
-				"price": 7000,
-				"league": "regional"
-			},
-			{
-				"kind": "equipment",
-				"id": "sniper_rifle",
-				"price": 6000,
-				"league": "regional"
 			},
 			{
 				"kind": "equipment",
@@ -553,18 +496,6 @@
 				"id": "hardened",
 				"price": 5000,
 				"league": "regional"
-			},
-			{
-				"kind": "weapon",
-				"id": "ion_cannon",
-				"price": 14000,
-				"league": "pro"
-			},
-			{
-				"kind": "weapon",
-				"id": "laser_rockets",
-				"price": 12000,
-				"league": "pro"
 			},
 			{
 				"kind": "weapon",
@@ -611,8 +542,8 @@
 		"pitch": "A struggling Scrap League team one pilot short of a full roster.",
 		"level": "normal",
 		"loadout": {
-			"primary": "machine_gun",
-			"secondary": "rocket_pod",
+			"primary": "meridian_smg",
+			"secondary": "hornet_launcher",
 			"equipment": "none",
 			"perk": "none"
 		},
@@ -676,8 +607,8 @@
 			"teammates": {
 				"level": "normal",
 				"loadout": {
-					"primary": "machine_gun",
-					"secondary": "rocket_pod",
+					"primary": "meridian_smg",
+					"secondary": "hornet_launcher",
 					"equipment": "none",
 					"perk": "none"
 				}
@@ -700,8 +631,8 @@
 						"Sprocket"
 					],
 					"loadout": {
-						"primary": "machine_gun",
-						"secondary": "shotgun",
+						"primary": "meridian_smg",
+						"secondary": "meridian_shotgun",
 						"equipment": "none",
 						"perk": "none"
 					},
@@ -738,8 +669,8 @@
 						"Forge"
 					],
 					"loadout": {
-						"primary": "autocannon",
-						"secondary": "machine_gun",
+						"primary": "kestrel_rifle",
+						"secondary": "meridian_smg",
 						"equipment": "none",
 						"perk": "none"
 					},
@@ -778,8 +709,8 @@
 						"Cirrus"
 					],
 					"loadout": {
-						"primary": "machine_gun",
-						"secondary": "rocket_pod",
+						"primary": "meridian_smg",
+						"secondary": "hornet_launcher",
 						"equipment": "none",
 						"perk": "none"
 					},
@@ -816,8 +747,8 @@
 						"Quill"
 					],
 					"loadout": {
-						"primary": "shotgun",
-						"secondary": "machine_gun",
+						"primary": "meridian_shotgun",
+						"secondary": "meridian_smg",
 						"equipment": "none",
 						"perk": "none"
 					},
@@ -855,8 +786,8 @@
 						"Hawk"
 					],
 					"loadout": {
-						"primary": "autocannon",
-						"secondary": "machine_gun",
+						"primary": "meridian_sniper",
+						"secondary": "meridian_smg",
 						"equipment": "none",
 						"perk": "none"
 					},
@@ -864,8 +795,8 @@
 						"theme": "Long-range specialists",
 						"requires": {
 							"gear": [
-								"sniper_cannon",
-								"sniper_rifle"
+								"sniper",
+								"laser"
 							]
 						},
 						"need": "marksman",
@@ -893,8 +824,8 @@
 						"Butte"
 					],
 					"loadout": {
-						"primary": "machine_gun",
-						"secondary": "machine_gun",
+						"primary": "meridian_smg",
+						"secondary": "meridian_smg",
 						"equipment": "none",
 						"perk": "none"
 					},
@@ -927,8 +858,8 @@
 						"Flip"
 					],
 					"loadout": {
-						"primary": "shotgun",
-						"secondary": "rocket_pod",
+						"primary": "magpie_shotgun",
+						"secondary": "hornet_launcher",
 						"equipment": "none",
 						"perk": "none"
 					},
@@ -954,8 +885,8 @@
 			"teammates": {
 				"level": "normal",
 				"loadout": {
-					"primary": "autocannon",
-					"secondary": "rocket_pod",
+					"primary": "kestrel_rifle",
+					"secondary": "hornet_launcher",
 					"equipment": "armor_plating",
 					"perk": "none"
 				}
@@ -978,8 +909,8 @@
 						"Gauge"
 					],
 					"loadout": {
-						"primary": "autocannon",
-						"secondary": "shotgun",
+						"primary": "kestrel_rifle",
+						"secondary": "meridian_shotgun",
 						"equipment": "smoke_screen",
 						"perk": "sprinter"
 					},
@@ -1018,8 +949,8 @@
 						"Gust"
 					],
 					"loadout": {
-						"primary": "machine_gun",
-						"secondary": "rocket_pod",
+						"primary": "meridian_smg",
+						"secondary": "hornet_launcher",
 						"equipment": "none",
 						"perk": "none"
 					},
@@ -1058,8 +989,8 @@
 						"Basalt"
 					],
 					"loadout": {
-						"primary": "autocannon",
-						"secondary": "grenade_launcher",
+						"primary": "kestrel_rifle",
+						"secondary": "badger_launcher",
 						"equipment": "armor_plating",
 						"perk": "hardened"
 					},
@@ -1099,8 +1030,8 @@
 						"Drift"
 					],
 					"loadout": {
-						"primary": "rocket_pod",
-						"secondary": "machine_gun",
+						"primary": "hornet_launcher",
+						"secondary": "prisma_smg",
 						"equipment": "smoke_screen",
 						"perk": "none"
 					},
@@ -1135,8 +1066,8 @@
 						"Mamba"
 					],
 					"loadout": {
-						"primary": "autocannon",
-						"secondary": "rocket_pod",
+						"primary": "kestrel_rifle",
+						"secondary": "hornet_launcher",
 						"equipment": "flares",
 						"perk": "none"
 					},
@@ -1170,8 +1101,8 @@
 						"Oasis"
 					],
 					"loadout": {
-						"primary": "shotgun",
-						"secondary": "grenade_launcher",
+						"primary": "meridian_shotgun",
+						"secondary": "badger_launcher",
 						"equipment": "booster",
 						"perk": "none"
 					},
@@ -1208,8 +1139,8 @@
 						"Static"
 					],
 					"loadout": {
-						"primary": "machine_gun",
-						"secondary": "lockon_rockets",
+						"primary": "prisma_pistol",
+						"secondary": "hornet_homing",
 						"equipment": "none",
 						"perk": "none"
 					},
@@ -1244,8 +1175,8 @@
 						"Bramble"
 					],
 					"loadout": {
-						"primary": "machine_gun",
-						"secondary": "grenade_launcher",
+						"primary": "meridian_sniper",
+						"secondary": "badger_launcher",
 						"equipment": "smoke_screen",
 						"perk": "none"
 					},
@@ -1274,8 +1205,8 @@
 			"teammates": {
 				"level": "hard",
 				"loadout": {
-					"primary": "autocannon",
-					"secondary": "lockon_rockets",
+					"primary": "kestrel_rifle",
+					"secondary": "hornet_homing",
 					"equipment": "armor_plating",
 					"perk": "none"
 				}
@@ -1298,8 +1229,8 @@
 						"Claw"
 					],
 					"loadout": {
-						"primary": "autocannon",
-						"secondary": "lockon_rockets",
+						"primary": "kestrel_rifle",
+						"secondary": "hornet_homing",
 						"equipment": "booster",
 						"perk": "sprinter"
 					},
@@ -1338,8 +1269,8 @@
 						"Hobby"
 					],
 					"loadout": {
-						"primary": "laser_rockets",
-						"secondary": "machine_gun",
+						"primary": "prisma_beam",
+						"secondary": "meridian_smg",
 						"equipment": "flares",
 						"perk": "none"
 					},
@@ -1378,8 +1309,8 @@
 						"Hyperion"
 					],
 					"loadout": {
-						"primary": "grenade_launcher",
-						"secondary": "rocket_pod",
+						"primary": "badger_launcher",
+						"secondary": "hornet_launcher",
 						"equipment": "armor_plating",
 						"perk": "hardened"
 					},
@@ -1419,8 +1350,8 @@
 						"Spiral"
 					],
 					"loadout": {
-						"primary": "autocannon",
-						"secondary": "laser_rockets",
+						"primary": "meridian_sniper",
+						"secondary": "prisma_launcher",
 						"equipment": "smoke_screen",
 						"perk": "sharpshooter"
 					},
@@ -1456,7 +1387,7 @@
 						"Flint"
 					],
 					"loadout": {
-						"primary": "shotgun",
+						"primary": "meridian_shotgun",
 						"secondary": "side_blades",
 						"equipment": "armor_plating",
 						"perk": "none"
@@ -1492,11 +1423,11 @@
 					"pilots": [
 						"Smilodon",
 						"Tusk",
-						"Fang"
+						"Razor"
 					],
 					"loadout": {
-						"primary": "aa_gun",
-						"secondary": "rocket_pod",
+						"primary": "hornet_rifle",
+						"secondary": "hornet_launcher",
 						"equipment": "targeting_computer",
 						"perk": "none"
 					},
@@ -1534,8 +1465,8 @@
 						"Peak"
 					],
 					"loadout": {
-						"primary": "lockon_rockets",
-						"secondary": "aa_gun",
+						"primary": "hornet_homing",
+						"secondary": "hornet_rifle",
 						"equipment": "flares",
 						"perk": "none"
 					},
@@ -1568,8 +1499,8 @@
 						"Petrel"
 					],
 					"loadout": {
-						"primary": "lockon_rockets",
-						"secondary": "machine_gun",
+						"primary": "hornet_homing",
+						"secondary": "prisma_launcher",
 						"equipment": "flares",
 						"perk": "sprinter"
 					},
@@ -1604,8 +1535,8 @@
 			"teammates": {
 				"level": "hard",
 				"loadout": {
-					"primary": "laser_rockets",
-					"secondary": "lockon_rockets",
+					"primary": "prisma_launcher",
+					"secondary": "hornet_homing",
 					"equipment": "armor_plating",
 					"perk": "hardened"
 				}
@@ -1628,8 +1559,8 @@
 						"Crown"
 					],
 					"loadout": {
-						"primary": "ion_cannon",
-						"secondary": "ion_cannon",
+						"primary": "meridian_railgun",
+						"secondary": "badger_launcher",
 						"equipment": "armor_plating",
 						"perk": "hardened"
 					},
@@ -1670,8 +1601,8 @@
 						"Nova"
 					],
 					"loadout": {
-						"primary": "laser_rockets",
-						"secondary": "lockon_rockets",
+						"primary": "prisma_beam",
+						"secondary": "hornet_homing",
 						"equipment": "flares",
 						"perk": "sharpshooter"
 					},
@@ -1711,8 +1642,8 @@
 						"Abyss"
 					],
 					"loadout": {
-						"primary": "grenade_launcher",
-						"secondary": "rocket_pod",
+						"primary": "badger_launcher",
+						"secondary": "hornet_launcher",
 						"equipment": "armor_plating",
 						"perk": "hardened"
 					},
@@ -1752,8 +1683,8 @@
 						"Corona"
 					],
 					"loadout": {
-						"primary": "autocannon",
-						"secondary": "lockon_rockets",
+						"primary": "kestrel_rifle",
+						"secondary": "hornet_homing",
 						"equipment": "targeting_computer",
 						"perk": "sprinter"
 					},
@@ -1793,7 +1724,7 @@
 					],
 					"loadout": {
 						"primary": "energy_shield",
-						"secondary": "autocannon",
+						"secondary": "kestrel_rifle",
 						"equipment": "smoke_screen",
 						"perk": "sharpshooter"
 					},
@@ -1825,11 +1756,11 @@
 					"pilots": [
 						"Paragon",
 						"Herald",
-						"Bastion"
+						"Rampart"
 					],
 					"loadout": {
-						"primary": "laser_rockets",
-						"secondary": "autocannon",
+						"primary": "prisma_sniper",
+						"secondary": "kestrel_rifle",
 						"equipment": "armor_plating",
 						"perk": "hardened"
 					},
@@ -1851,6 +1782,15 @@
 			]
 		}
 	],
+	"managers": {
+		"notes": "Every team's manager. After `patience` losses in a row (each manager's own number between the two) they look for the pilot costing them games: the one in the worst form, if it's under drop_form (form runs from -1 to 1). They drop that pilot with drop_chance, and sign the best of a few free agents. growth is how many points (of 100) a match moves a pilot's traits: win and loss for nerve and teamwork, showing (times how their kills and deaths went, -1 to 1) for aim and reactions, lesson for smarts and awareness. After style_change_after losses in a row a pilot may change fighting style (ai.json adapt).",
+		"patience": [4, 4],
+		"drop_chance": 0.7,
+		"drop_form": -0.3,
+		"style_change_after": 4,
+		"growth": {"win": 1.0, "loss": 0.8, "showing": 1.6, "lesson": 0.4},
+		"free_agents": ["Arlo Finch", "Bexley Roe", "Callum Dray", "Dara Whist", "Emil Stroud", "Faye Lindqvist", "Gus Pellam", "Hana Birch", "Idris Cole", "Jaya Marsh", "Kaspar Wynn", "Lotte Grieve", "Milo Tarrant", "Nadia Frost", "Orin Blythe", "Petra Vane", "Quinn Alder", "Rory Teague"]
+	},
 	"crew": {
 		"personalities": {
 			"cocky": {
@@ -2160,181 +2100,6 @@
 			},
 			{
 				"kind": "offer"
-			}
-		]
-	},
-	"ammo": {
-		"types": [
-			{
-				"id": "standard",
-				"name": "Standard",
-				"description": "Normal rounds.",
-				"league": "scrap",
-				"price": 0,
-				"fits": [],
-				"changes": [],
-				"short": "Standard"
-			},
-			{
-				"id": "tracer",
-				"name": "Tracer",
-				"description": "Bright rounds that show their path, with a slightly tighter spread.",
-				"league": "regional",
-				"price": 150,
-				"fits": [
-					"machine_gun",
-					"autocannon",
-					"aa_gun"
-				],
-				"changes": [
-					{
-						"stat": "spread_deg",
-						"mult": 0.8
-					},
-					{
-						"stat": "tracer_color",
-						"set_text": "#ffffff"
-					}
-				],
-				"short": "Tracer"
-			},
-			{
-				"id": "he",
-				"name": "High-explosive",
-				"description": "A small blast on impact, but less damage to the part it hits.",
-				"league": "regional",
-				"price": 300,
-				"fits": [
-					"autocannon",
-					"grenade_launcher",
-					"rocket_pod",
-					"lockon_rockets",
-					"laser_rockets"
-				],
-				"changes": [
-					{
-						"stat": "damage",
-						"mult": 0.8
-					},
-					{
-						"stat": "he",
-						"set": 1
-					}
-				],
-				"short": "HE"
-			},
-			{
-				"id": "ap",
-				"name": "Armour-piercing",
-				"description": "Hits harder, and harder still against heavy armour, with less blast.",
-				"league": "pro",
-				"price": 300,
-				"fits": [
-					"machine_gun",
-					"autocannon",
-					"sniper_cannon"
-				],
-				"changes": [
-					{
-						"stat": "armor_pierce",
-						"set": 1
-					},
-					{
-						"stat": "projectile.splash_damage",
-						"mult": 0.5
-					}
-				],
-				"short": "AP"
-			},
-			{
-				"id": "incendiary",
-				"name": "Incendiary",
-				"description": "Sets the part it hits burning for a few seconds.",
-				"league": "pro",
-				"price": 400,
-				"fits": [
-					"machine_gun",
-					"shotgun",
-					"grenade_launcher"
-				],
-				"changes": [
-					{
-						"stat": "damage",
-						"mult": 0.9
-					},
-					{
-						"stat": "burn_time",
-						"set": 3.0
-					}
-				],
-				"short": "Incendiary"
-			},
-			{
-				"id": "flak",
-				"name": "Flak",
-				"description": "Bursts when it passes close to a flyer.",
-				"league": "pro",
-				"price": 400,
-				"fits": [
-					"aa_gun",
-					"autocannon"
-				],
-				"changes": [
-					{
-						"stat": "damage",
-						"mult": 0.9
-					},
-					{
-						"stat": "flak",
-						"set": 1
-					}
-				],
-				"short": "Flak"
-			},
-			{
-				"id": "emp",
-				"name": "EMP",
-				"description": "Drains the target's boost and jams its lock-ons for a few seconds.",
-				"league": "championship",
-				"price": 700,
-				"fits": [
-					"grenade_launcher",
-					"rocket_pod"
-				],
-				"changes": [
-					{
-						"stat": "damage",
-						"mult": 0.85
-					},
-					{
-						"stat": "emp_time",
-						"set": 3.0
-					}
-				],
-				"short": "EMP"
-			},
-			{
-				"id": "smart",
-				"name": "Smart",
-				"description": "Rockets steer harder toward their target (unguided rockets fly much straighter).",
-				"league": "championship",
-				"price": 600,
-				"fits": [
-					"rocket_pod",
-					"lockon_rockets",
-					"laser_rockets"
-				],
-				"changes": [
-					{
-						"stat": "guidance.turn_deg",
-						"mult": 1.6
-					},
-					{
-						"stat": "smart",
-						"set": 1
-					}
-				],
-				"short": "Smart"
 			}
 		]
 	}

@@ -18,6 +18,7 @@ func _check(condition: bool, message: String) -> void:
 
 
 func _initialize() -> void:
+	OldWeapons.use()
 	create_timer(240.0).timeout.connect(func() -> void:
 		printerr("FAIL: weapon XP test timed out")
 		quit(1))
@@ -70,7 +71,7 @@ func _data() -> void:
 			_check(WeaponUpgrades.tree(id).size() == 5, "%s has five upgrade levels" % id)
 		else:
 			_check(not WeaponUpgrades.has_tree(id), "%s (melee) earns no XP" % id)
-	_check(WeaponUpgrades.weapon_ids().size() == 11, "11 guns have upgrades (%d)" % WeaponUpgrades.weapon_ids().size())
+	_check(WeaponUpgrades.weapon_ids().size() == 27, "27 guns, the test ones included, have upgrades (%d)" % WeaponUpgrades.weapon_ids().size())
 	var base := GameData.get_entry("weapons", "autocannon")
 	var up := WeaponUpgrades.apply(base, [0, 0, 0, 0, 1])
 	_check(int(up["magazine"]) == 70 and is_equal_approx(float(up["spread_deg"]), 0.3) and is_equal_approx(float(up["projectile"]["speed"]), 312.0) and int(up["ammo"]) == 440 and is_equal_approx(float(up["reload_time"]), 3.0),
@@ -85,7 +86,7 @@ func _data() -> void:
 	_check(WeaponUpgrades.describe("autocannon", WeaponUpgrades.tree("autocannon")[0][0]) == "Clip 40 → 50", "an upgrade in words: %s" % WeaponUpgrades.describe("autocannon", WeaponUpgrades.tree("autocannon")[0][0]))
 	_check(WeaponUpgrades.describe("autocannon", WeaponUpgrades.tree("autocannon")[0][1]) == "Reload 2.5 s → 2 s", "reload in words")
 	var rows := DataTables.upgrade_rows()
-	_check(rows.size() == 55 and rows[0].size() == DataTables.UPGRADE_COLUMNS.size(), "the data tables' Upgrades tab: a row for each weapon level (%d)" % rows.size())
+	_check(rows.size() == 135 and rows[0].size() == DataTables.UPGRADE_COLUMNS.size(), "the data tables' Upgrades tab: a row for each weapon level (%d)" % rows.size())
 
 
 func _key() -> void:

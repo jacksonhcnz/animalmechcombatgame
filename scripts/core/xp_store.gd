@@ -4,7 +4,7 @@ extends RefCounted
 ## next to the server (or --data-dir); a game hosting or playing offline practice keeps its own in
 ## user://xp.json. Pilots are filed under a hash of their key (PlayerKey), never the key itself.
 ##
-## {"players": {hash: {"name": "...", "weapons": {"autocannon": 950}, "updated": unix}},
+## {"players": {hash: {"name": "...", "weapons": {"kestrel_rifle": 950}, "updated": unix}},
 ##  "moved": {old hash: new hash}}
 ##
 ## Every day the file is first saved, a copy goes to backups/xp-YYYY-MM-DD.json next to it; copies
@@ -35,7 +35,7 @@ static func default_path() -> String:
 		return LaunchConfig.data_dir.path_join("xp.json")
 	if OS.has_feature("dedicated_server") or (LaunchConfig.mode == LaunchConfig.SERVER and not OS.has_feature("editor")):
 		return OS.get_executable_path().get_base_dir().path_join("data").path_join("xp.json")
-	return "user://xp.json"
+	return SaveDir.file("xp.json")
 
 
 func _init(file: String) -> void:
@@ -50,6 +50,11 @@ func _load() -> void:
 		if parsed is Dictionary:
 			if parsed.get("players") is Dictionary:
 				_data["players"] = parsed["players"]
+				# XP from before the old standard guns went.
+				for who in _data["players"]:
+					var entry: Variant = _data["players"][who]
+					if entry is Dictionary and entry.get("weapons") is Dictionary:
+						entry["weapons"] = Guns.moved(entry["weapons"])
 			if parsed.get("moved") is Dictionary:
 				_data["moved"] = parsed["moved"]
 

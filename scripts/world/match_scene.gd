@@ -27,6 +27,7 @@ func _ready() -> void:
 	session = NetSession.new()
 	session.world_ready.connect(_build_world)
 	session.map_changed.connect(_rebuild_world)
+	session.radio_heard.connect(_on_radio_heard)
 	if LaunchConfig.mode != LaunchConfig.CLIENT and not LaunchConfig.host.is_empty():
 		_build_world(HostSettings.ruleset(LaunchConfig.host))
 	elif LaunchConfig.mode != LaunchConfig.CLIENT:
@@ -42,6 +43,7 @@ func _ready() -> void:
 	add_child(hud)
 	_pause = PauseMenu.new()
 	_pause.stats_button = not _career()
+	_pause.chat_button = true
 	if _career():
 		_pause.leave_text = "Forfeit and leave"
 	add_child(_pause)
@@ -58,7 +60,9 @@ func _ready() -> void:
 	add_child(_vote)
 	controller = PlayerController.new()
 	controller.enabled = false
+	controller.wheel = hud.wheel
 	add_child(controller)
+	session.voice_failed.connect(func(reason: String) -> void: hud.flash(reason))
 
 	session.name = "NetSession"
 	session.mechs_root = _mechs_root
@@ -163,6 +167,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_voice_process()
 	if _career():
 		_career_process(delta)
 		return
@@ -187,6 +192,48 @@ const ORDER_ACTIONS := {"order_follow": "follow", "order_flank": "flank", "order
 var _radio_rng := RandomNumberGenerator.new()
 
 
+## A computer teammate says something: it shows on the radio, and an enemy they report blips on your
+## radar where they say it is.
+func _on_radio_heard(line: Dictionary) -> void:
+	if hud == null:
+		return
+	var mine := bool(line.get("mine", false))
+	hud.radio.say("You" if mine else str(line["name"]), str(line["text"]), 0.0, RadioLog.YOU_COLOUR if mine else RadioLog.MATE_COLOUR)
+	if line.has("enemy_at"):
+		hud.report(line["enemy_at"])
+
+
+## The voice menu's button has opened it already: once per press.
+var _voice_held := false
+
+
+## Opens the voice menu while its button is held, and sends the call picked when it's let go.
+func _voice_process() -> void:
+	if hud == null or session == null:
+		return
+	var wheel := hud.wheel
+	var flying: bool = controller.enabled and is_instance_valid(controller.mech) and not controller.mech.is_dead()
+	if not flying or _pause.is_open() or _choice.is_open() or _stats_board.is_open():
+		wheel.close()
+	elif Input.is_action_pressed("voice_menu") and not _voice_held:
+		_voice_held = true
+		wheel.open()
+	elif wheel.is_open() and not Input.is_action_pressed("voice_menu"):
+		_send_voice(wheel.release())
+	if not Input.is_action_pressed("voice_menu"):
+		_voice_held = false
+
+
+## Story mode's orders go the way the number keys send them, with your crew's own answers.
+func _send_voice(id: String) -> void:
+	if id == "":
+		return
+	if _career() and ["follow", "flank", "attack", "hold", "free"].has(id):
+		_radio_order(id)
+	else:
+		session.voice(id)
+
+
 ## Gives your teammates an order and puts it over the radio: your call, then each teammate's
 ## answer a moment apart (or a refusal). Nothing goes out without a target to flank, or with no
 ## teammate able to hear.
@@ -199,6 +246,7 @@ func _radio_order(command: String) -> void:
 		hud.flash("No target in your sights" if command == "flank" else "Nobody to order")
 		return
 	var call := Career.radio_call(given, _radio_rng)
+	session.log_radio("You", str(call["text"]))
 	hud.radio.say("You", str(call["text"]), 0.0, RadioLog.YOU_COLOUR, "you/%s_%d" % [given, int(call["index"])])
 	var delay := 0.9
 	for reply: Dictionary in result["replies"]:
@@ -206,6 +254,7 @@ func _radio_order(command: String) -> void:
 		var agreed := bool(reply["agreed"])
 		var line := Career.radio_reply(kind, given, agreed, _radio_rng)
 		var key := given if agreed else "refuse_" + given
+		session.log_radio(str(reply["name"]), str(line["text"]))
 		hud.radio.say(str(reply["name"]), str(line["text"]), delay, RadioLog.MATE_COLOUR if agreed else RadioLog.REFUSE_COLOUR, "%s/%s_%d" % [kind, key, int(line["index"])])
 		delay += 1.1
 
@@ -218,8 +267,8 @@ func _career_process(delta: float) -> void:
 		return
 	if session.choice_window() and session.has_local_pilot() and session.phase != NetSession.Phase.FINISHED:
 		session.press_ready()
-	# Orders to your teammates over the radio, with a tactics coach.
-	if bool(LaunchConfig.career.get("tactics", false)) and not _pause.is_open():
+	# Orders to your teammates over the radio.
+	if not _pause.is_open():
 		for action: String in ORDER_ACTIONS:
 			if InputMap.has_action(action) and Input.is_action_just_pressed(action):
 				_radio_order(str(ORDER_ACTIONS[action]))
@@ -227,7 +276,7 @@ func _career_process(delta: float) -> void:
 		var me := session.my_result()
 		var ours := int(session.team_wins[0 if int(me.get("team", 1)) == 1 else 1])
 		var theirs := int(session.team_wins[1 if int(me.get("team", 1)) == 1 else 0])
-		_career_result = Career.record_result(ours > theirs, [ours, theirs], int(me.get("kills", 0)), int(me.get("deaths", 0)), false, session.career_wear)
+		_career_result = Career.record_result(ours > theirs, [ours, theirs], int(me.get("kills", 0)), int(me.get("deaths", 0)), false, session.career_wear, session.pilot_results())
 		session.result_text = "%s %d - %d\nYou earned %s (prize %s, team cut %s)" % ["VICTORY" if _career_result.get("won", false) else "DEFEAT", ours, theirs, CareerHub._cr(int(_career_result.get("paid", 0))), CareerHub._cr(int(_career_result.get("prize", 0))), CareerHub._cr(int(_career_result.get("team_cut", 0)))]
 		for g: Dictionary in _career_result.get("loot", []):
 			session.result_text += "\nFound: %s (%s)" % [Guns.gun_name(g), Guns.summary(g)]

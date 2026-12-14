@@ -12,6 +12,7 @@ var _file := "user://stats_test/stats.json"
 
 
 func _initialize() -> void:
+	OldWeapons.use()
 	create_timer(90.0).timeout.connect(func() -> void:
 		printerr("FAIL: stats test timed out")
 		quit(1))

@@ -8,14 +8,19 @@ extends RefCounted
 ##   {"uid", "type", "maker", "rarity", "level", "element" ("" for none),
 ##    "parts": {"body", "barrel", "grip", "sight", "stock", "accessory" ("" for none)},
 ##    "fixed" (the id of a fixed-name gun, or "")}
-## Each type is built on one of the game's weapons (its "base"), which gives its model, sound and
-## weight and decides what special ammo fits. Online play never uses these guns.
+## Each type is built on a frame (its "base", a weapon file marked `frame`), which gives its model,
+## sound and weight; a frame can't be carried as it is.
+##
+## `factory` in the data is a range of ready-made common guns with ids of their own. Everywhere a
+## weapon id is used (loadouts online and in practice, the computer teams' guns, weapon XP) these are
+## weapons like any other. In story mode a slot names the factory gun of the right type, and the
+## generated gun itself goes on top of it.
 ##
 ## New weapon stats a built gun can have, read by WeaponState, Mech and Projectile:
 ##   burst       shots fired for each pull (finishes by itself)
 ##   steady      spread tightens while it keeps firing
 ##   semi        each press fires as soon as it can; holding fires slower
-##   burn_dps, acid_time, acid_dps, chill_time   elements (burn_time and emp_time are special ammo's)
+##   burn_dps, acid_time, acid_dps, chill_time   elements
 
 const PATH := "res://data/guns.json"
 const PARTS: Array[String] = ["body", "barrel", "grip", "sight", "stock", "accessory"]
@@ -73,7 +78,7 @@ static func makes(maker_entry: Dictionary, type_id: String) -> bool:
 	if type_id == "laser":
 		return maker_entry.has("laser_word")
 	if bool(maker_entry.get("element_titles", false)):
-		return ["pistol", "smg", "sniper", "launcher"].has(type_id)
+		return ["pistol", "smg", "sniper", "launcher", "homing"].has(type_id)
 	return (maker_entry["titles"] as Dictionary).has(type_id)
 
 
@@ -83,6 +88,91 @@ static func makers_of(type_id: String) -> Array:
 
 static func base_of(record: Dictionary) -> String:
 	return str(type(str(record.get("type", ""))).get("base", ""))
+
+
+## --- Factory guns ---
+
+static func factory(id: String) -> Dictionary:
+	return _find(table().get("factory", []), id)
+
+
+static func is_factory(id: String) -> bool:
+	return not factory(id).is_empty()
+
+
+static func factory_ids() -> Array[String]:
+	var list: Array[String] = []
+	for entry: Dictionary in table().get("factory", []):
+		list.append(str(entry["id"]))
+	return list
+
+
+## The gun type of a weapon id ("" for blades, shields and the mechs' own claws).
+static func type_of(weapon_id: String) -> String:
+	return str(factory(weapon_id).get("type", ""))
+
+
+## The weapon id that stands for a generated gun in a loadout: the first factory gun of its type.
+static func carrier_of(record: Dictionary) -> String:
+	for entry: Dictionary in table().get("factory", []):
+		if entry["type"] == record.get("type", ""):
+			return str(entry["id"])
+	return ""
+
+
+## What an old standard gun's id became (a loadout or XP saved before they went); other ids as they are.
+static func current_id(id: String) -> String:
+	if (GameData.test_entries.get("weapons", {}) as Dictionary).has(id):
+		return id
+	for entry: Dictionary in table().get("factory", []):
+		if (entry.get("replaces", []) as Array).has(id):
+			return str(entry["id"])
+	return id
+
+
+## Weapon XP or upgrade picks kept by weapon id, with the old guns' moved to the guns that replaced
+## them (the most XP wins where two became one).
+static func moved(by_id: Dictionary) -> Dictionary:
+	var out := {}
+	for id in by_id:
+		var now := current_id(str(id))
+		var value: Variant = by_id[id]
+		if not out.has(now) or (value is float or value is int) and float(value) > float(out[now]):
+			out[now] = value
+	return out
+
+
+static func factory_record(id: String) -> Dictionary:
+	var entry := factory(id)
+	return {"uid": id, "type": entry["type"], "maker": entry["maker"], "rarity": "common", "level": 1, "element": entry["element"], "parts": (entry["parts"] as Dictionary).duplicate(), "fixed": ""}
+
+
+## A factory gun as weapon data, with its frame's upgrades (they earn weapon XP). An upgrade that
+## adds rounds or the like adds in proportion to the gun; one for a part the gun doesn't have (a
+## laser has no shot speed) gives a little damage instead.
+static func factory_def(id: String) -> Dictionary:
+	var record := factory_record(id)
+	var made := build(record)
+	var frame := GameData.get_entry("weapons", base_of(record))
+	made["id"] = id
+	made["description"] = factory(id)["description"]
+	made.erase("frame")
+	var tree: Array = (frame.get("upgrades", []) as Array).duplicate(true)
+	for level: Array in tree:
+		for option: Dictionary in level:
+			for change: Dictionary in option["changes"]:
+				var stat := str(change["stat"])
+				if "." in stat and not made.get(stat.get_slice(".", 0)) is Dictionary:
+					option["name"] = "Bright lens"
+					option["id"] = "bright_lens"
+					change.clear()
+					change["stat"] = "damage"
+					change["mult"] = 1.08
+				elif change.has("add"):
+					var scale := WeaponUpgrades.stat_value(made, stat) / maxf(0.001, WeaponUpgrades.stat_value(frame, stat))
+					change["add"] = maxi(1, roundi(float(change["add"]) * scale)) if WeaponUpgrades.WHOLE.has(stat) else float(change["add"]) * scale
+	made["upgrades"] = tree
+	return made
 
 
 ## Whether everything a saved record names still exists.
@@ -234,7 +324,7 @@ static func build(record: Dictionary) -> Dictionary:
 	made["ammo"] = maxi(int(made["magazine"]), int(made["ammo"]))
 	if made.has("he"):
 		made.erase("he")
-		SpecialAmmo.add_blast(made)
+		add_blast(made)
 	# Fire and acid burn for a share of the gun's damage a second, so slow and fast guns are even.
 	var dps := damage_per_second(made)
 	if made.has("burn_time"):
@@ -242,6 +332,18 @@ static func build(record: Dictionary) -> Dictionary:
 	if made.has("acid_time"):
 		made["acid_dps"] = dps * 0.09
 	return made
+
+
+## Makes a gun's rounds burst on impact, or burst wider if they already do (the explosive element).
+static func add_blast(weapon_def: Dictionary) -> void:
+	var cfg: Variant = weapon_def.get("projectile")
+	if not cfg is Dictionary:
+		return
+	if float(cfg.get("splash_radius", 0.0)) > 0.0:
+		cfg["splash_radius"] = float(cfg["splash_radius"]) * 1.3
+	else:
+		cfg["splash_radius"] = 3.0
+		cfg["splash_damage"] = float(weapon_def["damage"]) * 0.6
 
 
 static func _change(def: Dictionary, changes: Array) -> void:
@@ -254,11 +356,11 @@ static func damage_per_second(def: Dictionary) -> float:
 
 
 ## Puts generated guns on a mech: `choice` is {slot: record}. A gun only goes on a mount that
-## already carries its base weapon.
+## carries a gun of its type.
 static func apply(def: Dictionary, choice: Dictionary) -> void:
 	for mount: Dictionary in def.get("mounts", []):
 		var record: Variant = choice.get(str(mount.get("slot", "")))
-		if valid(record) and base_of(record) == str(mount.get("weapon", "")):
+		if valid(record) and str(record["type"]) == type_of(str(mount.get("weapon", ""))):
 			mount["weapon_def"] = build(record)
 
 
@@ -308,16 +410,15 @@ static func _short(value: float) -> String:
 
 ## --- Computer pilots ---
 
-## The generated guns a computer pilot brings in place of its standard ones, by its league's odds.
+## The generated guns a computer pilot brings in place of its factory ones, by its league's odds.
 static func for_bot(loadout: Dictionary, league_id: String, rng: RandomNumberGenerator) -> Dictionary:
 	var choice := {}
 	if not (table()["leagues"] as Dictionary).has(league_id):
 		return choice
 	for slot in ["primary", "secondary"]:
 		var types: Array = []
-		for entry: Dictionary in table()["types"]:
-			if entry["base"] == loadout.get(slot, ""):
-				types.append(entry["id"])
+		if type_of(str(loadout.get(slot, ""))) != "":
+			types.append(type_of(str(loadout[slot])))
 		if not types.is_empty() and rng.randf() < float(table()["leagues"][league_id]["bot_chance"]):
 			choice[slot] = roll(league_id, rng, "", types)
 	return choice
@@ -332,7 +433,7 @@ static func validate(league_ids: Array) -> Array[String]:
 	for id in league_ids:
 		if not (t["leagues"] as Dictionary).has(id):
 			p.append("guns.json: no entry for league '%s'" % id)
-	for key in ["types", "makers", "rarities", "elements", "fixed"]:
+	for key in ["types", "makers", "rarities", "elements", "fixed", "factory"]:
 		var seen := {}
 		for entry: Dictionary in t[key]:
 			if seen.has(entry["id"]):
@@ -354,6 +455,12 @@ static func validate(league_ids: Array) -> Array[String]:
 	for entry: Dictionary in t["elements"]:
 		if (entry["titles"] as Array).size() != (t["parts"]["barrel"] as Array).size():
 			p.append("guns.json: element %s needs one title per barrel" % entry["id"])
+	for entry: Dictionary in t["types"]:
+		if carrier_of({"type": entry["id"]}) == "":
+			p.append("guns.json: no factory gun of type %s" % entry["id"])
+	for entry: Dictionary in t.get("factory", []):
+		if not valid(factory_record(str(entry["id"]))) or not makes(maker(str(entry["maker"])), str(entry["type"])):
+			p.append("guns.json: factory gun %s is not a gun its maker could build" % entry["id"])
 	var rng := RandomNumberGenerator.new()
 	for entry: Dictionary in t["fixed"]:
 		var made := make_fixed(str(entry["id"]), 1, rng)

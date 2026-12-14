@@ -1,5 +1,5 @@
 {
-	"id": "rocket_pod",
+	"id": "rocket_pod", "frame": true,
 	"sound": "rocket_launch",
 	"sound_burst": "rocket_burst",
 	"name": "Rocket Pod",

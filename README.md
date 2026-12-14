@@ -35,12 +35,12 @@ Open the project in Godot 4.7 and press Play. Click the window to capture the mo
 | Crouch (hold): lower, about half speed, no boost, shots spread less; ground mechs only | Ctrl | B |
 | Flying mech, jet (VTOL at speed): speed up / slow down / boost | Shift / Ctrl / Space | Left stick click / B / A |
 | Flying mech, jet (VTOL at speed): nose down / up, bank, rudder | W / S, A / D, Q / E | Left stick |
-| Use equipment: sniper scope on / off (raptor), drop the Air Bomb (pterodactyl), flares, smoke, Thruster charge | F | X |
-| Scoped: click to fire, wheel to zoom, moving leaves the scope | Fire button, mouse wheel, W A S D | Trigger |
+| Use equipment: drop the Air Bomb (pterodactyl), flares, smoke, Thruster charge | F | X |
 | Aim head and weapons | Mouse | Right stick |
 | Centre the aim | Z | Right stick click |
 | Free look: hold to look around with the mouse without moving the aim, let go to swing back (cockpit and third person) | Left Alt | D-pad up (with the right stick) |
-| Fire primary / secondary | Left / right mouse button | Right / left trigger |
+| Voice menu: hold, move toward a call and let go to send it; let go in the middle to cancel | Middle mouse | Back (pick with the right stick) |
+| Fire primary / secondary | Left / right mouse button | Left / right trigger |
 | Melee | G | D-pad left |
 | Switch cockpit / third-person | C | Y |
 | Jump (Lion, Velociraptor) | Space | A |
@@ -68,6 +68,8 @@ The game opens on a menu: **Test range** (offline), **Host a match**, **Join by 
 A dedicated server takes all the same settings from `server.cfg` (see `server/README.md`).
 
 In team rounds, two teams (up to 4 a side) play best-of matches on each map. Each team starts in one of the map's start zones. Everyone has one life per round: when your mech is destroyed you are out until the next round, and a round ends when one team has no mech left standing. When the 5 minute round clock runs out, the team with more mechs standing wins the round, then the team with more health left; a dead level round scores nothing. Pilots who join mid-round wait for the next round. The other rulesets (Standard, Practice, Hardcore, Arcade) are timed free-for-all matches (most kills when the time runs out wins). There are three maps, **Mesa Basin**, **Crater Town** and **Cliff Falls**, plus any you make in the **Map editor**; the map picked on the menu is used for practice. Esc opens a pause menu with a Main menu button (`F10` also leaves a match). **Loadouts** on the menu opens four named loadout boxes per mech: Use picks the one taken into matches, Edit renames it and sets primary, secondary, equipment and perk. They are saved in the game's user folder.
+
+**Computer pilots** know only what they have seen, heard, been hit by or been told. Each has attributes and one of six styles: charger, anchor, flanker, marksman, scout or wingman. They call out what they see over the team radio; your team's calls show on screen and blip yellow on your radar. **Chat logs** (main menu, garage and pause menu; a temporary tool) shows what both teams said in past matches.
 
 **Paint:** the loadout screen (and story mode's garage, which shows a turning preview) paints each mech in three colours of your choice: body, trim and detail, from swatches or any custom colour. **Factory colours** puts the mech's own colours back. Every mech keeps its own scheme, and other players see it in every match. Teams aren't painted red and blue any more. Instead, each living teammate has a small lime chevron with their name over their mech, seen through walls, so a mech without one is an enemy.
 
@@ -128,7 +130,7 @@ The match server still decides what counts, and sends your game the changes as y
 
 The team garage (the hub) shows your credits, season record, league place and contract, the next match and what it pays, the league table (the other teams play each other too), your mech's loadout and your teammates.
 
-**The shop** (Open shop in the garage) sells guns, equipment and perks for credits. Gear unlocks league by league: the Scrap League sells the Machine Gun, Shotgun, Autocannon, Rocket Pod, Grenade Launcher, Smoke Screen, Armour Plating and Sprinter, and each higher league's gear shows as locked until your team gets there. Anything you buy sells back for half its price, unless it's on your mech. **Change loadout** in the garage opens the loadout page (`scripts/ui/story_loadout.gd`): drag cards from the inventory carousel onto the four slots, or double-click one. It only has gear you own, and everything must fit what your mech can carry. At the end of a season the top two teams go up a league and the bottom two go down: Scrap League (easy pilots, 1,000 CR a win), Regional Circuit (normal, 3,000 CR), Pro Division (hard, 8,000 CR) and the Championship (hard pilots with the best gear, 20,000 CR, six teams). After the 10 league matches, the top four play off for the league title (1st against 4th and 2nd against 3rd, then the final): playoff matches pay double, and the title adds a bonus worth five league wins. Every team moves, not just yours: the other leagues play their seasons too (worked out, not played), their top two go up and bottom two go down, and the garage shows who's new in your league. Your teammates' skill and gear go up with the league, and computer teams fly at least their league's skill level. When the contract runs out you re-sign.
+**The shop** (Open shop in the garage) sells the Side Blades, the Energy Shield, equipment and perks for credits, and its gun market sells generated guns. Gear unlocks league by league: the Scrap League sells the basics, and each higher league's gear shows as locked until your team gets there. Anything you buy sells back for half its price, unless it's on your mech. **Change loadout** in the garage opens the loadout page (`scripts/ui/story_loadout.gd`): drag cards from the inventory carousel onto the four slots, or double-click one. It only has gear you own, and everything must fit what your mech can carry. At the end of a season the top two teams go up a league and the bottom two go down: Scrap League (easy pilots, 1,000 CR a win), Regional Circuit (normal, 3,000 CR), Pro Division (hard, 8,000 CR) and the Championship (hard pilots with the best gear, 20,000 CR, six teams). After the 10 league matches, the top four play off for the league title (1st against 4th and 2nd against 3rd, then the final): playoff matches pay double, and the title adds a bonus worth five league wins. Every team moves, not just yours: the other leagues play their seasons too (worked out, not played), their top two go up and bottom two go down, and the garage shows who's new in your league. Your teammates' skill and gear go up with the league, and computer teams fly at least their league's skill level. When the contract runs out you re-sign.
 
 **Damage carries over.** Whatever your mech takes in a match stays on it: worn parts start the next match at that health, and a destroyed part has to be rebuilt or replaced before you can play again. **Repairs** in the garage puts any part back to 100%. The bill grows faster than the damage (a part at half health costs under a third of a full rebuild), and parts cost more in higher leagues. The rookie contract has the team pay half of every repair. A destroyed part can be rebuilt on credit (your balance can go negative, and you can't shop until it's paid off), or replaced with a new part for less, paid all by you. The garage shows your mech's condition. Computer pilots in story mode look after their mechs too: they keep their distance when hurt, back off when a part is close to breaking and don't charge into melee when worn.
 
@@ -169,7 +171,7 @@ The garage shows your contract's services and how you fit your team.
 - **Growth.** After a season with at least half the league matches won, each teammate grows a level (up to one above the team's), and the rookie always does.
 - **Chemistry.** Playing together builds chemistry: 6 for a win, 2 for a loss, up to 100. At 50 a teammate aims 5% quicker in matches, and at 80 they aim 10% quicker with 5% tighter spread.
 - **Leaving.** At the end of a season a teammate may leave for another team, where you may meet them, or retire. A new pilot takes the seat. Joining a new team brings its pilots, and chemistry starts over.
-- **Orders.** Teams with a **tactics coach** let you give each teammate an order before a match: attack, defend the start, support me (the default) or follow me. During the match, the number keys give orders over the radio: **1** follow me, **2** flank the enemy you're aiming at, **3** attack it (with nobody in your sights, weapons free) and **4** hold where you are. Each teammate answers in their own words, and may refuse an order their personality doesn't like: less often the better your chemistry. The keys can be changed in Options.
+- **Orders.** Teams with a **tactics coach** let you give each teammate an order before a match: attack, defend the start, support me (the default) or follow me. With any team, the voice menu and the number keys give orders over the radio during the match: **1** follow me, **2** flank the enemy you're aiming at, **3** attack it (with nobody in your sights, weapons free) and **4** hold where you are. Each teammate answers in their own words, and may refuse an order their personality doesn't like: less often the better your chemistry, and half as often with a tactics coach. The keys can be changed in Options.
 
 **Events and goals.** After about a third of league matches, something comes up before the next one, shown in the garage:
 - **Injury:** a teammate is out for one to three matches, and a stand-in flies instead.
@@ -185,16 +187,7 @@ The first three seasons have **season goals**: promotion (a bonus of one and a h
 
 **Generated guns.** After every match you finish you find guns: two for a win, one for a loss, three for the league title. The shop's gun market also sells six, with their exact stats, and restocks after each match. Each gun is made of a type, a maker (with its own trick), a rarity, a level, parts and perhaps an element, and is named from them. Fit them in either gun slot on the loadout page. Your locker holds 30. They're for story mode only.
 
-**Special ammo.** The garage's ammo picker loads each gun with special rounds, for story mode only:
-- **Tracer:** tighter spread and white tracers (machine gun, autocannon, AA gun).
-- **High-explosive:** a small blast on impact, or a wider one on guns that already burst, with less direct damage (autocannon, grenade launcher, rockets).
-- **Armour-piercing:** hits harder, more so against heavy armour, with less blast (machine gun, autocannon, sniper cannon).
-- **Incendiary:** sets the part it hits burning for 3 seconds (machine gun, shotgun, grenade launcher).
-- **Flak:** bursts when it passes close to a flyer (AA gun, autocannon).
-- **EMP:** drains the target's boost and jams its lock-ons for 3 seconds (grenade launcher, rocket pod).
-- **Smart:** guided rockets turn harder, and unguided ones fly straighter (rockets).
-
-Your team supplies the types its league can get: standard in the Scrap League; tracer and high-explosive from the Regional Circuit; armour-piercing, incendiary and flak from the Pro Division; EMP and smart in the Championship. Any other type that fits your gun costs you per match, at a price that rises with the league. Independents are supplied standard rounds only. The computer teams load the best types their league supplies.
+**Pilots have careers too.** Every computer pilot in every league has six attributes (aim, reactions, combat smarts, awareness, teamwork and nerve), a fighting style, form and a record. Winning and playing well sharpens them, and losing runs wear them down. Every team has a manager, yours included: after 4 losses in a row the manager may drop the pilot costing them games and sign a free agent. **All pilots** in the garage lists everyone in your league, with the news and the free agents.
 
 The career is saved on your PC (`career.json` in the game's user folder, so it works in the browser version too) and kept apart from online play: story matches earn no weapon XP, don't count in your player stats, and don't use your online loadouts or upgrades. **Retire** in the garage deletes the career (it asks twice). Still to come: more mechs (hangar bays and second-hand mechs) (see the Story Mode design doc).
 
@@ -216,7 +209,7 @@ Flight sticks, throttles and rudder pedals work alongside the keyboard, mouse an
 - **Throttle** sets the speed and stays where you leave it. *Forward only* (the default): lever back stops, forward is full speed, and reversing is a button. *Centre stop*: the middle stops and pulling back reverses. Flying as a jet it sets the speed from idle (back) to full (forward).
 - **Stick** aims the guns (pull back to aim up); **twist** or rudder pedals turn the legs (with Halo handling they strafe, as A and D do). Flying as a jet the stick banks and pitches instead. In VR the headset aims, so the stick turns.
 - Optional axes: strafe, climb, and a second aim axis (a mini-stick on the throttle, which also aims while flying as a jet).
-- **Buttons** default to: 1 trigger, primary; 2 secondary; 3 melee; 4 equipment; 5 jump/climb; 6 descend; 7 sprint; 8 Air Bomb; 9 toggle view; 10 centre aim. Reverse and free look have no default.
+- **Buttons** default to: 1 trigger, primary; 2 secondary; 3 melee; 4 equipment; 5 jump/climb; 6 descend; 7 sprint; 8 Air Bomb; 9 toggle view; 10 centre aim. Reverse, free look and the voice menu have no default.
 - To rebind, select an axis or button on the HOTAS tab and move or press it. The way the prompt asks you to move an axis reads as positive, so inversion is set for you. Live bars show where each axis sits. The tab also has a dead zone (5% by default) and aim speed.
 
 ### VR
@@ -227,7 +220,7 @@ The game can be played in a PC VR headset through OpenXR (`scripts/vr/`): SteamV
 - **In the menus** you stand in a dim room facing a big screen showing the game. Point at it with a controller and pull the trigger to click; the thumbstick scrolls.
 - **Piloting** you sit in the mech's cockpit at life size, with the HUD floating in front below eye level and a ring where your shots will land. The menu button on the left controller pauses (and brings the screen up close to point at); **Y** re-centres the view.
 - **Controls** (Options > VR > Controls):
-  - *Motion controllers*: left stick drives and strafes, right stick turns and climbs/dives. Right trigger fires the primary, left trigger the secondary, right grip melee, left grip sprint, **A** jumps, **B** uses equipment, **X** drops a bomb.
+  - *Motion controllers*: left stick drives and strafes, right stick turns and climbs/dives. Left trigger fires the primary, right trigger the secondary, right grip melee, left grip sprint, **A** jumps, **B** uses equipment, **X** drops a bomb.
   - *Usual controls*: the controllers only point and aim; drive with the keyboard and mouse or a gamepad as normal.
   - *Cockpit levers*: grab the throttle by your left hand with the grip and push it forward or pull it back (it stays where you leave it, with a stop notch in the middle); grab the joystick by your right hand to turn and climb/dive (it springs back when let go). The left stick strafes; the triggers and buttons are as for motion controllers.
 - **Aim** (Options > VR > Aim): where you look, or where your right hand points.

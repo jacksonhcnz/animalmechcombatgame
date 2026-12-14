@@ -10,12 +10,12 @@ const NAME_LENGTH := 20
 ## Swatches offered in the paint pickers.
 const PAINT_CHOICES: Array[String] = ["#e8962a", "#3fae6a", "#8e5bd6", "#e0c43a", "#2ec4c4", "#e0749b", "#9aa3ad", "#f2f2ee", "#d8443a", "#3a7be0", "#2b2f33", "#7a4a26"]
 
-static var path: String = "user://loadouts.json"
+static var path: String = SaveDir.file("loadouts.json")
 ## Each mech's paint scheme (PaintScheme), kept in user://paint.json as {mech id: scheme}. The
 ## single colour older versions kept in user://paint.txt is every mech's body colour until it's
 ## repainted.
-static var paint_path: String = "user://paint.json"
-static var old_paint_path: String = "user://paint.txt"
+static var paint_path: String = SaveDir.file("paint.json")
+static var old_paint_path: String = SaveDir.file("paint.txt")
 static var _paints: Dictionary = {}
 static var _paints_loaded: bool = false
 static var _data: Dictionary = {}

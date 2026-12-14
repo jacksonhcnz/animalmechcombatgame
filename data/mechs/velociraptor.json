@@ -4847,7 +4847,7 @@
 		{
 			"id": "gun_l",
 			"part": "hand_l",
-			"weapon": "autocannon",
+			"weapon": "kestrel_rifle",
 			"gun_scale": 0.55,
 			"gun_offset": [
 				0.0,
@@ -4858,7 +4858,7 @@
 		{
 			"id": "gun_r",
 			"part": "hand_r",
-			"weapon": "rocket_pod",
+			"weapon": "hornet_launcher",
 			"gun_scale": 0.55,
 			"gun_offset": [
 				0.0,

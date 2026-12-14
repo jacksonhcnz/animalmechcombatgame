@@ -1,9 +1,13 @@
 class_name AiPilot
 extends RefCounted
-## A computer pilot. Each physics frame it looks at the enemies, picks the nearest, and fills in the
-## same MechControls a player's keyboard would: where to steer, where to aim and which triggers to
-## hold. It runs only on the machine that owns the mech (the server), so it is as fair as a player
-## sending input. How sharp it is comes from data/ai.json.
+## A computer pilot. Each physics frame it picks an enemy to go for and fills in the same
+## MechControls a player's keyboard would: where to steer, where to aim and which triggers to hold.
+## It runs only on the machine that owns the mech (the server), so it is as fair as a player sending
+## input. How sharp it is comes from data/ai.json.
+##
+## In a match it has a `mind` (PilotMind), which knows only what this pilot has seen, heard or been
+## told, and decides how it fights. With nobody to fight it goes looking. Without a mind (the map
+## checks) it is told where everyone is and goes for the nearest.
 
 const TARGET_HEIGHT := 3.0
 const FACING_DEADZONE := deg_to_rad(8.0)
@@ -41,6 +45,8 @@ var _region := PackedInt32Array()
 var _route_failed := false
 
 var level: Dictionary
+var mind: PilotMind
+var _level_left: float = 0.0
 ## Looks after its mech (story mode, where repairs cost money): the more worn it is, the further
 ## back it fights; it won't charge in to melee hurt, and badly damaged it backs off.
 var careful: bool = false
@@ -83,6 +89,7 @@ var _noise := Vector2.ZERO
 var _noise_left: float = 0.0
 ## How long a landed flyer has been looking for a clear way to take off (seconds).
 var _grounded_for: float = 0.0
+var _glance_at: float = 0.0
 
 
 ## Switched weapons (blades, shield) whose button was pressed last frame, by mount.
@@ -116,16 +123,30 @@ func think(mech: Mech, enemies: Array[Mech], delta: float) -> void:
 		_flank_left -= delta
 		if _flank_left <= 0.0:
 			command = "attack"
-	if focus != null:
-		if _target != focus:
-			_target = focus
-			_seen_for = 0.0
-	elif _target == null or not is_instance_valid(_target) or _target.is_dead() or _retarget_left <= 0.0:
+	if mind != null:
+		mind.sense(mech, enemies, delta)
+		_level_left -= delta
+		if _level_left <= 0.0:
+			level = mind.level()
+			_level_left = 1.0
+	var before := _target if is_instance_valid(_target) else null
+	if focus != null and (mind == null or mind.where(focus) != Vector3.INF):
+		_target = focus
+	elif _target == null or not is_instance_valid(_target) or _target.is_dead() or _retarget_left <= 0.0 or (mind != null and mind.where(_target) == Vector3.INF):
 		# A supporting pilot takes on what's nearest you; the rest what's nearest them.
-		_target = _nearest(leader if order == "support" and _leader_ok() else mech, enemies)
+		var by: Mech = leader if order == "support" and _leader_ok() else mech
+		_target = _nearest(by, enemies) if mind == null else mind.pick_target(by.global_position)
 		_retarget_left = 0.7
+	if _target != null and not _in_sight() and _across(mech.global_position, _spot_of(_target)) < 18.0 + (FLYER_SLACK if mech.is_flying() else 0.0):
+		_target = null  # nobody there after all: `search_point` crosses it off
+	if _target != before:
 		_seen_for = 0.0
-	if _target == null:
+	if mind != null:
+		mind.decide(mech, _target, delta, self)
+	if Countermeasures.kind(mech) == "flares" and _rocket_coming(mech):
+		c.use_equipment = not _flare_held  # a fresh press each time
+		_flare_held = c.use_equipment
+	if _target == null and mind == null:
 		return
 	_noise_left -= delta
 	if _noise_left <= 0.0:
@@ -136,16 +157,148 @@ func think(mech: Mech, enemies: Array[Mech], delta: float) -> void:
 		if _roof_over(mech) or not _wings_lift(mech):
 			# Landed under a deck: taking off would only hit it. Walk out into the open first.
 			# (And with its wings too far gone to fly, it fights on foot.)
-			_walk(mech, c, delta)
+			_on_foot(mech, c, delta)
 			c.jump = false
 			_grounded_for = 0.0
 		else:
 			_take_off(mech, c, delta)
 	elif mech.is_flying():
 		_grounded_for = 0.0
-		_fly(mech, c, delta)
+		if _target == null:
+			_fly_about(mech, c, delta)
+		else:
+			_fly(mech, c, delta)
+	else:
+		_on_foot(mech, c, delta)
+
+
+func _on_foot(mech: Mech, c: MechControls, delta: float) -> void:
+	if _target == null:
+		_look_for_them(mech, c, delta)
 	else:
 		_walk(mech, c, delta)
+
+
+## Whether it can see its target (a pilot without a mind always can).
+func _in_sight() -> bool:
+	return mind == null or mind.in_sight(_target)
+
+
+## Where an enemy is, as far as this pilot knows.
+func _spot_of(enemy: Mech) -> Vector3:
+	return enemy.global_position if mind == null else mind.where(enemy)
+
+
+## Half the size of the map it is on (x, z).
+func _half() -> Vector2:
+	return Vector2(170.0, 170.0) if grid == null else Vector2(grid.half_x(), grid.half_z())
+
+
+## Where to go with nobody to fight: where it was ordered to, or somewhere to look for them. INF to
+## stay put (holding a spot, or with its leader).
+func _search_spot(mech: Mech, delta: float) -> Vector3:
+	var ordered: Variant = _goal(mech)
+	if ordered != null:
+		return ordered
+	if command == "hold" or command == "follow" or (command == "" and (order == "defend" or order == "follow")):
+		return Vector3.INF
+	var spot := mind.search_point(mech, _half(), delta)
+	if grid != null and grid.levels != null:
+		var nav := grid.levels.for_height(float(mech.def.get("collider", {}).get("size", [0, 4.8, 0])[1]))
+		var at := nav.locate(spot)
+		if at >= 0:
+			spot = nav.spot_position(at)
+	elif grid != null:
+		spot.y = grid.height_at(spot.x, spot.z)
+	return spot
+
+
+## Walks toward wherever the enemy might be, looking left and right on the way.
+func _look_for_them(mech: Mech, c: MechControls, delta: float) -> void:
+	var origin := mech.global_position
+	var spot := _search_spot(mech, delta)
+	if spot != Vector3.INF:
+		var steer := _steer_point(mech, spot, delta)
+		var body_yaw := wrapf(atan2(-(steer.x - origin.x), -(steer.z - origin.z)) - mech.rotation.y, -PI, PI)
+		if absf(body_yaw) > FACING_DEADZONE:
+			c.turn = -clampf(body_yaw * 2.5, -1.0, 1.0)
+		if absf(body_yaw) < deg_to_rad(70.0):
+			c.throttle = 1.0
+			c.sprint = _across(origin, spot) > 90.0
+		_unstick(mech, c, delta)
+	_glance(mech, c, 0.0, delta)
+
+
+## Swings the guns from side to side to see more.
+func _glance(mech: Mech, c: MechControls, pitch: float, delta: float) -> void:
+	_glance_at += delta * 0.8
+	var twist := minf(deg_to_rad(float(mech.def["base"]["twist_limit_deg"])), deg_to_rad(75.0))
+	_swing_aim(mech, c, sin(_glance_at) * twist, pitch, delta * 0.6)
+
+
+## A flyer with nobody to fight: flies toward where they might be, looking down.
+func _fly_about(mech: Mech, c: MechControls, delta: float) -> void:
+	var origin := mech.global_position
+	var spot := _search_spot(mech, delta)
+	if spot == Vector3.INF:
+		spot = leader.global_position if _leader_ok() else Vector3.ZERO
+	var yaw := wrapf(atan2(-(spot.x - origin.x), -(spot.z - origin.z)) - mech.rotation.y, -PI, PI)
+	_fly_body(mech, c, yaw, clampf((_fly_floor() + 22.0 - origin.y) / 90.0, -0.25, 0.3))
+	_glance(mech, c, deg_to_rad(-18.0), delta)
+
+
+## Whether a homing rocket is close behind it, for firing flares. Slower pilots notice it later.
+func _rocket_coming(mech: Mech) -> bool:
+	for shot in mech.get_tree().get_nodes_in_group("guided_shots"):
+		var rocket := shot as Projectile
+		if rocket != null and rocket.guide_target == mech and rocket.global_position.distance_to(mech.global_position) < 90.0 - 40.0 * float(level["reaction"]):
+			return true
+	return false
+
+
+var _flare_held: bool = false
+
+
+## Whether its main gun is reloading.
+func is_reloading(mech: Mech) -> bool:
+	var weapon := _main_weapon(mech)
+	return weapon != null and weapon.reloading()
+
+
+## The nearest spot out of sight of `threat` that can be walked to, or INF if there is none near.
+func cover_from(mech: Mech, threat: Vector3) -> Vector3:
+	var origin := mech.global_position
+	var space := mech.get_world_3d().direct_space_state
+	var eye := threat + Vector3.UP * 4.0
+	var nav: LevelNav = null
+	if grid != null and grid.levels != null:
+		nav = grid.levels.for_height(float(mech.def.get("collider", {}).get("size", [0, 4.8, 0])[1]))
+	var best := Vector3.INF
+	var best_cost := INF
+	for radius: float in [0.0, 10.0, 20.0, 34.0]:
+		for k in (1 if radius == 0.0 else 12):
+			var angle := TAU * k / 12.0 + radius
+			var spot := origin + Vector3(cos(angle), 0.0, sin(angle)) * radius
+			if nav != null:
+				var at := nav.locate(spot)
+				if at < 0:
+					continue
+				spot = nav.spot_position(at)
+			elif grid != null:
+				if grid.blocked_at(spot.x, spot.z) or not walkable_line(origin, spot):
+					continue
+				spot.y = grid.height_at(spot.x, spot.z)
+			# Going toward the enemy to hide from them costs more.
+			var cost := _across(origin, spot) + maxf(0.0, _across(origin, threat) - _across(spot, threat)) * 0.8
+			if cost >= best_cost:
+				continue
+			var query := PhysicsRayQueryParameters3D.create(eye, spot + Vector3.UP * 3.5, Mech.LAYER_WORLD)
+			if not space.intersect_ray(query).is_empty():
+				best = spot
+				best_cost = cost
+		if best != Vector3.INF:
+			return best
+	return best
 
 
 ## Whether something solid hangs over a mech (a deck or a gate's beam), low enough to stop a take-off.
@@ -175,7 +328,7 @@ func _take_off(mech: Mech, c: MechControls, delta: float) -> void:
 				c.turn = -side
 				return
 	# Hemmed in: walk on toward the fight and look again.
-	_walk(mech, c, delta)
+	_on_foot(mech, c, delta)
 	c.jump = false
 
 
@@ -226,6 +379,10 @@ func on_spawn() -> void:
 	focus = null
 	_home = Vector3.INF
 	_grounded_for = 0.0
+	_target = null
+	_path.clear()
+	if mind != null:
+		mind.on_spawn()
 
 
 ## Whether the pilot is fighting aggressively: an "attack" order before or during the match.
@@ -265,6 +422,10 @@ func _goal(mech: Mech) -> Variant:
 			return leader.global_position
 	if order == "defend" and _home != Vector3.INF and at.distance_to(_home) > 28.0:
 		return _home
+	if mind != null:
+		var planned := mind.goal(mech)
+		if planned != Vector3.INF:
+			return planned
 	return null
 
 
@@ -278,15 +439,18 @@ static func _across(a: Vector3, b: Vector3) -> float:
 func flank_point(mech: Mech) -> Vector3:
 	if focus == null or not is_instance_valid(focus):
 		return Vector3.INF
+	var there := _spot_of(focus)
+	if there == Vector3.INF:
+		return Vector3.INF
 	var from := leader.global_position if _leader_ok() else mech.global_position
-	var line := focus.global_position - from
+	var line := there - from
 	line.y = 0.0
 	if line.length() < 1.0:
 		line = Vector3.FORWARD
 	line = line.normalized()
 	var side := Vector3(-line.z, 0.0, line.x) * flank_side
-	var point := focus.global_position + side * FLANK_WIDTH
-	point.y = focus.global_position.y
+	var point := there + side * FLANK_WIDTH
+	point.y = there.y
 	return point
 
 
@@ -301,7 +465,12 @@ func _fly_floor() -> float:
 var _links_at: Dictionary = {}
 
 
+## The map `_coarse` and `_links_at` were made for: a new map in the rotation needs them made again.
+var _coarse_grid: Canyon.Grid
+
+
 func _build_coarse() -> void:
+	_coarse_grid = grid
 	_nav = maxi(1, int(round(grid.nav_block / grid.cell)))
 	_cnx = int(ceil(float(grid.nx) / _nav))
 	_cnz = int(ceil(float(grid.nz) / _nav))
@@ -442,7 +611,7 @@ func plan(from: Vector3, to: Vector3, mid_link_ok: bool = true) -> Array[Vector3
 	var route: Array[Vector3] = []
 	if grid == null:
 		return route
-	if _coarse.is_empty():
+	if _coarse.is_empty() or _coarse_grid != grid:
 		_build_coarse()
 	# Part way along a link (on a switchback): finish it toward whichever end the goal is on, then
 	# plan on from there.
@@ -714,8 +883,8 @@ func _nearest(mech: Mech, enemies: Array[Mech]) -> Mech:
 
 ## The spot to aim at on the target, led a little for how fast it is moving and how long the shot takes.
 func _aim_point(mech: Mech, weapon: WeaponState) -> Vector3:
-	var point := _target.global_position + (Vector3.ZERO if _target.is_flying() else Vector3.UP * TARGET_HEIGHT)
-	if weapon == null:
+	var point := _spot_of(_target) + (Vector3.ZERO if _target.is_flying() else Vector3.UP * TARGET_HEIGHT)
+	if weapon == null or not _in_sight():
 		return point
 	var projectile: Dictionary = weapon.def.get("projectile", {})
 	var speed := float(projectile.get("speed", 0.0))
@@ -776,8 +945,13 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 	var weakest := _weakest_part(mech)
 	if careful:
 		ideal *= 1.0 + (1.0 - health) * 1.5
-	if melee and distance < 45.0 and not (careful and (health < 0.65 or weakest < 0.35)):
+	var brawls := mind == null or mind.style == "charger" or _has_blades(mech) or distance < 16.0
+	if mind != null:
+		ideal = minf(ideal * mind.range_mult(), _longest_range(mech) * 0.8)
+	if melee and brawls and distance < 45.0 and not (careful and (health < 0.65 or weakest < 0.35)):
 		ideal = 6.0
+	if not _in_sight() and not (mind.info().get("search", "") == "hold" and mind.clock - float(mind.known.get(_target, {"at": -99.0})["at"]) < 6.0):
+		ideal = 8.0  # out of sight: go and look (or wait for it a moment, behind a good spot)
 	if goal != null:
 		# Under orders: go to the leader or back to the start, facing the way there.
 		var to_goal := Vector2((goal as Vector3).x - origin.x, (goal as Vector3).z - origin.z).length()
@@ -785,7 +959,7 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 		c.turn = -clampf(body_yaw * 2.5, -1.0, 1.0) if absf(body_yaw) > FACING_DEADZONE else 0.0
 		if absf(body_yaw) < deg_to_rad(70.0):
 			c.throttle = 1.0
-			c.sprint = to_goal > 40.0
+			c.sprint = to_goal > (40.0 if mind == null or mind.plan.is_empty() else 12.0)
 	elif detour:
 		# No way through yet: just get round the rock.
 		if absf(body_yaw) < deg_to_rad(70.0):
@@ -807,6 +981,10 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 		_strafe_left = _rng.randf_range(1.2, 3.2)
 	if not detour and distance < ideal * 2.0 and distance > MELEE_REACH:
 		c.strafe = _strafe * (1.0 if careful and health < 0.6 else 0.8)
+	if mind != null and goal == null and mind.sheltering(mech):
+		c.throttle = 0.0
+		c.strafe = 0.0
+		c.sprint = false
 	_unstick(mech, c, delta)
 
 	# Aim the head.
@@ -818,7 +996,7 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 
 	# Pull the triggers.
 	var aimed := absf(wrapf(mech.aim_yaw - wanted_yaw, -PI, PI)) < HEAD_TOLERANCE and absf(mech.aim_pitch - wanted_pitch) < HEAD_TOLERANCE
-	var clear := _line_clear(mech, point)
+	var clear := _in_sight() and _line_clear(mech, point)
 	_seen_for = _seen_for + delta if clear else 0.0
 	var ready := _seen_for >= float(level["reaction"])
 	for weapon_state: WeaponState in mech.weapons:
@@ -833,7 +1011,7 @@ func _walk(mech: Mech, c: MechControls, delta: float) -> void:
 			continue
 		if _charging(weapon_state, aimed) and ready and distance < reach:
 			_press(c, weapon_state)  # part-cocked: keep holding through a wobble in the aim
-		elif ready and aimed and distance < reach:
+		elif ready and aimed and distance < reach and not Guidance.wants_lock(mech, weapon_state.def, _target):
 			_pull(c, weapon_state, delta)
 
 
@@ -867,6 +1045,13 @@ func _weakest_part(mech: Mech) -> float:
 		if bool(part.get("fatal", false)) and mech.damage.health.has(part["id"]):
 			weakest = minf(weakest, mech.damage.part_ratio(part["id"]))
 	return weakest
+
+
+func _has_blades(mech: Mech) -> bool:
+	for weapon in mech.weapons:
+		if weapon.def.has("blades"):
+			return true
+	return false
 
 
 func _has_melee(mech: Mech) -> bool:
@@ -937,25 +1122,14 @@ func _unstick(mech: Mech, c: MechControls, delta: float) -> void:
 		_unstick_turn = 1.0 if _rng.randf() < 0.5 else -1.0
 
 
-func _fly(mech: Mech, c: MechControls, delta: float) -> void:
+## Flies toward `steer_yaw` (radians off the nose) at a pitch, minding the ground, the ceiling, the
+## edge of the map and its own speed. Returns the pitch it settled on.
+func _fly_body(mech: Mech, c: MechControls, steer_yaw: float, pitch_goal: float) -> float:
 	var origin := mech.global_position
-	var weapon := _main_weapon(mech)
-	var point := _aim_point(mech, weapon)
-	var to := point - origin
-	var flat := Vector2(to.x, to.z)
-	var distance := flat.length()
-	var yaw_to := wrapf(atan2(-to.x, -to.z) - mech.rotation.y, -PI, PI)
-	var pitch_goal := atan2(to.y, maxf(distance, 0.1))
-
 	# Keep the speed up (a flyer that slows down stalls and falls), bank toward the enemy, point the
 	# nose at it without climbing or diving too steeply, and stay well clear of the ground and the ceiling.
 	c.throttle = 0.85
 	# A flyer that strays far from the middle of the map turns back toward it.
-	var steer_yaw := yaw_to
-	# Under orders (follow, hold, flank): head there and circle it, fighting what comes in reach.
-	var goal: Variant = _goal(mech)
-	if goal != null:
-		steer_yaw = wrapf(atan2(-((goal as Vector3).x - origin.x), -((goal as Vector3).z - origin.z)) - mech.rotation.y, -PI, PI)
 	var leash := (minf(grid.half_x(), grid.half_z()) * 0.8) if grid != null else 600.0
 	if Vector2(origin.x, origin.z).length() > leash:
 		steer_yaw = wrapf(atan2(origin.x, origin.z) - mech.rotation.y, -PI, PI)
@@ -975,6 +1149,25 @@ func _fly(mech: Mech, c: MechControls, delta: float) -> void:
 		# Stalled on or just off the ground: it can't climb out of that, and pulling up stops it landing.
 		# Let it settle onto its feet, so it can take off again.
 		c.vertical = 0.0
+	return pitch_goal
+
+
+func _fly(mech: Mech, c: MechControls, delta: float) -> void:
+	var origin := mech.global_position
+	var weapon := _main_weapon(mech)
+	var point := _aim_point(mech, weapon)
+	var to := point - origin
+	var flat := Vector2(to.x, to.z)
+	var distance := flat.length()
+	var yaw_to := wrapf(atan2(-to.x, -to.z) - mech.rotation.y, -PI, PI)
+	var pitch_goal := atan2(to.y, maxf(distance, 0.1))
+
+	# Under orders (follow, hold, flank): head there and circle it, fighting what comes in reach.
+	var steer_yaw := yaw_to
+	var goal: Variant = _goal(mech)
+	if goal != null:
+		steer_yaw = wrapf(atan2(-((goal as Vector3).x - origin.x), -((goal as Vector3).z - origin.z)) - mech.rotation.y, -PI, PI)
+	pitch_goal = _fly_body(mech, c, steer_yaw, pitch_goal)
 
 	# The guns follow the head, which can look away from the nose.
 	var twist := deg_to_rad(float(mech.def["base"]["twist_limit_deg"]))
@@ -982,7 +1175,7 @@ func _fly(mech: Mech, c: MechControls, delta: float) -> void:
 	var wanted_pitch := pitch_goal - mech.rotation.x + _noise.y
 	_swing_aim(mech, c, wanted_yaw, wanted_pitch, delta)
 	var aimed := absf(wrapf(mech.aim_yaw - wanted_yaw, -PI, PI)) < HEAD_TOLERANCE and absf(mech.aim_pitch - wanted_pitch) < HEAD_TOLERANCE
-	var clear := _line_clear(mech, point)
+	var clear := _in_sight() and _line_clear(mech, point)
 	_seen_for = _seen_for + delta if clear else 0.0
 	var ready := _seen_for >= float(level["reaction"])
 	for weapon_state: WeaponState in mech.weapons:
@@ -1000,5 +1193,5 @@ func _fly(mech: Mech, c: MechControls, delta: float) -> void:
 			continue
 		if _charging(weapon_state, aimed) and ready and distance < float(weapon_state.def.get("range", 0.0)) * float(level["fire_range"]):
 			_press(c, weapon_state)  # part-cocked: keep holding through a wobble in the aim
-		elif ready and aimed and distance < float(weapon_state.def.get("range", 0.0)) * float(level["fire_range"]):
+		elif ready and aimed and distance < float(weapon_state.def.get("range", 0.0)) * float(level["fire_range"]) and not Guidance.wants_lock(mech, weapon_state.def, _target):
 			_pull(c, weapon_state, delta)

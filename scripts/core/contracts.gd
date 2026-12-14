@@ -5,7 +5,7 @@ extends RefCounted
 ## data/career.json ("pilot_ranks", "roles", "contracts", and each team's "profile").
 ##
 ## A team's profile: {"theme", "requires" ({} for any mech, {"mechs": [...]} for those mechs only,
-## or {"gear": [...]} for a pilot carrying one of those guns or equipment), "need" (a role id, or
+## or {"gear": [...]} for a pilot carrying one of those gun types, weapons or equipment), "need" (a role id, or
 ## "any"), "base_cut", "services"}. The services a contract carries:
 ##   repair_share     the share of every repair the team pays (0 to 1)
 ##   parts_discount   off part upgrades: {"all": 0.15} or by track, {"armour": 0.3}
@@ -16,7 +16,7 @@ extends RefCounted
 ##   scouting         true: the opponent's guns and gear are shown before each match
 ##   tuning           free stat changes on your mech and your teammates' ({"speed_mult": 0.05})
 ##   fame             pilot rank points are multiplied by this
-##   tactics          true: a tactics coach, so you can give your teammates orders
+##   tactics          true: a tactics coach: orders for your teammates before a match, and they refuse half as often during it
 
 const SERVICE_KEYS: Array[String] = ["repair_share", "parts_discount", "win_bonus", "salvage", "insurance", "teammates", "scouting", "tuning", "fame", "tactics"]
 
@@ -79,7 +79,11 @@ static func role_of(mech_id: String, loadout: Dictionary) -> String:
 	var score := {own: float(r.get("mech_weight", 1.5))}
 	var pieces := [["weapon", "primary"], ["weapon", "secondary"], ["equipment", "equipment"], ["perk", "perk"]]
 	for piece: Array in pieces:
-		var role := str(tags.get(piece[0], {}).get(str(loadout.get(piece[1], "none")), ""))
+		var id := str(loadout.get(piece[1], "none"))
+		var role := str(tags.get(piece[0], {}).get(id, ""))
+		# A gun's role goes by its type.
+		if piece[0] == "weapon" and Guns.type_of(id) != "":
+			role = str(tags.get("gun", {}).get(Guns.type_of(id), ""))
 		if role != "":
 			score[role] = float(score.get(role, 0.0)) + 1.0
 	var best := own
@@ -104,7 +108,7 @@ static func meets(team: Dictionary, mech_id: String, loadout: Dictionary) -> boo
 		var carried := [loadout.get("primary", ""), loadout.get("secondary", ""), loadout.get("equipment", "")]
 		var any := false
 		for id in requires["gear"]:
-			any = any or carried.has(id)
+			any = any or carried.has(id) or carried.any(func(c: String) -> bool: return Guns.type_of(c) == id)
 		if not any:
 			return false
 	return true
@@ -126,6 +130,8 @@ static func requirement_text(team: Dictionary) -> String:
 			var entry := GameData.get_entry("weapons", str(id))
 			if entry.is_empty():
 				entry = GameData.get_entry("equipment", str(id))
+			if not Guns.type(str(id)).is_empty():
+				entry = Guns.type(str(id))
 			names.append(str(entry.get("name", id)))
 		return "Must carry a " + " or ".join(names)
 	return "Any mech"
@@ -190,7 +196,7 @@ static func describe(services: Dictionary) -> Array[String]:
 			bits.append("%s%d%% %s" % ["+" if float(tuning[key]) > 0 else "", roundi(float(tuning[key]) * 100.0), names.get(key, key)])
 		lines.append("Mechanic tuning: %s for the whole team" % ", ".join(bits))
 	if bool(services.get("tactics", false)):
-		lines.append("Tactics coach: give your teammates orders")
+		lines.append("Tactics coach: pre-match orders, half the refusals")
 	if float(services.get("fame", 1.0)) > 1.0:
 		lines.append("Media team: pilot rank grows %d%% faster" % roundi((float(services["fame"]) - 1.0) * 100.0))
 	return lines
@@ -214,7 +220,10 @@ static func validate() -> Array[String]:
 	var folders := {"mech": "mechs", "weapon": "weapons", "equipment": "equipment", "perk": "perks"}
 	for kind: String in tags:
 		for id: String in tags[kind]:
-			if not folders.has(kind) or GameData.get_entry(folders[kind], id).is_empty():
+			if kind == "gun":
+				if Guns.type(id).is_empty():
+					p.append("career.json: roles.tags.gun has unknown gun type '%s'" % id)
+			elif not folders.has(kind) or GameData.get_entry(folders[kind], id).is_empty():
 				p.append("career.json: roles.tags.%s has unknown '%s'" % [kind, id])
 			if not role_ids.has(str(tags[kind][id])):
 				p.append("career.json: roles.tags.%s.%s has unknown role '%s'" % [kind, id, tags[kind][id]])
@@ -251,7 +260,7 @@ static func validate() -> Array[String]:
 			if GameData.get_entry("mechs", str(mech_id)).is_empty():
 				p.append("career.json: team %s requires unknown mech '%s'" % [id, mech_id])
 		for gear_id in requires.get("gear", []):
-			if GameData.get_entry("weapons", str(gear_id)).is_empty() and GameData.get_entry("equipment", str(gear_id)).is_empty():
+			if Guns.type(str(gear_id)).is_empty() and GameData.get_entry("weapons", str(gear_id)).is_empty() and GameData.get_entry("equipment", str(gear_id)).is_empty():
 				p.append("career.json: team %s requires unknown gear '%s'" % [id, gear_id])
 		var services: Dictionary = prof.get("services", {})
 		for key: String in services:

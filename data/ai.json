@@ -1,9 +1,409 @@
 {
-	"notes": "Computer pilots for practice matches. Each level sets how well a bot aims and how fast it reacts. aim_rate_deg is how fast it can swing its aim, aim_error_deg a random wobble on it, lead how well it aims ahead of a moving target (0 to 1), fire_range is the fraction of a weapon's range it will shoot at, reaction is the pause in seconds before it opens fire on a new target, and dodge is how often (0 to 1) it changes strafe direction.",
+	"notes": "Computer pilots for practice matches. Each level sets how well a bot aims and how fast it reacts. aim_rate_deg is how fast it can swing its aim, aim_error_deg a random wobble on it, lead how well it aims ahead of a moving target (0 to 1), fire_range is the fraction of a weapon's range it will shoot at, reaction is the pause in seconds before it opens fire on a new target, and dodge is how often (0 to 1) it changes strafe direction. Pilots in a match also have a mind (scripts/mech/pilot_mind.gd): `traits` (0 to 100) move those numbers between the levels (a level's pilots centre on its `centre`), `senses` is what they can see and hear (they are never told where the other team is), `styles` are the personalities that decide how they fight, and `radio` is what they say to their team.",
 	"default_level": "normal",
 	"levels": {
-		"easy": {"aim_rate_deg": 60.0, "aim_error_deg": 4.0, "lead": 0.3, "fire_range": 0.7, "reaction": 0.9, "dodge": 0.3},
-		"normal": {"aim_rate_deg": 110.0, "aim_error_deg": 2.0, "lead": 0.7, "fire_range": 0.85, "reaction": 0.45, "dodge": 0.6},
-		"hard": {"aim_rate_deg": 200.0, "aim_error_deg": 0.8, "lead": 1.0, "fire_range": 0.95, "reaction": 0.2, "dodge": 1.0}
+		"easy": {
+			"aim_rate_deg": 60.0,
+			"aim_error_deg": 4.0,
+			"lead": 0.3,
+			"fire_range": 0.7,
+			"reaction": 0.9,
+			"dodge": 0.3
+		},
+		"normal": {
+			"aim_rate_deg": 110.0,
+			"aim_error_deg": 2.0,
+			"lead": 0.7,
+			"fire_range": 0.85,
+			"reaction": 0.45,
+			"dodge": 0.6
+		},
+		"hard": {
+			"aim_rate_deg": 200.0,
+			"aim_error_deg": 0.8,
+			"lead": 1.0,
+			"fire_range": 0.95,
+			"reaction": 0.2,
+			"dodge": 1.0
+		}
+	},
+	"traits": {
+		"centre": {
+			"easy": 25,
+			"normal": 50,
+			"hard": 80
+		},
+		"spread": 12,
+		"list": [
+			{
+				"id": "aim",
+				"name": "Aim",
+				"text": "How steady the guns are, and how well they lead a moving target"
+			},
+			{
+				"id": "reactions",
+				"name": "Reactions",
+				"text": "How fast they swing round and open fire"
+			},
+			{
+				"id": "smarts",
+				"name": "Combat smarts",
+				"text": "Picking targets, using cover and range, changing plan when losing"
+			},
+			{
+				"id": "awareness",
+				"name": "Awareness",
+				"text": "How far and how wide they notice things, by eye and by ear"
+			},
+			{
+				"id": "teamwork",
+				"name": "Teamwork",
+				"text": "How much they talk, and whether they come when called"
+			},
+			{
+				"id": "nerve",
+				"name": "Nerve",
+				"text": "How long they stay in a fight that's going badly"
+			}
+		]
+	},
+	"senses": {
+		"sight_range": [
+			280,
+			560
+		],
+		"view_deg": [
+			100,
+			160
+		],
+		"notice_time": [
+			1.1,
+			0.25
+		],
+		"close_range": 22,
+		"hearing": [
+			0.55,
+			1.0
+		],
+		"memory": [
+			7,
+			22
+		]
+	},
+	"styles": {
+		"charger": {
+			"name": "Charger",
+			"text": "Charges in and fights at point-blank",
+			"range": 0.5,
+			"cover": 0.1,
+			"retreat": 0.12,
+			"flank": 0.15,
+			"stick": 0.1,
+			"search": "rush",
+			"guns": [
+				[
+					"meridian_shotgun",
+					"meridian_smg"
+				],
+				[
+					"magpie_shotgun",
+					"prisma_smg"
+				],
+				[
+					"meridian_shotgun",
+					"hornet_launcher"
+				]
+			]
+		},
+		"anchor": {
+			"name": "Anchor",
+			"text": "Finds cover and makes the other team come to it",
+			"range": 1.1,
+			"cover": 0.9,
+			"retreat": 0.55,
+			"flank": 0.05,
+			"stick": 0.3,
+			"search": "hold",
+			"guns": [
+				[
+					"kestrel_rifle",
+					"hornet_homing"
+				],
+				[
+					"kestrel_rifle",
+					"badger_launcher"
+				],
+				[
+					"kestrel_rifle",
+					"prisma_launcher"
+				]
+			]
+		},
+		"flanker": {
+			"name": "Flanker",
+			"text": "Goes round the side and hits from where you aren't looking",
+			"range": 0.75,
+			"cover": 0.35,
+			"retreat": 0.35,
+			"flank": 0.75,
+			"stick": 0.0,
+			"search": "wide",
+			"guns": [
+				[
+					"prisma_smg",
+					"meridian_shotgun"
+				],
+				[
+					"hornet_rifle",
+					"meridian_smg"
+				]
+			]
+		},
+		"marksman": {
+			"name": "Marksman",
+			"text": "Keeps its distance and picks its shots",
+			"range": 1.7,
+			"cover": 0.7,
+			"retreat": 0.5,
+			"flank": 0.1,
+			"stick": 0.0,
+			"search": "hold",
+			"guns": [
+				[
+					"kestrel_rifle",
+					"hornet_homing"
+				],
+				[
+					"meridian_sniper",
+					"meridian_smg"
+				],
+				[
+					"prisma_sniper",
+					"hornet_rifle"
+				],
+				[
+					"meridian_railgun",
+					"prisma_smg"
+				]
+			]
+		},
+		"scout": {
+			"name": "Scout",
+			"text": "Goes looking, and tells the team what it finds",
+			"range": 1.15,
+			"cover": 0.4,
+			"retreat": 0.5,
+			"flank": 0.3,
+			"stick": 0.0,
+			"search": "roam",
+			"guns": [
+				[
+					"hornet_rifle",
+					"prisma_pistol"
+				],
+				[
+					"prisma_beam",
+					"meridian_smg"
+				]
+			]
+		},
+		"wingman": {
+			"name": "Wingman",
+			"text": "Stays close to a teammate and shoots what they shoot",
+			"range": 0.9,
+			"cover": 0.45,
+			"retreat": 0.35,
+			"flank": 0.1,
+			"stick": 1.0,
+			"search": "stick",
+			"guns": [
+				[
+					"kestrel_rifle",
+					"hornet_homing"
+				],
+				[
+					"kestrel_rifle",
+					"hornet_launcher"
+				],
+				[
+					"meridian_smg",
+					"hornet_launcher"
+				]
+			]
+		}
+	},
+	"personality_styles": {
+		"cocky": "charger",
+		"steady": "wingman",
+		"nervous": "anchor"
+	},
+	"adapt": {
+		"charger": "anchor",
+		"anchor": "flanker",
+		"flanker": "wingman",
+		"marksman": "wingman",
+		"scout": "wingman",
+		"wingman": "charger"
+	},
+	"radio": {
+		"order": [
+			"Copy, {mate}.",
+			"Got it, {mate}.",
+			"On it."
+		],
+		"thanks": [
+			"Any time, {mate}.",
+			"Thanks, {mate}.",
+			"You too, {mate}."
+		],
+		"voice": {
+			"follow": [
+				"On me, everyone.",
+				"Form up on me."
+			],
+			"attack": [
+				"Attack that {enemy}!",
+				"Go for the {enemy}, {place}."
+			],
+			"flank": [
+				"Flank that {enemy}.",
+				"Get round the side of that {enemy}."
+			],
+			"hold": [
+				"Hold here, {place}."
+			],
+			"free": [
+				"Weapons free. Pick your targets."
+			],
+			"spotted": [
+				"{enemy} spotted, {place}!",
+				"I see a {enemy}, {place}."
+			],
+			"help": [
+				"I need help, {place}!"
+			],
+			"thanks": [
+				"Nice work, team.",
+				"Good job, everyone."
+			]
+		},
+		"start": {
+			"charger": [
+				"Straight down the middle. Try to keep up.",
+				"I'm going in.",
+				"First one there gets the first shot."
+			],
+			"anchor": [
+				"Finding something solid to stand behind.",
+				"I'll hold a spot. Bring them to me."
+			],
+			"flanker": [
+				"Going wide. Keep them looking at you.",
+				"I'll come in from the side."
+			],
+			"marksman": [
+				"Hanging back with the long gun.",
+				"Give me a line and I'll take it."
+			],
+			"scout": [
+				"I'll find them. Listen for my calls.",
+				"Going to have a look."
+			],
+			"wingman": [
+				"Right behind you, {mate}.",
+				"Sticking with {mate}."
+			]
+		},
+		"contact": [
+			"{enemy}, {place}.",
+			"Contact! {enemy}, {place}.",
+			"I see a {enemy}, {place}.",
+			"Eyes on a {enemy}, {place}."
+		],
+		"moving": [
+			"{enemy} is heading {way}, {place}.",
+			"That {enemy} is on the move, going {way}.",
+			"{enemy} going {way}, now {place}."
+		],
+		"heard": [
+			"I can hear something, {place}.",
+			"Gunfire, {place}.",
+			"Noise {place}. Could be them."
+		],
+		"hit": [
+			"Taking fire! They're {place}.",
+			"I'm hit! They're {place}.",
+			"Somebody's shooting at me. {enemy}, {place}."
+		],
+		"hurt": [
+			"I'm badly hurt, {place}. Need help!",
+			"Not much left of me. I'm {place}.",
+			"Falling apart here, {place}!"
+		],
+		"cover": [
+			"Getting behind something.",
+			"Taking cover.",
+			"Ducking out for a second."
+		],
+		"flank": [
+			"Going round the side of that {enemy}.",
+			"Swinging round behind the {enemy}."
+		],
+		"clear": [
+			"Nobody here, {place}.",
+			"They've moved on. Nothing {place}."
+		],
+		"coming": [
+			"On my way, {mate}.",
+			"Coming, {mate}. Hold on.",
+			"I'm coming to you, {mate}."
+		],
+		"copy": [
+			"Copy, {mate}.",
+			"Got it, {mate}.",
+			"Heard you on that {enemy}, {mate}."
+		],
+		"kill": [
+			"{enemy} down!",
+			"Got the {enemy}.",
+			"That {enemy} is scrap.",
+			"One less {enemy}."
+		],
+		"mate_down": [
+			"We lost {mate}.",
+			"{mate} is down.",
+			"They got {mate}. Careful."
+		],
+		"last": [
+			"Just me left.",
+			"I'm the last one. Here goes."
+		],
+		"won": [
+			"That's how it's done.",
+			"Good round.",
+			"Nice work, everyone."
+		],
+		"lost_round": [
+			"We'll get the next one.",
+			"That went badly.",
+			"Shake it off."
+		],
+		"adapt": {
+			"charger": [
+				"Enough waiting. I'm charging this time.",
+				"Holding back isn't working. I'm going in."
+			],
+			"anchor": [
+				"Rushing isn't working. I'll dig in this time.",
+				"No more charging. I'm finding cover."
+			],
+			"flanker": [
+				"They know where I sit. Going round the side now."
+			],
+			"wingman": [
+				"I keep getting picked off alone. Staying with {mate}.",
+				"Let's stick together this round."
+			]
+		}
 	}
 }

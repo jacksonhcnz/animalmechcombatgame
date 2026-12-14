@@ -3,13 +3,32 @@ extends RefCounted
 ## Guided rockets. A weapon with a "guidance" block steers its rockets in flight:
 ##   "lock":  lock-on rockets. Keep the aim on an enemy (within `lock_cone_deg`, in sight, closer
 ##            than `lock_range`) for `lock_time` seconds to lock on; rockets fired while locked
-##            chase that enemy. Fired without a lock they fly straight.
+##            chase that enemy. Fired without a lock they fly straight. With a `min_height` the
+##            enemy has to be more than that many metres off the ground: lower ones can't be locked,
+##            and a rocket chasing one that dives under it flies straight on until it climbs again.
 ##   "laser": laser-guided rockets. While one is in flight the launcher shines a laser along the
 ##            aim, and the rocket steers for wherever the laser spot is.
 ## Both turn at most `turn_deg` degrees a second, so a sharp dodge can still shake them off.
 
 ## Seconds after launch before a rocket starts to steer (it clears the launcher first).
 const ARM_TIME := 0.15
+
+
+## Whether an enemy is far enough off the ground for a weapon's guidance to follow it.
+static func high_enough(target: Mech, guidance: Dictionary) -> bool:
+	var height := float(guidance.get("min_height", 0.0))
+	if height <= 0.0:
+		return true
+	if not target.is_inside_tree():
+		return false
+	var from := target.global_position
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * height, Mech.LAYER_WORLD)
+	return target.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+## Whether a pilot should wait for a lock before firing this weapon at `target`.
+static func wants_lock(mech: Mech, weapon_def: Dictionary, target: Mech) -> bool:
+	return kind(weapon_def) == "lock" and not Countermeasures.jammed(target) and high_enough(target, weapon_def["guidance"]) and not (locked(mech) and mech.lock_target == target)
 
 
 static func kind(weapon_def: Dictionary) -> String:
@@ -28,7 +47,7 @@ static func lock_weapon(mech: Mech) -> WeaponState:
 ## one, and is lost when the aim leaves it. Runs where the mech is simulated (server or offline).
 static func update_lock(mech: Mech, delta: float) -> void:
 	var weapon := lock_weapon(mech)
-	# An EMP (special ammo) jams lock-ons while it lasts.
+	# A shock gun jams lock-ons while it lasts.
 	if weapon == null or mech.is_dead() or mech.sniping or mech.emp_left > 0.0:
 		mech.lock_target = null
 		mech.lock_ratio = 0.0
@@ -55,7 +74,7 @@ static func update_lock(mech: Mech, delta: float) -> void:
 		if angle > allowed or angle >= best_angle:
 			continue
 		var query := PhysicsRayQueryParameters3D.create(origin, point, Mech.LAYER_WORLD)
-		if not space.intersect_ray(query).is_empty() or Countermeasures.smoke_blocks(origin, point):
+		if not space.intersect_ray(query).is_empty() or Countermeasures.smoke_blocks(origin, point) or not high_enough(other, settings):
 			continue
 		best = other
 		best_angle = angle

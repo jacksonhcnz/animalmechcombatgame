@@ -12,6 +12,7 @@ var _port := 17890
 
 
 func _initialize() -> void:
+	OldWeapons.use()
 	create_timer(120.0).timeout.connect(func() -> void:
 		printerr("FAIL: host test timed out")
 		quit(1))

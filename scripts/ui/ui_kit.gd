@@ -296,6 +296,8 @@ static func page(parent: Control) -> VBoxContainer:
 	holder.add_child(margin)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The bar's room is kept even when it isn't shown, so showing it doesn't re-wrap the text.
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	scroll.clip_contents = false  # so panels at the edges keep their shadows
 	margin.add_child(scroll)
 	var column := VBoxContainer.new()
@@ -306,8 +308,19 @@ static func page(parent: Control) -> VBoxContainer:
 	# The layout is drawn for a window of at least PAGE_SIZE, and for its content to fit
 	# without scrolling: windows smaller than that (or wider and shorter, like a browser's,
 	# with its bars along the top) shrink it to fit. Very short windows still scroll.
+	#
+	# A new scale changes the page's width, so text can wrap onto more or fewer lines and change the
+	# height it was worked out from. Left alone that can flip back and forth for ever (it crashed the
+	# garage), so the height only comes down for a clear difference, and never twice in a frame.
+	var kept := {"tall": 0.0, "frame": -1}
 	var fit := func() -> void:
 		var tall := maxf(PAGE_SIZE.y, column.get_combined_minimum_size().y + 34.0)
+		var frame := Engine.get_process_frames()
+		if tall < kept["tall"] and (frame == kept["frame"] or kept["tall"] - tall < 60.0):
+			tall = kept["tall"]
+		elif tall != kept["tall"]:
+			kept["tall"] = tall
+			kept["frame"] = frame
 		var factor := minf(1.0, minf(holder.size.x / PAGE_SIZE.x, holder.size.y / tall))
 		factor = maxf(factor, 0.55)
 		margin.scale = Vector2(factor, factor)

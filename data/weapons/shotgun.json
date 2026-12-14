@@ -1,5 +1,5 @@
 {
-	"id": "shotgun",
+	"id": "shotgun", "frame": true,
 	"sound": "flak_shot",
 	"sound_db": -2.0,
 	"name": "Shotgun",

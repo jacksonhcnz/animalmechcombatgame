@@ -62,7 +62,8 @@ func _run() -> void:
 	_fresh()
 	await _events()
 	_fresh()
-	await _ammo()
+	_elements()
+	_old_guns()
 	_fresh()
 	_old_save()
 	_fresh()
@@ -100,7 +101,7 @@ func _start() -> void:
 	var data := Career.current()
 	_check(Career.has_career() and FileAccess.file_exists(_file), "starting one saves it")
 	_check(data["pilot"] == "Vex" and data["mech"] == "velociraptor", "with your name and starter")
-	_check(data["loadout"]["primary"] == "shotgun" and data["loadout"]["secondary"] == "machine_gun" and data["loadout"]["equipment"] == "none", "and its Mk I loadout: %s" % data["loadout"])
+	_check(data["loadout"]["primary"] == "meridian_shotgun" and data["loadout"]["secondary"] == "meridian_smg" and data["loadout"]["equipment"] == "none", "and its Mk I loadout: %s" % data["loadout"])
 	_check(int(data["credits"]) == 0, "no credits yet")
 	_check(int(data["contract"]["seasons_left"]) == 3 and float(data["contract"]["team_cut"]) == 0.4, "signed to the rookie contract")
 	_check(Career.my_team()["name"] == "Cinder Valley Mechworks", "with Cinder Valley Mechworks")
@@ -181,32 +182,39 @@ func _seasons() -> void:
 
 func _shop() -> void:
 	Career.start("Vex", "pterodactyl", 3)
-	_check(Career.owns("weapon", "machine_gun") and not Career.owns("weapon", "shotgun") and Career.owns("equipment", "none"), "your starter's gear is yours: the pterodactyl's machine guns")
+	_check(Career.guns().size() == 2 and Career.gun_in("primary")["type"] == "smg" and Career.gun_in("secondary")["type"] == "smg" and Career.owns("equipment", "none"), "your starter's gear is yours: the pterodactyl's two SMGs")
 	var items := Career.shop_items()
 	_check(items.size() == (Career.table()["shop"]["items"] as Array).size(), "the shop lists everything it sells")
 	var by_id := {}
 	for item: Dictionary in items:
 		by_id["%s/%s" % [item["kind"], item["id"]]] = item
-	_check(by_id["weapon/autocannon"]["unlocked"] and not by_id["weapon/aa_gun"]["unlocked"], "Scrap League gear is for sale; Regional Circuit gear is locked")
-	_check(by_id["weapon/machine_gun"]["owned"] and by_id["weapon/machine_gun"]["equipped"], "it knows what you own and carry")
-	_check(not by_id["equipment/sniper_rifle"]["usable"] and by_id["equipment/air_bomb"]["usable"], "and what your mech can't use (the raptor's rifle)")
-	_check(Career.buy("weapon", "autocannon") == "You need 2500 more CR.", "no credits, no sale")
+	_check(by_id["equipment/smoke_screen"]["unlocked"] and not by_id["equipment/booster"]["unlocked"], "Scrap League gear is for sale; Regional Circuit gear is locked")
+	_check(items.filter(func(i: Dictionary) -> bool: return i["kind"] == "weapon").map(func(i: Dictionary) -> String: return i["id"]) == ["side_blades", "energy_shield"], "the only weapons on the shelf are blades and the shield: guns come from the gun market")
+	_check(by_id["equipment/air_bomb"]["usable"], "and what your mech can use")
+	_check(Career.buy("equipment", "smoke_screen") == "You need 1500 more CR.", "no credits, no sale")
 	Career.current()["credits"] = 4000
-	_check(Career.buy("weapon", "aa_gun") == "Unlocks in the Regional Circuit.", "locked gear can't be bought yet")
-	_check(Career.buy("weapon", "machine_gun") == "You already own it.", "nor what you already own")
-	_check(Career.buy("weapon", "autocannon") == "" and int(Career.current()["credits"]) == 1500 and Career.owns("weapon", "autocannon") and int(Career.current()["spent"]) == 2500, "buying takes the price and the gun is yours")
+	_check(Career.buy("equipment", "booster") == "Unlocks in the Regional Circuit.", "locked gear can't be bought yet")
+	_check(Career.buy("equipment", "smoke_screen") == "" and int(Career.current()["credits"]) == 2500 and Career.owns("equipment", "smoke_screen") and int(Career.current()["spent"]) == 1500, "buying takes the price and it's yours")
+	_check(Career.buy("equipment", "smoke_screen") == "You already own it.", "once")
 	Career.reset()
-	_check(Career.owns("weapon", "autocannon") and int(Career.current()["credits"]) == 1500, "and it's saved")
-	_check(Career.set_loadout({"primary": "autocannon", "secondary": "shotgun", "equipment": "none", "perk": "none"}).begins_with("You don't own"), "you can only fit gear you own")
-	_check(Career.set_loadout({"primary": "autocannon", "secondary": "machine_gun", "equipment": "none", "perk": "none"}) == "" and Career.current()["loadout"]["primary"] == "autocannon", "fitting the autocannon")
-	_check(Career.sell("weapon", "autocannon") == "Take it off your mech first.", "what's on your mech can't be sold")
-	Career.current()["credits"] = 50000
-	Career.current()["owned"]["weapon"].append("ion_cannon")
-	_check(Career.set_loadout({"primary": "ion_cannon", "secondary": "ion_cannon", "equipment": "none", "perk": "none"}) == "" and Career.current()["loadout"]["secondary"] == "ion_cannon", "a two-slot gun fills both gun slots")
-	Career.set_loadout({"primary": "machine_gun", "secondary": "machine_gun", "equipment": "none", "perk": "none"})
+	_check(Career.owns("equipment", "smoke_screen") and int(Career.current()["credits"]) == 2500, "and it's saved")
+	var kit: Dictionary = (Career.current()["loadout"] as Dictionary).duplicate()
+	kit["primary"] = "side_blades"
+	_check(Career.set_loadout(kit).begins_with("You don't own"), "you can only fit gear you own")
+	kit["primary"] = "kestrel_rifle"
+	_check(Career.set_loadout(kit) != "", "a factory gun isn't yours to pick in story mode")
+	kit["primary"] = "meridian_smg"
+	kit["equipment"] = "smoke_screen"
+	_check(Career.set_loadout(kit) == "" and Career.current()["loadout"]["equipment"] == "smoke_screen" and not Career.gun_in("primary").is_empty(), "fitting the smoke screen keeps your guns")
+	_check(Career.sell("equipment", "smoke_screen") == "Take it off your mech first.", "what's on your mech can't be sold")
+	Career.current()["owned"]["weapon"].append("side_blades")
+	kit["primary"] = "side_blades"
+	kit["equipment"] = "none"
+	_check(Career.set_loadout(kit) == "" and Career.gun_in("primary").is_empty() and not Career.gun_in("secondary").is_empty(), "blades take a gun's place in a slot")
+	_check(Career.guns().size() == 2, "and the gun goes back in the locker")
 	var before := int(Career.current()["credits"])
-	_check(Career.sell("weapon", "autocannon") == "" and int(Career.current()["credits"]) == before + 1250 and not Career.owns("weapon", "autocannon"), "selling gives back half the price")
-	_check(Career.sell("weapon", "autocannon") == "You don't own it.", "and it's gone")
+	_check(Career.sell("equipment", "smoke_screen") == "" and int(Career.current()["credits"]) == before + 750 and not Career.owns("equipment", "smoke_screen"), "selling gives back half the price")
+	_check(Career.sell("equipment", "smoke_screen") == "You don't own it.", "and it's gone")
 	Career.retire()
 
 
@@ -217,7 +225,7 @@ func _leagues() -> void:
 	_check(Career.outcome_for(1) == "up" and Career.outcome_for(2) == "up" and Career.outcome_for(3) == "stay" and Career.outcome_for(7) == "stay" and Career.outcome_for(8) == "stay", "in the Scrap League the top two go up and nobody goes down")
 	var regional_gun := {}
 	for item: Dictionary in Career.shop_items():
-		if item["id"] == "aa_gun":
+		if item["id"] == "booster":
 			regional_gun = item
 	_check(not regional_gun["unlocked"], "Regional Circuit gear is locked in the Scrap League")
 	while not Career.season_over():
@@ -231,7 +239,7 @@ func _leagues() -> void:
 	var roster := Career.match_roster(Career.next_fixture())
 	_check(roster[0]["loadout"]["equipment"] == "armor_plating" and Career.teammate_level() == "normal" and roster[0]["level"] == Career.mate_level(Career.teammates()[0]), "your teammates are kitted out for the league, at their own skill")
 	for item: Dictionary in Career.shop_items():
-		if item["id"] == "aa_gun":
+		if item["id"] == "booster":
 			regional_gun = item
 	_check(regional_gun["unlocked"], "and the shop sells the Regional Circuit's gear")
 	_check(Career.outcome_for(7) == "down" and Career.outcome_for(8) == "down" and Career.outcome_for(6) == "stay", "here the bottom two go down")
@@ -308,7 +316,7 @@ func _repairs() -> void:
 	_check(Career.repair("leg_fl").begins_with("You need"), "ordinary repairs need the credits")
 	_check(Career.repair("torso") == "" and int(Career.current()["credits"]) == -125 and Career.can_play(), "but a destroyed part is fixed on the team's credit: you owe 125 CR")
 	_check(Career.condition_of("torso") == 1.0, "and it's back to 100%")
-	_check(Career.buy("weapon", "autocannon").begins_with("You need"), "in debt, the shop waits")
+	_check(Career.buy("equipment", "smoke_screen").begins_with("You need"), "in debt, the shop waits")
 	Career.record_result(true, [3, 0], 2, 0, false, {"pod_l": 0.0})
 	_check(int(Career.current()["credits"]) == -125 + 600, "the next prize pays the debt off first")
 	var replace_price := int(Career.repair_cost("pod_l")["replace"])
@@ -396,11 +404,11 @@ func _part_upgrades() -> void:
 func _contracts() -> void:
 	# Pilot rank, roles and fit.
 	_check(Contracts.rank_for(0)["name"] == "Rookie" and Contracts.rank_for(60)["name"] == "Veteran" and Contracts.rank_for(500)["next"] == "", "pilot ranks: Rookie, Veteran at 60 points, Legend at the top")
-	_check(Contracts.role_of("lion", {"primary": "machine_gun", "secondary": "shotgun"}) == "tank", "a starter Lion reads as a Tank")
-	_check(Contracts.role_of("velociraptor", {"primary": "shotgun", "secondary": "machine_gun"}) == "striker", "a starter Raptor as a Striker")
-	_check(Contracts.role_of("pterodactyl", {"primary": "machine_gun", "secondary": "machine_gun"}) == "air", "a Pterodactyl as Air")
-	_check(Contracts.role_of("lion", {"primary": "sniper_cannon", "secondary": "machine_gun", "equipment": "targeting_computer"}) == "marksman", "a Lion with a sniper cannon and targeting computer as a Marksman")
-	var lion_kit := {"primary": "machine_gun", "secondary": "shotgun"}
+	_check(Contracts.role_of("lion", {"primary": "meridian_smg", "secondary": "meridian_shotgun"}) == "tank", "a starter Lion reads as a Tank")
+	_check(Contracts.role_of("velociraptor", {"primary": "meridian_shotgun", "secondary": "meridian_smg"}) == "striker", "a starter Raptor as a Striker")
+	_check(Contracts.role_of("pterodactyl", {"primary": "meridian_smg", "secondary": "meridian_smg"}) == "air", "a Pterodactyl as Air")
+	_check(Contracts.role_of("lion", {"primary": "meridian_sniper", "secondary": "meridian_smg", "equipment": "targeting_computer"}) == "marksman", "a Lion with a sniper rifle and targeting computer as a Marksman")
+	var lion_kit := {"primary": "meridian_smg", "secondary": "meridian_shotgun"}
 	_check(Contracts.fit(Career.team("ironhide"), "lion", lion_kit) == "perfect", "a Lion Tank is a perfect fit for Ironhide Works")
 	_check(Contracts.fit(Career.team("mesa_wardens"), "lion", lion_kit) == "partial", "a partial fit for Mesa Wardens (any mech, needs Support)")
 	_check(Contracts.fit(Career.team("skyline"), "lion", lion_kit) == "none", "and no fit for Skyline Cartel (Pterodactyls, Air)")
@@ -604,20 +612,19 @@ func _step6_rest() -> void:
 	for i in 300:
 		rng.seed = i
 		var extra := Career._make_extra("ironhide", "scrap", rng)
-		if extra.get("kind", "") == "sponsor" and ["machine_gun", "shotgun"].has(extra["weapon"]):
-			continue
 		found[str(extra.get("kind", ""))] = extra
 	_check(found.has("sponsor") and found.has("image") and found.has("no_trade") and found.has(""), "offers sometimes carry a sponsor, image or no-trade clause")
 	var sponsor: Dictionary = found["sponsor"]
-	_check(Loadout.options("primary", "lion").has(sponsor["weapon"]) and Career.league_rank(str(Career.shop_entry("weapon", str(sponsor["weapon"]))["league"])) == 0 and int(sponsor["bonus"]) == 200, "a sponsor's gun fits your mech and league, and pays 200 CR a match in the Scrap League")
+	_check(Guns.valid(sponsor["gun"]) and sponsor["gun"]["rarity"] != "common" and int(sponsor["bonus"]) == 200, "a sponsor's gun is uncommon or better, and pays 200 CR a match in the Scrap League")
 	_check(found["image"]["team"] != "ironhide" and Career.league_of(str(found["image"]["team"])) == "scrap", "an image clause names another team in the league")
 	# Signing a sponsor deal hands over the gun; carrying it pays.
 	Career.current()["offers"] = [{"team": Career.my_team_id(), "league": "scrap", "seasons": 3, "team_cut": 0.4, "signing_bonus": 0, "services": {"repair_share": 0.5}, "fit": "perfect", "loyal": false, "clause": {}, "extra": sponsor}]
 	Career.current()["contract"]["seasons_left"] = 0
-	_check(Career.sign(0) == "" and Career.owns("weapon", str(sponsor["weapon"])), "the sponsor hands over its %s" % sponsor["weapon"])
+	_check(Career.sign(0) == "" and not Career.gun(str(sponsor["gun"]["uid"])).is_empty(), "the sponsor hands over its %s" % Guns.gun_name(sponsor["gun"]))
 	var result := Career.record_result(true, [3, 0], 0, 0)
 	_check(result.get("sponsor_missed", false) and Career.trust() == 45, "leaving it at home upsets the team (-5 trust)")
-	Career.set_loadout({"primary": sponsor["weapon"], "secondary": "shotgun", "equipment": "none", "perk": "none"})
+	_check(Career.sell_gun(sponsor["gun"]["uid"]).contains("sponsor"), "it can't be sold")
+	_check(Career.fit_gun(sponsor["gun"]["uid"], "primary") == "", "fitting it")
 	result = Career.record_result(true, [3, 0], 0, 0)
 	_check(int(result.get("sponsor_bonus", 0)) == 200 and int(result["paid"]) == 800, "carrying it pays the sponsor's bonus")
 	# The image clause.
@@ -717,7 +724,7 @@ func _teammates() -> void:
 	_check(crew.size() == 2 and crew[0]["personality"] == "steady" and crew[1]["personality"] == "nervous", "Rook is a steady veteran, Pip a nervous rookie")
 	_check(Career.mate_level(crew[0]) == "normal" and Career.mate_level(crew[1]) == "easy", "the rookie flies a level below the team")
 	var roster := Career.match_roster(Career.next_fixture())
-	_check(roster[1]["level"] == "easy" and roster[0]["careful"] and roster[0]["order"] == "", "and so in a match; no orders without a tactics coach")
+	_check(roster[1]["level"] == "easy" and roster[0]["careful"] and roster[0]["order"] == "", "and so in a match; no orders before the match without a tactics coach")
 	crew[0]["personality"] = "cocky"
 	_check(not Career.match_roster(Career.next_fixture())[0]["careful"], "a cocky ace doesn't hold back")
 	crew[0]["personality"] = "steady"
@@ -748,7 +755,9 @@ func _teammates() -> void:
 	roster = Career.match_roster(fixture)
 	_check(roster[2]["name"] == "Rook Hale" and Career.former_on(str(fixture["opponent"]))["name"] == "Rook Hale", "a former teammate flies against you")
 	# Orders.
+	var uncoached := Career.refuse_chance("nervous", "flank", 0)
 	Career.current()["contract"]["services"]["tactics"] = true
+	_check(uncoached > 0.0 and is_equal_approx(Career.refuse_chance("nervous", "flank", 0), uncoached * 0.5), "a tactics coach halves the refusals")
 	_check(Career.has_tactics() and Career.order_for(str(crew[0]["name"])) == "support", "with a tactics coach your teammates support you by default")
 	Career.set_order(str(crew[0]["name"]), "follow")
 	Career.set_order(str(crew[0]["name"]), "nonsense")
@@ -884,12 +893,12 @@ func _events() -> void:
 	_check(Career.service("repair_share", 0.0) == 0.5, "until the next match")
 	# The black market.
 	Career.current()["event"] = Career._make_event("black_market", rng)
-	var gun := str(Career.event()["weapon"])
-	_check(Career.league_rank(str(Career.shop_entry("weapon", gun)["league"])) >= 1 and not Career.owns("weapon", gun), "a dealer offers a gun from a league up: %s" % gun)
+	var gun: Dictionary = Career.event()["gun"]
+	_check(Guns.valid(gun) and Guns.rarity_rank(str(gun["rarity"])) >= Guns.rarity_rank("rare") and Career.gun(str(gun["uid"])).is_empty(), "a dealer offers a rare gun from a league up: %s" % Guns.gun_name(gun))
 	Career.current()["credits"] = 50000
 	trust = Career.trust()
 	Career.answer_event("buy")
-	_check(Career.owns("weapon", gun) and Career.usable("weapon", gun) and Career.sell("weapon", gun) == "That can't be sold." and Career.trust() == trust - 10, "bought: yours to use, not to sell, and the team isn't pleased")
+	_check(not Career.gun(str(gun["uid"])).is_empty() and Career.sell_gun(str(gun["uid"])) != "" and Career.trust() == trust - 10, "bought: yours to use, not to sell, and the team isn't pleased")
 	# Weather and the press.
 	Career.current()["event"] = Career._make_event("weather", rng)
 	_check(["night", "fog"].has(str(Career.week().get("weather", ""))) and Career.event_choices().is_empty(), "the weather for the next match is news, nothing to choose")
@@ -966,33 +975,17 @@ func _events() -> void:
 	Career.retire()
 
 
-func _ammo() -> void:
-	var mg := GameData.get_entry("weapons", "machine_gun")
-	var tracer := SpecialAmmo.load_into(mg, "tracer")
-	_check(is_equal_approx(float(tracer["spread_deg"]), float(mg["spread_deg"]) * 0.8) and tracer["tracer_color"] == "#ffffff" and mg["tracer_color"] != "#ffffff", "tracer: tighter spread, white tracers (the gun's data unchanged)")
-	var ac := SpecialAmmo.load_into(GameData.get_entry("weapons", "autocannon"), "he")
-	_check(float(ac["projectile"]["splash_radius"]) == 3.0 and is_equal_approx(float(ac["damage"]), 9.0 * 0.8), "high-explosive in an autocannon: a small blast, less direct damage")
-	var gl := SpecialAmmo.load_into(GameData.get_entry("weapons", "grenade_launcher"), "he")
-	_check(is_equal_approx(float(gl["projectile"]["splash_radius"]), 7.0 * 1.3), "and a wider one from a grenade launcher")
-	var aa := SpecialAmmo.load_into(GameData.get_entry("weapons", "aa_gun"), "flak")
-	_check(float(aa["projectile"]["proximity"]) == 5.0 and aa["projectile"]["proximity_air"], "flak: a proximity fuse for flyers")
-	_check(is_equal_approx(float(SpecialAmmo.load_into(GameData.get_entry("weapons", "lockon_rockets"), "smart")["guidance"]["turn_deg"]), 110.0 * 1.6) and is_equal_approx(float(SpecialAmmo.load_into(GameData.get_entry("weapons", "rocket_pod"), "smart")["spread_deg"]), float(GameData.get_entry("weapons", "rocket_pod")["spread_deg"]) * 0.5), "smart rockets turn harder, or fly straighter")
-	_check(not SpecialAmmo.fits("flak", "shotgun") and SpecialAmmo.load_into(GameData.get_entry("weapons", "shotgun"), "flak").get("ammo_type", "") == "", "ammo that doesn't fit a gun isn't loaded")
+## What the gun elements do to a mech: fire, and the shock that drains a flyer's boost.
+func _elements() -> void:
 	var rules := Ruleset.load_id("practice_match")
-	var lion := Mech.create("lion", rules, {"primary": "machine_gun", "secondary": "shotgun"}, "", {"ammo": {"primary": "incendiary", "secondary": "incendiary"}})
-	var mounts := {}
-	for weapon in lion.weapons:
-		mounts[weapon.slot()] = weapon.def
-	_check(float(mounts["primary"].get("burn_time", 0.0)) == 3.0 and float(mounts["secondary"].get("burn_time", 0.0)) == 3.0, "a mech carries its ammo into the match")
-	_check(is_equal_approx(SpecialAmmo.pierce(lion, 10.0), 10.0 * 1.1 * sqrt(lion.damage.armor())), "armour-piercing hits harder against armour")
-	# Fire and EMP.
+	var lion := Mech.create("lion", rules)
 	var target := Mech.create("lion", rules)
 	root.add_child(target)
 	target.global_position = Vector3(6000, 0, 6000)
 	target.team = 2
-	target.ignite("torso", 10.0, 3.0, lion, "machine_gun")
+	target.ignite("torso", 10.0, 3.0, lion, "prisma_smg")
 	target._tick_ammo_effects(0.1)
-	_check(target.damage.part_ratio("torso") < 1.0 and target.burns.has("torso"), "an incendiary hit sets the part burning")
+	_check(target.damage.part_ratio("torso") < 1.0 and target.burns.has("torso"), "a fire hit sets the part burning")
 	for i in 40:
 		target._tick_ammo_effects(0.1)
 	_check(not target.burns.has("torso"), "until it burns out")
@@ -1000,53 +993,41 @@ func _ammo() -> void:
 	root.add_child(flyer)
 	flyer.team = 2
 	flyer.emp(3.0, lion)
-	_check(flyer.boost_left == 0.0 and flyer.emp_left == 3.0, "an EMP drains the boost")
+	_check(flyer.boost_left == 0.0 and flyer.emp_left == 3.0, "a shock hit drains the boost")
 	flyer.lock_target = target
 	Guidance.update_lock(flyer, 0.1)
 	_check(flyer.lock_target == null, "and jams lock-ons")
-	var shot := Projectile.new()
-	shot.proximity = 5.0
-	shot.proximity_air = true
-	shot.shooter = lion
-	root.add_child(shot)
-	_check(not shot._enemy_near(target.global_position + Vector3.UP * 2.0), "flak ignores mechs on the ground")
-	for n in [shot, target, flyer, lion]:
+	for n in [target, flyer, lion]:
 		n.free()
-	# Supply and cost in a career.
-	Career.start("Vex", "lion", 99)
-	_check(Career.ammo_supplied("standard") and not Career.ammo_supplied("tracer") and Career.ammo_price("tracer") == 150, "the Scrap League's teams supply standard rounds only; tracer is 150 CR a match")
-	var options := Career.ammo_options("primary")
-	_check(options.size() == 4 and options[0]["id"] == "standard", "the machine gun takes standard, tracer, armour-piercing or incendiary")
-	_check(Career.set_ammo("primary", "flak") != "" and Career.set_ammo("primary", "tracer") == "" and Career.ammo_choice() == {"primary": "tracer"}, "load tracer (flak doesn't fit)")
-	_check(Career.mech_upgrades()["ammo"] == {"primary": "tracer"}, "it goes into the match")
-	var result := Career.record_result(true, [3, 0], 0, 0)
-	_check(int(result["ammo_cost"]) == 150 and int(result["paid"]) == 450, "and it's paid for: 150 CR")
-	Career.place_in("regional")
-	_check(Career.ammo_supplied("tracer") and Career.ammo_price("tracer") == 0 and Career.ammo_price("ap") == 750, "a Regional Circuit team supplies tracer; armour-piercing costs 750 CR there")
-	Career.set_loadout({"primary": "autocannon", "secondary": "shotgun", "equipment": "none", "perk": "none"}) if Career.owns("weapon", "autocannon") else null
-	Career.current()["owned"]["weapon"].append("autocannon")
-	Career.set_loadout({"primary": "autocannon", "secondary": "shotgun", "equipment": "none", "perk": "none"})
-	Career.set_ammo("secondary", "incendiary")
-	Career.current()["loadout"]["secondary"] = "machine_gun"
-	_check(Career.ammo_for("secondary") == "incendiary", "ammo stays with a gun that takes it")
-	Career.current()["loadout"]["secondary"] = "rocket_pod"
-	_check(Career.ammo_for("secondary") == "standard", "and drops back to standard for one that doesn't")
-	_check(Career.league_ammo({"primary": "autocannon", "secondary": "grenade_launcher"}) == {"primary": "tracer", "secondary": "he"} and Career.league_ammo({"primary": "shotgun"}).is_empty(), "the Regional Circuit's computer teams load tracer and high-explosive where they fit")
-	var roster := Career.match_roster(Career.next_fixture())
-	_check(roster[3]["upgrades"].has("ammo"), "and take it into the match")
-	# The garage.
-	var hub: CareerHub = load("res://scenes/career_hub.tscn").instantiate()
-	root.add_child(hub)
-	await process_frame
-	await process_frame
-	hub._loadout_open = true
-	hub.render()
-	await process_frame
-	await process_frame
-	var pick := hub.find_child("Ammo_primary", true, false) as OptionButton
-	_check(pick != null and pick.item_count == 5, "the loadout page offers ammo for the autocannon (standard, tracer, high-explosive, armour-piercing, flak)")
-	hub.queue_free()
-	await process_frame
+
+
+## A career from before the standard guns went: each becomes a generated gun of its own.
+func _old_guns() -> void:
+	Career.start("Vex", "lion", 7)
+	var data := Career.current().duplicate(true)
+	for key in ["guns", "gun_slots"]:
+		data.erase(key)
+	data["ammo"] = {"primary": "tracer"}
+	data["owned"]["weapon"] = ["machine_gun", "autocannon", "grenade_launcher", "side_blades"]
+	data["owned"]["equipment"] = ["none", "flares"]
+	data["loadout"] = {"primary": "autocannon", "secondary": "autocannon", "equipment": "flares", "perk": "none"}
+	data["contract"]["extra"] = {"kind": "sponsor", "sponsor": "Torque Fuel", "weapon": "booster", "bonus": 100}
+	var credits := int(data["credits"])
+	var file := FileAccess.open(_file, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	Career.reset()
+	var now := Career.current()
+	var types: Array = Career.guns().map(func(g: Dictionary) -> String: return g["type"])
+	types.sort()
+	_check(types == ["launcher", "rifle", "rifle", "smg"], "an old career's standard guns become generated ones of the same sort: %s" % [types])
+	_check(now["owned"]["weapon"] == ["side_blades"] and not now.has("ammo"), "blades stay, special ammo goes")
+	_check(str(Career.gun_in("primary").get("type", "")) == "rifle" and str(Career.gun_in("secondary").get("type", "")) == "rifle" and Career.gun_in("primary")["uid"] != Career.gun_in("secondary")["uid"], "a gun of its own in each slot")
+	_check(now["loadout"]["equipment"] == "flares" and int(now["credits"]) == credits, "flares stay")
+	_check((now["contract"]["extra"] as Dictionary).is_empty(), "a sponsor's old gun goes")
+	Career.save()
+	Career.reset()
+	_check(Career.guns().size() == 4, "once only")
 	Career.retire()
 
 
@@ -1090,6 +1071,9 @@ func _old_save() -> void:
 	Career.start("Vex", "lion", 4)
 	var data := Career.current().duplicate(true)
 	data.erase("owned")
+	data.erase("guns")
+	data.erase("gun_slots")
+	data["loadout"] = {"primary": "machine_gun", "secondary": "shotgun", "equipment": "none", "perk": "none"}
 	data.erase("spent")
 	data.erase("rosters")
 	data.erase("joined")
@@ -1102,7 +1086,7 @@ func _old_save() -> void:
 	file.store_string(JSON.stringify(data))
 	file.close()
 	Career.reset()
-	_check(Career.owns("weapon", "machine_gun") and Career.owns("weapon", "shotgun") and int(Career.current()["spent"]) == 0, "a 0.27 career loads, owning its mech's gear")
+	_check(Career.guns().size() == 2 and int(Career.current()["spent"]) == 0, "a 0.27 career loads, owning its mech's gear")
 	_check(Career.upgrade_levels().is_empty() and Career.buy_upgrade("servos").begins_with("You need"), "on stock parts")
 	_check(Career.current()["contract"]["services"] == {"repair_share": 0.5} and Career.rank()["points"] == 0 and Career.service("repair_share", 0.0) == 0.5, "with the rookie contract's services, as a Rookie")
 	_check((Career.rosters()["scrap"] as Array).has(Career.my_team_id()) and (Career.rosters()["scrap"] as Array).size() == 8, "and gets the league line-ups, with your team in its league")
@@ -1271,11 +1255,11 @@ func _hub() -> void:
 	(hub.find_child("OpenShop", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
-	_check(hub._title.text == "Shop" and hub.find_child("Buy_weapon_autocannon", true, false) != null, "the garage opens the shop")
-	(hub.find_child("Buy_weapon_autocannon", true, false) as Button).pressed.emit()
+	_check(hub._title.text == "Shop" and hub.find_child("Buy_equipment_smoke_screen", true, false) != null, "the garage opens the shop")
+	(hub.find_child("Buy_equipment_smoke_screen", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
-	_check(Career.owns("weapon", "autocannon") and hub.find_child("Sell_weapon_autocannon", true, false) != null and "Bought" in (hub.find_child("Notice", true, false) as Label).text, "buying there: the card turns to Sell")
+	_check(Career.owns("equipment", "smoke_screen") and hub.find_child("Sell_equipment_smoke_screen", true, false) != null and "Bought" in (hub.find_child("Notice", true, false) as Label).text, "buying there: the card turns to Sell")
 	(hub.find_child("CloseShop", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
@@ -1283,12 +1267,12 @@ func _hub() -> void:
 	await process_frame
 	await process_frame
 	var page := hub.find_child("StoryLoadout", true, false) as StoryLoadout
-	var bought := page.inventory("weapon").filter(func(e: Dictionary) -> bool: return e["id"] == "autocannon" and (e["gun"] as Dictionary).is_empty())
-	_check(hub._title.text == "Loadout" and bought.size() == 1, "the loadout page has a card for the autocannon")
-	page.fit(bought[0], "primary")
+	var bought := page.inventory("equipment").filter(func(e: Dictionary) -> bool: return e["id"] == "smoke_screen" and (e["gun"] as Dictionary).is_empty())
+	_check(hub._title.text == "Loadout" and bought.size() == 1, "the loadout page has a card for the smoke screen")
+	page.fit(bought[0], "equipment")
 	await process_frame
 	await process_frame
-	_check(Career.current()["loadout"]["primary"] == "autocannon", "and fitting it puts it on your mech")
+	_check(Career.current()["loadout"]["equipment"] == "smoke_screen", "and fitting it puts it on your mech")
 	(hub.find_child("CloseLoadout", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame

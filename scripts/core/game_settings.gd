@@ -3,7 +3,7 @@ extends RefCounted
 ## Player preferences, saved to user://settings.cfg.
 ## These are personal comfort options, not game rules, so rulesets never change them.
 
-const PATH := "user://settings.cfg"
+static var PATH: String = SaveDir.file("settings.cfg")
 const HEAD_BOB_STEP := 0.1
 
 ## How much of the mech's walking bob the cockpit camera follows, from 0 (perfectly

@@ -4,7 +4,7 @@ extends RefCounted
 ## and applied at start-up and whenever the Options screen applies them. Missing or invalid values
 ## fall back to the defaults, so an old or hand-edited file never breaks the game.
 
-static var path: String = "user://settings.json"
+static var path: String = SaveDir.file("settings.json")
 
 const RESOLUTIONS: Array[String] = ["1152x648", "1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160"]
 const FPS_LIMITS: Array[int] = [30, 60, 120, 144, 240, 0]

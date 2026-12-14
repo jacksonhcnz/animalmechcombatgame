@@ -9,6 +9,7 @@ var _range: Node3D
 
 
 func _initialize() -> void:
+	OldWeapons.use()
 	create_timer(120.0).timeout.connect(func() -> void:
 		printerr("FAIL: anti-air test timed out")
 		quit(1))

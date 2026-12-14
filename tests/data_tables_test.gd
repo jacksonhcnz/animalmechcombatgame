@@ -23,24 +23,21 @@ func _run() -> void:
 	for folder in ["weapons", "equipment", "perks"]:
 		for id in GameData.ids(folder):
 			_check(str(GameData.get_entry(folder, id).get("description", "")).length() > 10, "%s %s has a description" % [folder, id])
-	var expected := {"autocannon": [40, 10, 2.5], "machine_gun": [100, 9, 3.0], "aa_gun": [200, 7, 3.5], "shotgun": [7, 10, 3.0],
-		"rocket_pod": [16, 2, 4.0], "lockon_rockets": [2, 2, 4.0], "laser_rockets": [3, 2, 4.0], "grenade_launcher": [8, 5, 3.0],
-		"air_bomb": [4, 2, 5.0], "sniper_cannon": [5, 8, 3.0]}
+	var expected := {"autocannon": [40, 10, 2.5], "machine_gun": [100, 9, 3.0], "shotgun": [7, 10, 3.0], "rocket_pod": [16, 2, 4.0], "air_bomb": [4, 2, 5.0]}
 	for id in expected:
 		var w := GameData.get_entry("weapons", id)
 		var want: Array = expected[id]
 		_check(int(w.get("magazine", 0)) == want[0] and int(w["ammo"]) / int(w["magazine"]) == want[1] and is_equal_approx(float(w["reload_time"]), want[2]), "%s: clip of %d, %d clips, %.1f s reload" % [id, want[0], want[1], want[2]])
-	_check(not GameData.get_entry("weapons", "ion_cannon").has("magazine"), "the ion cannon stays single shot")
 	var rows := DataTables.weapon_rows()
-	_check(rows.size() == GameData.ids("weapons").size(), "one row for every weapon (%d)" % rows.size())
+	_check(rows.size() == GameData.ids("weapons").size() - 5 and not GameData.ids("weapons").has("aa_gun"), "one row for every weapon but the five frames (%d)" % rows.size())
 	var by_name := {}
 	for row: Array in rows:
 		_check(row.size() == DataTables.WEAPON_COLUMNS.size(), "%s fills every column" % row[0])
 		by_name[row[0]] = row
-	var pod: Array = by_name.get("Rocket Pod", [])
-	_check(pod.size() > 11 and pod[8] == "16" and pod[9] == "2" and pod[10] == "4 s" and pod[4] == "5.00" and pod[6] == "Low", "the rocket pod's row: %s" % [pod])
-	var ion: Array = by_name.get("Ion Cannon", [])
-	_check(ion.size() > 11 and ion[3] == "Destroys the mech" and ion[5] == "Instant (beam)" and ion[8] == "1" and ion[9] == "6", "the ion cannon's row: %s" % [ion])
+	var burst: Array = by_name.get(str(GameData.get_entry("weapons", "kestrel_rifle")["name"]), [])
+	_check(burst.size() > 11 and burst[4] != "", "the factory rifle's row: %s" % [burst])
+	var rail: Array = by_name.get(str(GameData.get_entry("weapons", "meridian_railgun")["name"]), [])
+	_check(rail.size() > 11 and rail[5] == "Instant (beam)", "the railgun's row: %s" % [rail])
 	var claw: Array = by_name.get("Claw Strike", [])
 	_check(claw.size() > 11 and claw[9] == "Unlimited", "melee never runs out")
 	var equipment := DataTables.simple_rows("equipment")

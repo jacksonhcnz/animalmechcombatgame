@@ -10,6 +10,7 @@ var _range: Node3D
 
 
 func _initialize() -> void:
+	OldWeapons.use()
 	create_timer(150.0).timeout.connect(func() -> void:
 		printerr("FAIL: guided rockets test timed out")
 		quit(1))
@@ -37,6 +38,7 @@ func _run() -> void:
 	_test_defaults()
 	await _test_rocket_pod()
 	await _test_lock_on()
+	await _test_height()
 	await _test_laser()
 	_test_guided_copy()
 	print("%d checks, %d failed" % [_checks, _failures])
@@ -166,6 +168,43 @@ func _test_lock_on() -> void:
 	_aim(shooter, Targeting.target_point(target))
 	await _frames(20)
 	_check(shooter.lock_ratio > 0.0 and not Guidance.locked(shooter), "a new lock starts from the beginning")
+	await _clear(pair)
+
+
+## The homing launcher only follows enemies more than 10 m off the ground.
+func _test_height() -> void:
+	# As the game has it, not the test copy that locks on to anything.
+	(GameData.test_entries["weapons"] as Dictionary).erase("lockon_rockets")
+	GameData._cache.erase("weapons/hornet_homing")
+	_check(float(GameData.get_entry("weapons", "hornet_homing")["guidance"]["min_height"]) == 10.0, "the homing launcher needs 10 m of height")
+	var pair: Array = await _setup("hornet_homing")
+	var shooter: Mech = pair[0]
+	var target: Mech = pair[1]
+	for i in 120:
+		_aim(shooter, Targeting.target_point(target))
+		await physics_frame
+	_check(shooter.lock_target == null, "an enemy on the ground can't be locked")
+	_check(not Guidance.wants_lock(shooter, _weapon(shooter, "hornet_homing").def, target), "so a computer pilot doesn't wait for a lock")
+	target.global_position.y += 8.0 - target.global_position.y
+	await _frames(3)
+	_aim(shooter, Targeting.target_point(target))
+	await _frames(5)
+	_check(shooter.lock_target == null, "nor one 8 m up")
+	target.global_position.y = 25.0
+	for i in 120:
+		_aim(shooter, Targeting.target_point(target))
+		await physics_frame
+	_check(Guidance.locked(shooter), "one 25 m up can")
+	shooter.controls.fire_secondary = true
+	await physics_frame
+	shooter.controls.fire_secondary = false
+	var rocket := get_nodes_in_group_safe("guided_shots")[0] as Projectile
+	await _frames(15)
+	target.global_position.y = 4.0
+	await _frames(2)
+	var heading := rocket.velocity.normalized()
+	await _frames(10)
+	_check(is_instance_valid(rocket) and rocket.velocity.normalized().distance_to(heading) < 0.001, "a rocket stops following an enemy that dives under 10 m")
 	await _clear(pair)
 
 

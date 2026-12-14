@@ -54,7 +54,7 @@ const MIN_PLAYERS := 2
 ## How many maps a vote offers.
 const VOTE_CHOICES := 3
 
-static var path: String = "user://host_settings.json"
+static var path: String = SaveDir.file("host_settings.json")
 
 
 static func defaults() -> Dictionary:

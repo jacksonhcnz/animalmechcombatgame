@@ -17,7 +17,7 @@ extends Node
 ##
 ## Controls (Options > VR > Controls):
 ##   "motion": the controllers act as a gamepad. Left stick drives and strafes; right stick turns,
-##             and up and down climb and sink (flyers). Right trigger fires the primary weapon, left
+##             and up and down climb and sink (flyers). Left trigger fires the primary weapon, right
 ##             trigger the secondary, right grip is melee, left grip sprints, A jumps, B uses
 ##             equipment and X drops the bomb.
 ##   "usual":  keyboard and mouse, gamepad or HOTAS as normal; the headset is only for looking (and
@@ -39,8 +39,8 @@ const SCROLL_EVERY := 0.12
 
 ## Controller buttons and the game actions they press (motion and lever controls).
 const BUTTONS := {
-	"right": {"trigger": "fire_primary", "grip": "fire_melee", "ax": "jump", "by": "use_equipment"},
-	"left": {"trigger": "fire_secondary", "grip": "sprint", "ax": "fire_bomb"},
+	"right": {"trigger": "fire_secondary", "grip": "fire_melee", "ax": "jump", "by": "use_equipment"},
+	"left": {"trigger": "fire_primary", "grip": "sprint", "ax": "fire_bomb"},
 }
 ## Every action the controllers may press, so they can be let go again.
 const DRIVEN: Array[String] = ["move_forward", "move_back", "strafe_left", "strafe_right", "turn_left", "turn_right",

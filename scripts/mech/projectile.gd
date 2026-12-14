@@ -38,12 +38,9 @@ var penetration: float = 0.0
 var glance: float = 1.0
 ## A proximity fuse: bursts when it passes this close to an enemy mech (0: no fuse).
 var proximity: float = 0.0
-## Special ammo (story mode): the fuse only for flyers (flak), armour piercing, burning, EMP.
-var proximity_air: bool = false
-var armor_pierce: bool = false
+## The gun's element (Guns): fire at a set rate, shock, acid, and cold.
 var burn_time: float = 0.0
 var emp_time: float = 0.0
-## Generated guns' elements (Guns): fire at a set rate, acid, and cold.
 var burn_dps: float = 0.0
 var acid_time: float = 0.0
 var acid_dps: float = 0.0
@@ -52,6 +49,8 @@ var _flown: float = 0.0
 ## Guided rockets (see Guidance): the enemy a lock-on rocket chases, or a laser-guided rocket
 ## following its shooter's laser, and how fast either may turn (radians a second).
 var guide_target: Mech = null
+## How far off the ground its target must be for the rocket to follow it (Guidance.high_enough).
+var guide_height: float = 0.0
 var guide_laser: bool = false
 var laser_mount: String = ""
 var turn_rate: float = 0.0
@@ -101,8 +100,6 @@ static func fire(weapon_def: Dictionary, muzzle: Vector3, aim_point: Vector3, sh
 	p.penetration = float(weapon_def.get("penetration", 0.0))
 	p.glance = float(weapon_def.get("glance_mult", 0.15))
 	p.proximity = float(cfg.get("proximity", 0.0))
-	p.proximity_air = bool(cfg.get("proximity_air", false))
-	p.armor_pierce = float(weapon_def.get("armor_pierce", 0.0)) > 0.0
 	p.burn_time = float(weapon_def.get("burn_time", 0.0))
 	p.emp_time = float(weapon_def.get("emp_time", 0.0))
 	p.burn_dps = float(weapon_def.get("burn_dps", 0.0)) * damage_mult
@@ -300,7 +297,7 @@ func _guide(delta: float) -> void:
 		if Countermeasures.smoke_blocks(global_position, Targeting.target_point(guide_target)):
 			guide_target = null
 			return
-		if _age > Guidance.ARM_TIME:
+		if _age > Guidance.ARM_TIME and Guidance.high_enough(guide_target, {"min_height": guide_height}):
 			var point := Targeting.target_point(guide_target)
 			var ahead := point.distance_to(global_position) / maxf(1.0, velocity.length())
 			velocity = Guidance.steer(velocity, point + guide_target.velocity * ahead - global_position, turn_rate * delta)
@@ -360,8 +357,6 @@ func _enemy_near(point: Vector3) -> bool:
 			continue
 		if shooter != null and is_instance_valid(shooter) and other.team == shooter.team:
 			continue
-		if proximity_air and not (other.is_flying() and not other.landed):
-			continue
 		if other.global_position.distance_to(point) > proximity + 12.0:
 			continue
 		if float(other.nearest_part(point)[1]) < proximity:
@@ -383,8 +378,6 @@ func _impact(collider: Object) -> void:
 				direct.take_knockout(collider.get_meta("part_id"), through_armor(direct, damage_amount, penetration, glance), shooter, weapon_id)
 			else:
 				var amount := through_armor(direct, damage_amount, penetration, glance)
-				if armor_pierce:
-					amount = SpecialAmmo.pierce(direct, amount)
 				direct.take_hit(collider.get_meta("part_id"), amount, _shooter(), weapon_id)
 				_special(direct, str(collider.get_meta("part_id")))
 			shooter.note_hit(shot_serial, direct)
@@ -412,7 +405,7 @@ func _blast(direct: Mech) -> void:
 	_end(splash_radius > 0.0)
 
 
-## Special ammo's after-effects on a mech it hit: fire, an EMP.
+## What the gun's element does to a mech it hit.
 func _special(target: Mech, part_id: String) -> void:
 	if target == null or not is_instance_valid(target) or target.is_dead():
 		return

@@ -11,6 +11,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func _init() -> void:
+	OldWeapons.use()
 	var budget := int(Points.table().get("budget", 0))
 	for id in GameData.ids("mechs"):
 		var d := GameData.get_entry("mechs", id)
@@ -25,7 +26,7 @@ func _init() -> void:
 	check(pterodactyl["base"].has("climb_speed") and not pterodactyl["base"].has("jump_speed"), "flyers get climb, not jump")
 	check(lion["base"].has("jump_speed") and not lion["base"].has("climb_speed"), "walkers get jump, not climb")
 	var lion_ammo := Points.ammo_for(lion)
-	check(int(lion_ammo["gun_l"]) == 400 and int(lion_ammo["gun_r"]) == 32, "lion carries full ammo")
+	check(int(lion_ammo["gun_l"]) == int(GameData.get_entry("weapons", "kestrel_rifle")["ammo"]) and int(lion_ammo["gun_r"]) == int(GameData.get_entry("weapons", "hornet_launcher")["ammo"]), "lion carries full ammo")
 	var pterodactyl_ammo := Points.ammo_for(pterodactyl)
 	check(int(pterodactyl_ammo["gun_l"]) < 400 and int(pterodactyl_ammo["gun_l"]) > 0, "pterodactyl carries less ammo")
 	var m := Mech.new()
@@ -66,7 +67,7 @@ func _loadouts(lion: Dictionary, pterodactyl: Dictionary) -> void:
 	var gun := Loadout.apply(lion, {"primary": "machine_gun"})
 	var mech := Mech.create("lion", Ruleset.new(), {"primary": "machine_gun", "perk": "sharpshooter"})
 	check(mech.weapons[0].def["id"] == "machine_gun", "chosen primary is mounted")
-	check(mech.weapons[1].def["id"] == "rocket_pod", "default secondary stays")
+	check(mech.weapons[1].def["id"] == "hornet_launcher", "default secondary stays")
 	check(float(mech.def["damage_mult"]) > 1.0, "perk raises damage")
 	mech.free()
 	var crate := Points.ammo_for(Loadout.apply(lion, {"equipment": "ammo_crate"}))
@@ -86,7 +87,7 @@ func _store_and_menus() -> void:
 	check(LoadoutStore.active_index("lion") == 2, "active box is remembered")
 	check(LoadoutStore.active_name("lion") == "Sniper nest", "box name is saved and trimmed")
 	check(LoadoutStore.active_loadout("lion")["primary"] == "grenade_launcher", "active loadout is the saved one")
-	check(LoadoutStore.active_loadout("pterodactyl")["primary"] == "autocannon", "other mechs are untouched")
+	check(LoadoutStore.active_loadout("pterodactyl")["primary"] == "kestrel_rifle", "other mechs are untouched")
 	LoadoutStore.save_slot("pterodactyl", 0, "", {"primary": "ion_cannon", "equipment": "armor_plating"})
 	check(LoadoutStore.active_loadout("pterodactyl") == Loadout.default_loadout(), "a loadout too heavy for the mech is not used")
 	# Loadouts saved under the pterodactyl's old id ("hawk") carry over.
