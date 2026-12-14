@@ -1,5 +1,5 @@
 {
-	"id": "autocannon",
+	"id": "autocannon", "frame": true,
 	"sound": "autocannon_shot",
 	"name": "Autocannon",
 	"description": "Steady, accurate cannon for most ranges.",

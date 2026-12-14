@@ -12,6 +12,8 @@ extends Node
 ## When false the pilot gives no input (for example after the match ends).
 var enabled: bool = true
 var mech: Mech
+## The voice menu: while it's open, the mouse and the aiming stick pick a call instead of aiming.
+var wheel: VoiceWheel
 
 var _mouse_yaw: float = 0.0
 var _mouse_pitch: float = 0.0
@@ -30,6 +32,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The mouse moved by this many pixels: it aims, or with free look held it turns the view.
 func mouse_moved(relative: Vector2) -> void:
+	if wheel != null and wheel.is_open():
+		wheel.point(relative)
+		return
 	# Moving the mouse right looks right (a negative yaw); moving it up looks up.
 	# A zoomed scope slows the aim in step, so it stays steady on a far target.
 	var steady := 1.0 / maxf(mech.scope_zoom, 1.0) if mech != null else 1.0
@@ -106,6 +111,10 @@ func _physics_process(delta: float) -> void:
 	var hotas_aim := _apply_hotas(c, how, in_vr)
 	stick_yaw += hotas_aim.x * delta
 	stick_pitch += hotas_aim.y * delta
+	if wheel != null and wheel.is_open():
+		wheel.point_stick(Vector2(-stick_yaw, -stick_pitch) / (stick_aim_rate * delta), delta)
+		stick_yaw = 0.0
+		stick_pitch = 0.0
 	if mech.free_look:
 		mech.add_look(stick_yaw, stick_pitch)
 		stick_yaw = 0.0

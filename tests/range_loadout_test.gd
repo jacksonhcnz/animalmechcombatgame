@@ -13,6 +13,7 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _initialize() -> void:
+	OldWeapons.use()
 	_go()
 
 

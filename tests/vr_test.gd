@@ -122,7 +122,7 @@ func _cockpit() -> void:
 	Settings.values["vr_aim"] = "head"
 	rig.camera.transform = Transform3D.IDENTITY
 
-	# Motion controllers: the left stick drives, the right trigger fires.
+	# Motion controllers: the left stick drives, the left trigger fires.
 	var start := mech.global_position
 	rig.sim_hands = {"left": {"pose": Transform3D.IDENTITY, "stick": Vector2(0.0, 1.0)}, "right": {"pose": Transform3D.IDENTITY}}
 	await _frames(60)
@@ -131,14 +131,14 @@ func _cockpit() -> void:
 	rig.sim_hands["left"]["stick"] = Vector2.ZERO
 	await _frames(2)
 	_check(not Input.is_action_pressed("move_forward"), "letting go of the stick lets go of the action")
-	rig.sim_hands["right"]["trigger"] = 1.0
-	await _frames(3)
-	_check(Input.is_action_pressed("fire_primary") and mech.controls.fire_primary, "the right trigger fires the primary weapon")
-	rig.sim_hands["right"]["trigger"] = 0.0
 	rig.sim_hands["left"]["trigger"] = 1.0
 	await _frames(3)
-	_check(mech.controls.fire_secondary and not mech.controls.fire_primary, "the left trigger fires the secondary")
+	_check(Input.is_action_pressed("fire_primary") and mech.controls.fire_primary, "the left trigger fires the primary weapon")
 	rig.sim_hands["left"]["trigger"] = 0.0
+	rig.sim_hands["right"]["trigger"] = 1.0
+	await _frames(3)
+	_check(mech.controls.fire_secondary and not mech.controls.fire_primary, "the right trigger fires the secondary")
+	rig.sim_hands["right"]["trigger"] = 0.0
 	await _frames(2)
 	rig.sim_hands["right"]["ax"] = true
 	await _frames(2)

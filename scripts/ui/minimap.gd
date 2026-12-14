@@ -44,6 +44,11 @@ static func audible(event: Dictionary, from: Vector3, own_team: int) -> bool:
 	return not (int(event["team"]) == own_team and dist < OWN_SOUND_RADIUS)
 
 
+## A teammate reported an enemy at `pos` over the radio.
+func report(pos: Vector3) -> void:
+	_pulses.append({"id": -1, "pos": pos, "team": -2, "time": Time.get_ticks_msec() / 1000.0, "range": 150.0})
+
+
 func _process(_delta: float) -> void:
 	if mech == null or not is_instance_valid(mech):
 		return
@@ -88,6 +93,8 @@ func _draw() -> void:
 func _colour_for(team: int) -> Color:
 	if team == mech.team:
 		return Color("#6ad4ff")
+	if team == -2:
+		return Color("#ffd23e")  # a radio report
 	if team < 0:
 		return Color("#cfd6dc")
 	return Color("#ff5a4a")

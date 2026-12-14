@@ -21,6 +21,11 @@ signal disconnected(reason: String)
 signal match_changed
 ## A client has been told the ruleset, so it knows which map to build.
 signal world_ready(rules: Ruleset)
+## A teammate of the pilot here said something over the radio: {"name", "text", "kind"}, and where
+## the enemy they're talking about is ("enemy_at"), if it's about one.
+signal radio_heard(line: Dictionary)
+## A call from the voice menu couldn't be made, and why.
+signal voice_failed(reason: String)
 ## The map changed (rotation): the scene builds the new one. Both the server and its clients.
 signal map_changed(rules: Ruleset)
 
@@ -52,6 +57,8 @@ class Slot extends RefCounted:
 	var pilot: AiPilot
 	## Pressed Ready in the break between rounds.
 	var ready: bool = false
+	## When they last called something from the voice menu (milliseconds).
+	var voice_at: int = -100000
 	## The hash of the pilot's key (PlayerKey), which their weapon XP is filed under; "" for none
 	## (computer pilots, or a key that was replaced by a newer one).
 	var key_hash: String = ""
@@ -204,7 +211,7 @@ func start_server(port: int, ruleset_id: String, name_text: String, players: int
 		slot.paints = _clean_paints(local_player.get("paints", {}))
 		slot.is_local = true
 		slot.stats = StatsStore.mine()
-		_spawn_mech(slot, slot.spawn_index)
+		_spawn_mech(slot, _start_index(slot))
 	connected = true
 	_set_phase(Phase.WAITING)
 	return OK
@@ -278,6 +285,7 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 			bot.pilot.order = str(entry.get("order", ""))
 			bot.pilot.personality = str(entry.get("personality", ""))
 			bot.pilot.chemistry = int(entry.get("chemistry", 0))
+			_give_mind(bot, str(entry.get("level", level)), entry)
 			bot.upgrades = _as_dict(entry.get("upgrades", {}))
 			bot.paint = str(entry.get("paint", ""))
 	var names := ["Ash", "Briar", "Cinder", "Dusk", "Ember"]
@@ -293,6 +301,7 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 			slot.loadout["equipment"] = "air_bomb"
 		slot.pilot = AiPilot.new(level)
 		slot.pilot.grid = grid
+		_give_mind(slot, level)
 	# Each side starts together, on opposite sides of the ring.
 	var next := {1: 0, 2: 0}
 	var places := {1: [0, 1, 7], 2: [4, 5, 3]}
@@ -346,6 +355,7 @@ func player_count() -> int:
 
 ## Stops networking. The session node should be freed afterwards.
 func stop() -> void:
+	save_chat()
 	if _local_stats_changed:
 		_local_stats_changed = false
 		StatsStore.save()
@@ -396,6 +406,7 @@ func _server_tick(delta: float) -> void:
 		_send_stats()
 	_rescue_fallen()
 	_check_bounds(delta)
+	_run_radio(delta)
 	if phase == Phase.ACTIVE:
 		_run_pilots(delta)
 		_check_idle(delta)
@@ -502,6 +513,15 @@ func my_result() -> Dictionary:
 	return {"team": slot.team, "kills": slot.kills, "deaths": slot.deaths}
 
 
+## How the computer pilots did: {name: {"kills", "deaths"}}.
+func pilot_results() -> Dictionary:
+	var results := {}
+	for slot: Slot in _slots.values():
+		if slot.pilot != null:
+			results[slot.pilot_name] = {"kills": slot.kills, "deaths": slot.deaths}
+	return results
+
+
 ## Says this pilot is ready; when every person is, the break between rounds ends early.
 func press_ready() -> void:
 	if is_server:
@@ -516,7 +536,7 @@ func _apply_choice(slot: Slot, mech_id: String, loadout: Variant) -> void:
 	slot.mech_id = mech_id
 	_set_loadout(slot, loadout)
 	if (phase == Phase.WAITING or phase == Phase.COUNTDOWN) and slot.mech != null:
-		_spawn_mech(slot, slot.spawn_index)
+		_spawn_mech(slot, _start_index(slot))
 	_broadcast_match()
 
 
@@ -542,6 +562,217 @@ func _run_pilots(delta: float) -> void:
 		if slot.pilot.order != "" and _slots.has(my_id):
 			slot.pilot.leader = _slots[my_id].mech
 		slot.pilot.think(slot.mech, enemies, delta)
+
+
+# ---------------------------------------------------------------- the computer pilots' radio
+
+## Each team's radio ({team: TeamComms}), and everything said over both for the match's chat log.
+var comms: Dictionary = {}
+var chat: ChatLog
+var _round_clock: float = 0.0
+
+
+## Gives a computer pilot a mind: its traits and style (from the story's roster entry if it has
+## them, otherwise rolled for its level), and guns to suit in practice and hosted games.
+func _give_mind(slot: Slot, level: String, entry: Dictionary = {}) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var traits := _as_dict(entry.get("traits", {}))
+	var style := str(entry.get("style", ""))
+	if style == "":
+		style = str(GameData.ai_table()["personality_styles"].get(str(entry.get("personality", "")), PilotMind.roll_style(rng)))
+	slot.pilot.mind = PilotMind.new(slot.pilot_name, traits if not traits.is_empty() else PilotMind.roll_traits(level, rng), style)
+	slot.pilot.mind.morale = clampf(float(entry.get("morale", 0.0)), -1.0, 1.0)
+	if entry.is_empty():
+		var pairs: Array = PilotMind.style_info(style).get("guns", [])
+		if not pairs.is_empty():
+			var pair: Array = pairs[rng.randi() % pairs.size()]
+			var armed := Loadout.complete({"primary": pair[0], "secondary": pair[1], "equipment": slot.loadout.get("equipment", "none"), "perk": "none"}, slot.mech_id)
+			if Loadout.fits(GameData.get_entry("mechs", slot.mech_id), armed):
+				slot.loadout = armed
+
+
+## Who is on each radio, and what comes over it this frame.
+func _run_radio(delta: float) -> void:
+	if phase == Phase.ACTIVE:
+		_round_clock += delta
+	for net: TeamComms in comms.values():
+		net.members.clear()
+		net.people = 0
+	for slot: Slot in _slots.values():
+		var net := _radio_of(slot.team)
+		if slot.pilot == null:
+			net.people += 1
+		elif slot.pilot.mind != null:
+			slot.pilot.mind.comms = net
+			slot.pilot.mind.mech = slot.mech if is_instance_valid(slot.mech) else null
+			net.members.append(slot.pilot.mind)
+	for net: TeamComms in comms.values():
+		net.step(delta)
+
+
+func _radio_of(team: int) -> TeamComms:
+	if not comms.has(team):
+		var net := TeamComms.new(team)
+		net.said.connect(_on_radio)
+		comms[team] = net
+	return comms[team]
+
+
+## `from` is the person who said it, if it was one: they hear it as their own.
+func _on_radio(line: Dictionary, from: Slot = null) -> void:
+	_chat_log().add(int(line["team"]), str(line["name"]), str(line["text"]), round_number, _round_clock)
+	for slot: Slot in _slots.values():
+		if slot.pilot != null or slot.team != int(line["team"]):
+			continue
+		if slot.is_local:
+			var heard := line.duplicate()
+			heard["mine"] = slot == from
+			radio_heard.emit(heard)
+		elif multiplayer.get_peers().has(slot.peer):
+			s_radio.rpc_id(slot.peer, str(line["name"]), str(line["text"]), str(line["kind"]), line.get("enemy_at", Vector3.INF), slot == from)
+
+
+## Calls something over the team's radio from the voice menu (VoiceWheel.CALLS). Teammates hear it,
+## and the computer pilots among them act on it and answer.
+func voice(id: String) -> void:
+	if is_server:
+		_voice(_slots.get(my_id), id)
+	else:
+		c_voice.rpc_id(1, id)
+
+
+## Milliseconds between one pilot's calls, so nobody can flood the radio.
+const VOICE_GAP := 700
+
+
+func _voice(slot: Slot, id: String) -> void:
+	if slot == null or slot.pilot != null or not VoiceWheel.ids().has(id):
+		return
+	var now := Time.get_ticks_msec()
+	if now - slot.voice_at < VOICE_GAP or slot.mech == null or not is_instance_valid(slot.mech) or slot.mech.is_dead():
+		return
+	slot.voice_at = now
+	var bots: Array[Slot] = []
+	var people := 0
+	for other: Slot in _slots.values():
+		if other == slot or other.team != slot.team:
+			continue
+		if other.pilot == null:
+			people += 1
+		elif other.mech != null and is_instance_valid(other.mech) and not other.mech.is_dead():
+			bots.append(other)
+	if bots.is_empty() and people == 0:
+		_voice_fail(slot, "Nobody on your radio")
+		return
+	var here := slot.mech.global_position
+	var about := {"pos": here, "mate": slot.pilot_name}
+	if ["attack", "flank", "spotted"].has(id):
+		var enemy := _aimed_enemy(slot, true)
+		if enemy == null:
+			_voice_fail(slot, "No enemy in your sights")
+			return
+		about.merge({"mech": enemy, "enemy": str(enemy.def.get("name", "mech")), "pos": enemy.global_position, "vel": enemy.velocity}, true)
+	var net := _radio_of(slot.team)
+	_on_radio(net.person_says(slot.pilot_name, id, about), slot)
+	bots.sort_custom(func(a: Slot, b: Slot) -> bool: return a.mech.global_position.distance_squared_to(here) < b.mech.global_position.distance_squared_to(here))
+	var side := 1.0
+	var delay := 0.6
+	for bot in bots:
+		var answer := ""
+		match id:
+			"follow", "attack", "flank", "hold", "free":
+				bot.pilot.leader = slot.mech
+				bot.pilot.flank_side = side
+				side = -side
+				bot.pilot.give_command("" if id == "free" else id, about.get("mech"), here)
+				answer = "order"
+			"help":
+				# The nearest always comes; the rest if they're the sort to.
+				if bot.pilot.mind != null and bot.pilot.order != "defend" and bot.pilot.mind.called_to(slot.pilot_name, slot.mech, delay < 1.0):
+					bot.pilot.give_command("")
+					answer = "coming"
+			"thanks":
+				answer = "thanks" if delay < 1.0 else ""
+		if answer != "" and bot.pilot.mind != null and delay < 2.5:
+			net.say(bot.pilot.mind, answer, {"mate": slot.pilot_name}, delay)
+			delay += 1.2
+
+
+func _voice_fail(slot: Slot, reason: String) -> void:
+	if slot.is_local:
+		voice_failed.emit(reason)
+	elif multiplayer.get_peers().has(slot.peer):
+		s_voice_failed.rpc_id(slot.peer, reason)
+
+
+## Something a person said to their team (story mode's orders and the answers), for the log.
+func log_radio(who: String, text: String) -> void:
+	var slot: Slot = _slots.get(my_id)
+	if is_server and slot != null:
+		_chat_log().add(slot.team, who, text, round_number, _round_clock)
+
+
+func _chat_log() -> ChatLog:
+	if chat == null:
+		var where := HostSettings.map_name(rules.map) if rules.map != "field" else "Open field"
+		chat = ChatLog.new("%s, %s" % [where, Time.get_datetime_string_from_system(false, true)], [str(team_names[0]), str(team_names[1])])
+		if has_local_pilot():
+			ChatLog.live = chat
+	return chat
+
+
+## The match is over, or left: its chat log goes to a file. A dedicated server keeps none.
+func save_chat() -> void:
+	if chat != null:
+		if ChatLog.live == chat:
+			ChatLog.live = null
+			chat.save()
+		chat = null
+		for net: TeamComms in comms.values():
+			net.clear()  # late words would start the next match's log
+
+
+func _minds(team: int = 0) -> Array[PilotMind]:
+	var list: Array[PilotMind] = []
+	for slot: Slot in _slots.values():
+		if slot.pilot != null and slot.pilot.mind != null and (team == 0 or slot.team == team):
+			list.append(slot.pilot.mind)
+	return list
+
+
+## A new round: clear channels, and everyone says what they're up to.
+func _radio_round_start() -> void:
+	_round_clock = 0.0
+	for net: TeamComms in comms.values():
+		net.clear()
+		if rules.map != "field":
+			var grid := Canyon.grid_for(Canyon.load_map(rules.map))
+			net.half = Vector2(grid.half_x(), grid.half_z())
+	_run_radio(0.0)
+	if not _minds().is_empty():
+		_chat_log().note("Round %d starts" % round_number if _round_mode() else "The match starts", round_number, 0.0)
+	for mind in _minds():
+		mind.on_round_start(maxi(1, round_number))
+
+
+## A mech went down: how the computer pilots take it.
+func _radio_destroyed(slot: Slot, killer: Slot) -> void:
+	if _minds().is_empty():
+		return
+	_chat_log().note("%s is destroyed%s" % [slot.pilot_name, " by %s" % killer.pilot_name if killer != null and killer != slot else ""], round_number, _round_clock)
+	if slot.pilot != null and slot.pilot.mind != null:
+		slot.pilot.mind.on_death()
+	if killer != null and killer.team != slot.team and killer.pilot != null and killer.pilot.mind != null:
+		killer.pilot.mind.on_kill(slot.mech)
+	var left: Array[Slot] = []
+	for other: Slot in _slots.values():
+		if other != slot and other.team == slot.team and other.mech != null and is_instance_valid(other.mech) and not other.mech.is_dead():
+			left.append(other)
+	for other in left:
+		if other.pilot != null and other.pilot.mind != null:
+			other.pilot.mind.on_mate_down(slot.pilot_name, left.size() == 1 and rules.one_life)
+			break
 
 
 func _set_phase(new_phase: Phase) -> void:
@@ -573,7 +804,7 @@ func _set_phase(new_phase: Phase) -> void:
 			_phase_left = NetProtocol.PICK_TIME if _round_mode() and round_number == 1 else NetProtocol.COUNTDOWN_TIME
 			for slot: Slot in _slots.values():
 				slot.idle_for = 0.0
-				_spawn_mech(slot, slot.spawn_index)
+				_spawn_mech(slot, _start_index(slot))
 		Phase.ACTIVE:
 			time_left = rules.match_time if rules.match_time > 0.0 else NetProtocol.DEFAULT_MATCH_TIME
 		Phase.ROUND_OVER:
@@ -597,6 +828,10 @@ func _set_phase(new_phase: Phase) -> void:
 			slot.mech.controls.clear()
 	_refresh_local_controller()
 	_broadcast_match()
+	if phase == Phase.ACTIVE:
+		_radio_round_start()
+	elif phase == Phase.WAITING or phase == Phase.COUNTDOWN and round_number <= 1:
+		save_chat()
 	match phase:
 		Phase.COUNTDOWN:
 			log_event("Round %d starting with %d players" % [round_number, _slots.size()] if _round_mode() else "Match starting with %d players" % _slots.size())
@@ -722,7 +957,12 @@ var _zones: Array = []
 var _zone_round := -999
 
 
+var bots_only: bool = false  # plays on with nobody here (tools/bot_match.gd)
+
+
 func _can_play() -> bool:
+	if bots_only:
+		return true
 	if _humans() == 0:
 		return false  # computer pilots don't play on their own
 	if _round_mode():
@@ -786,6 +1026,7 @@ func _add_bot() -> Slot:
 	if Loadout.options("equipment", mech_id).has("air_bomb"):
 		slot.loadout["equipment"] = "air_bomb"
 	slot.pilot = AiPilot.new(str(host.get("bot_level", "")))
+	_give_mind(slot, str(host.get("bot_level", "")))
 	_give_bot_map(slot)
 	if not _round_mode() and phase == Phase.ACTIVE:
 		_spawn_mech(slot, _safest_spawn(slot))
@@ -976,9 +1217,21 @@ func _end_for(slot: Slot) -> String:
 		return _random_zone(slot, map_def)
 	if not _round_mode():
 		return "north" if slot.spawn_index % 2 == 0 else "south"
-	var swapped := rules.swap_ends and round_number > 0 and round_number % 2 == 0
-	var north := (slot.team == 1) != swapped
+	var north := (slot.team == 1) != _ends_swapped()
 	return "north" if north else "south"
+
+
+## Whether the teams have changed ends this round (every second round, with swap_ends).
+func _ends_swapped() -> bool:
+	return _round_mode() and rules.swap_ends and round_number > 0 and round_number % 2 == 0
+
+
+## Which spot on the open field's ring a pilot starts a round at: their own, or the one across from
+## it when the teams have changed ends.
+func _start_index(slot: Slot) -> int:
+	if rules.map == "field" and _ends_swapped():
+		return (slot.spawn_index + Arena.MATCH_SPAWNS / 2) % Arena.MATCH_SPAWNS
+	return slot.spawn_index
 
 
 ## The start zone for a pilot on a map with random spawns. In a team round, each team's zone is
@@ -989,8 +1242,14 @@ func _random_zone(slot: Slot, map_def: Dictionary) -> String:
 	zones.sort()
 	if _zone_round != round_number or _zones.size() != zones.size():
 		_zone_round = round_number
+		var before := _zones.slice(0, 2)
 		_zones = zones.duplicate()
 		_zones.shuffle()
+		# Never the same zone as last round for either team.
+		for attempt in 30:
+			if before.size() < 2 or (_zones[0] != before[0] and _zones[1] != before[1]):
+				break
+			_zones.shuffle()
 	if _round_mode() and (slot.team == 1 or slot.team == 2):
 		return str(_zones[slot.team - 1])
 	return str(_zones[slot.spawn_index % _zones.size()])
@@ -1042,6 +1301,15 @@ func _winner_on_time() -> int:
 	return 1 if health[0] > health[1] else 2
 
 
+func _radio_round_over(winner: int) -> void:
+	if _minds().is_empty():
+		return
+	_chat_log().note(result_text.replace("\n", ". "), round_number, _round_clock)
+	for mind in _minds():
+		if winner > 0:
+			mind.on_round_over(_radio_of(winner).members.has(mind))
+
+
 ## Scores the round for `winner` (a team number, or 0 for a draw), then moves on to the next
 ## round, or ends the match when a team has won enough.
 func _end_round(winner: int) -> void:
@@ -1050,12 +1318,14 @@ func _end_round(winner: int) -> void:
 	var tally := "%d - %d" % [team_wins[0], team_wins[1]]
 	if winner > 0 and team_wins[winner - 1] >= rules.rounds_to_win():
 		result_text = "%s wins the match\n%s" % [team_names[winner - 1], tally]
+		_radio_round_over(winner)
 		_set_phase(Phase.FINISHED)
 	else:
 		if winner > 0:
 			result_text = "%s wins round %d\nRounds %s" % [team_names[winner - 1], round_number, tally]
 		else:
 			result_text = "Round %d is a draw\nRounds %s" % [round_number, tally]
+		_radio_round_over(winner)
 		_set_phase(Phase.ROUND_OVER)
 
 
@@ -1108,10 +1378,10 @@ func _safest_spawn(slot: Slot) -> int:
 	return best_index
 
 
-## Story mode's in-match orders to your teammates (those under orders, AiPilot.COMMANDS): "follow"
+## Story mode's in-match orders to your teammates (AiPilot.COMMANDS): "follow"
 ## (form up on you), "flank" and "attack" (the enemy nearest your aim), "hold" (where you are now).
 ## "attack" with nobody in your sights frees them to fight as they like. Each teammate may refuse,
-## by their personality and chemistry with you (Career.refuses).
+## by their personality and chemistry with you (Career.refuse_chance).
 ## Returns what happened: {"order": the order as given ("free" when freed, "" when it went to
 ## nobody or there was no target), "replies": [{"name", "personality", "agreed"}, ...]}.
 func order_teammates(command: String, rng: RandomNumberGenerator = null) -> Dictionary:
@@ -1124,16 +1394,17 @@ func order_teammates(command: String, rng: RandomNumberGenerator = null) -> Dict
 		aimed = _aimed_enemy(me)
 		if aimed == null and command == "flank":
 			return result
-	var given := "free" if command == "attack" and aimed == null else command
+	var given := "free" if command == "free" or (command == "attack" and aimed == null) else command
 	if rng == null:
 		rng = RandomNumberGenerator.new()
 		rng.randomize()
 	var side := 1.0
 	for slot: Slot in _slots.values():
-		if slot.pilot == null or slot.team != me.team or slot.pilot.order == "" or slot.mech == null or not is_instance_valid(slot.mech) or slot.mech.is_dead():
+		if slot.pilot == null or slot.team != me.team or slot.mech == null or not is_instance_valid(slot.mech) or slot.mech.is_dead():
 			continue
 		var agreed := given == "free" or rng.randf() >= Career.refuse_chance(slot.pilot.personality, command, slot.pilot.chemistry)
 		if agreed:
+			slot.pilot.leader = me.mech
 			slot.pilot.flank_side = side
 			slot.pilot.give_command("" if given == "free" else command, aimed, me.mech.global_position)
 			side = -side
@@ -1143,19 +1414,26 @@ func order_teammates(command: String, rng: RandomNumberGenerator = null) -> Dict
 	return result
 
 
-## The living enemy closest to where `me` is aiming (within about 14 degrees), or null.
-func _aimed_enemy(me: Slot) -> Mech:
+## The living enemy closest to where `me` is aiming (within about 14 degrees), or null. `in_view`
+## leaves out those behind something or in smoke.
+func _aimed_enemy(me: Slot, in_view: bool = false) -> Mech:
 	var aimed: Mech = null
 	var best := 0.97
 	var origin := me.mech.aim_origin()
 	var direction := me.mech.aim_direction()
 	for slot: Slot in _slots.values():
 		if slot.team != me.team and slot.mech != null and is_instance_valid(slot.mech) and not slot.mech.is_dead():
-			var to := (slot.mech.global_position + Vector3.UP * 2.0 - origin).normalized()
-			if to.dot(direction) > best:
+			var point := slot.mech.global_position + Vector3.UP * 2.0
+			var to := (point - origin).normalized()
+			if to.dot(direction) > best and not (in_view and _hidden(me.mech, origin, point)):
 				best = to.dot(direction)
 				aimed = slot.mech
 	return aimed
+
+
+func _hidden(me: Mech, from: Vector3, to: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(from, to, Mech.LAYER_WORLD)
+	return Countermeasures.smoke_blocks(from, to) or not me.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 ## The paint a pilot's mech wears: their scheme for that mech ("" keeps the mech's own colours).
@@ -1285,6 +1563,11 @@ func _on_mech_destroyed(slot: Slot, dead: Mech) -> void:
 	if phase == Phase.ACTIVE:
 		slot.deaths += 1
 		var killer := dead.last_attacker
+		var by: Slot = null
+		for other: Slot in _slots.values():
+			if killer != null and other.mech == killer:
+				by = other
+		_radio_destroyed(slot, by)
 		_stat(slot, {"deaths": 1})
 		for other: Slot in _slots.values():
 			if other != slot and other.mech == killer and killer != null:
@@ -1721,7 +2004,7 @@ func c_hello(info: Dictionary) -> void:
 		_fill_bots()
 	# In a round match a late arrival waits for the next round, so nobody joins a fight half way.
 	if _joins_now():
-		_spawn_mech(slot, slot.spawn_index)
+		_spawn_mech(slot, _start_index(slot))
 	_broadcast_match()
 
 
@@ -1759,6 +2042,13 @@ func _clean_name(text: String) -> String:
 func c_choose(mech_id: String, loadout: Dictionary) -> void:
 	if is_server:
 		_apply_choice(_slots.get(multiplayer.get_remote_sender_id()), mech_id, loadout)
+
+
+## A pilot's call from the voice menu.
+@rpc("any_peer", "call_remote", "reliable")
+func c_voice(id: String) -> void:
+	if is_server:
+		_voice(_slots.get(multiplayer.get_remote_sender_id()), id)
 
 
 ## A pilot is ready for the next round.
@@ -1989,6 +2279,21 @@ func s_beam(from: Vector3, to: Vector3, color_html: String, width: float, fade: 
 @rpc("authority", "call_remote", "unreliable")
 func s_sound(clip: String, pos: Vector3, team: int) -> void:
 	Sfx.play_at(mechs_root, clip, pos, 0.0, 1.0, team)
+
+
+## The voice menu's call couldn't be made.
+@rpc("authority", "call_remote", "reliable")
+func s_voice_failed(reason: String) -> void:
+	voice_failed.emit(reason)
+
+
+## A teammate said something over the radio (`mine`: it was this pilot, from the voice menu).
+@rpc("authority", "call_remote", "reliable")
+func s_radio(who: String, text: String, kind: String, enemy_at: Vector3, mine: bool) -> void:
+	var line := {"name": who, "text": text, "kind": kind, "mine": mine}
+	if enemy_at != Vector3.INF:
+		line["enemy_at"] = enemy_at
+	radio_heard.emit(line)
 
 
 ## Someone fired flares, a smoke screen or the Thruster, or a shield stopped a shot or rammed someone: show it (the server has already dealt with what it does).

@@ -6,7 +6,7 @@ extends RefCounted
 
 const SLOTS: Array[String] = ["primary", "secondary", "equipment", "perk"]
 const MOD_KEYS: Array[String] = ["armor_mult", "speed_mult", "turn_mult", "damage_mult", "ammo_mult", "noise_mult"]
-const DEFAULT := {"primary": "autocannon", "secondary": "rocket_pod", "equipment": "none", "perk": "none"}
+const DEFAULT := {"primary": "kestrel_rifle", "secondary": "hornet_launcher", "equipment": "none", "perk": "none"}
 
 
 static func default_loadout() -> Dictionary:
@@ -23,7 +23,8 @@ static func options(slot: String, mech_id: String = "") -> Array[String]:
 			for id in GameData.ids("weapons"):
 				var weapon := GameData.get_entry("weapons", id)
 				# The mechs' own claws, jaws and talons and the pterodactyl's bomb have their own slots and buttons.
-				if ["primary", "secondary"].has(weapon.get("slot", "")) and weapon_allowed(weapon, mech_id):
+				# A frame is only what generated guns are built on (Guns).
+				if ["primary", "secondary"].has(weapon.get("slot", "")) and not bool(weapon.get("frame", false)) and weapon_allowed(weapon, mech_id):
 					result.append(id)
 		"equipment":
 			for id in GameData.ids("equipment"):
@@ -62,6 +63,8 @@ static func complete(choice: Variant, mech_id: String = "") -> Dictionary:
 	if choice is Dictionary:
 		for slot in SLOTS:
 			var id: Variant = choice.get(slot)
+			if id is String and (slot == "primary" or slot == "secondary") and not options(slot, mech_id).has(id):
+				id = Guns.current_id(id)  # saved when the old standard guns were still around
 			if id is String and options(slot, mech_id).has(id):
 				result[slot] = id
 		# A two-slot weapon fills both weapon slots.

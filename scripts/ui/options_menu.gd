@@ -27,14 +27,15 @@ const BINDING_ROWS := [
 	{"title": "Primary weapon", "desc": "Fire your primary weapon.", "caps": [["fire_primary"]]},
 	{"title": "Secondary weapon", "desc": "Fire your secondary weapon.", "caps": [["fire_secondary"]]},
 	{"title": "Melee", "desc": "Bite, claw or strike.", "caps": [["fire_melee"]]},
-	{"title": "Use equipment", "desc": "Switch the sniper scope on and off, drop the Air Bomb, or fire flares or a smoke screen.", "caps": [["use_equipment"]]},
+	{"title": "Use equipment", "desc": "Drop the Air Bomb, fire flares or a smoke screen, or fire the Thruster.", "caps": [["use_equipment"]]},
 	{"title": "Toggle view", "desc": "Cockpit or third person.", "caps": [["toggle_view"]]},
 	{"title": "Centre aim", "desc": "Point the weapons straight ahead.", "caps": [["center_aim"]]},
 	{"title": "Free look", "desc": "Hold to look around without moving your aim.", "caps": [["free_look"]]},
-	{"title": "Order: follow me", "desc": "Story mode, with a tactics coach: your teammates form up on you.", "caps": [["order_follow"]]},
-	{"title": "Order: flank", "desc": "Story mode, with a tactics coach: your teammates swing wide round the enemy you're aiming at, then attack it.", "caps": [["order_flank"]]},
-	{"title": "Order: attack my target", "desc": "Story mode, with a tactics coach: your teammates go after the enemy you're aiming at. With nobody in your sights, they fight as they like again.", "caps": [["order_focus"]]},
-	{"title": "Order: hold", "desc": "Story mode, with a tactics coach: your teammates hold where you are now.", "caps": [["order_hold"]]},
+	{"title": "Voice menu", "desc": "Hold, move toward a call and let go to send it over the radio. Computer teammates answer and act on it.", "caps": [["voice_menu"]]},
+	{"title": "Order: follow me", "desc": "Story mode: your teammates form up on you.", "caps": [["order_follow"]]},
+	{"title": "Order: flank", "desc": "Story mode: your teammates swing wide round the enemy you're aiming at, then attack it.", "caps": [["order_flank"]]},
+	{"title": "Order: attack my target", "desc": "Story mode: your teammates go after the enemy you're aiming at. With nobody in your sights, they fight as they like again.", "caps": [["order_focus"]]},
+	{"title": "Order: hold", "desc": "Story mode: your teammates hold where you are now.", "caps": [["order_hold"]]},
 ]
 
 var _draft: Dictionary = {}
@@ -448,6 +449,7 @@ func _show_tab(tab: String, keep_listening: bool = false) -> void:
 		child.queue_free()
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	_left.add_child(scroll)
 	var box := UiKit.vbox(scroll, 0)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -749,7 +751,7 @@ func _build_side() -> void:
 			box.add_child(UiKit.mono("Headset"))
 			box.add_child(UiKit.heading("In VR" if Vr.active() else "On the monitor", 38))
 			box.add_child(UiKit.label("You sit in the mech's cockpit, life size.", 13, UiKit.DIM))
-			_side_tip(box, "Motion controllers", "Left stick drives, right stick turns.", "Right trigger: primary. Left trigger: secondary. Right grip: melee. Left grip: sprint. A: jump. B: equipment. X: bomb. Y: re-centre the view. Menu: pause. In menus, point and pull the trigger to click; the stick scrolls.", "Cockpit levers: squeeze the grip on a handle to hold it. The throttle stays where you leave it; the joystick springs back.")
+			_side_tip(box, "Motion controllers", "Left stick drives, right stick turns.", "Left trigger: primary. Right trigger: secondary. Right grip: melee. Left grip: sprint. A: jump. B: equipment. X: bomb. Y: re-centre the view. Menu: pause. In menus, point and pull the trigger to click; the stick scrolls.", "Cockpit levers: squeeze the grip on a handle to hold it. The throttle stays where you leave it; the joystick springs back.")
 		"Account":
 			box.add_child(UiKit.mono("Your weapon XP"))
 			box.add_child(UiKit.heading("One code, every device.", 38))

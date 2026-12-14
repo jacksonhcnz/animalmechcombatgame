@@ -64,13 +64,13 @@ func _rolls() -> void:
 				dps[g["type"]] = []
 			dps[g["type"]].append(Guns.damage_per_second(def))
 	_check(bad == 0, "6,000 rolled guns are all sound (%d aren't)" % bad)
-	_check(seen.size() == 5 + 7 + 7 + 6, "every rarity, type, maker and element turns up (%d)" % seen.size())
+	_check(seen.size() == 5 + 8 + 7 + 6, "every rarity, type, maker and element turns up (%d)" % seen.size())
 	for id in dps:
 		(dps[id] as Array).sort()
 		var n: int = dps[id].size()
 		print("  %-9s damage/s  low %.0f  middle %.0f  high %.0f" % [id, dps[id][n / 20], dps[id][n / 2], dps[id][n * 19 / 20]])
 	_check(Guns.roll_rarity("scrap", rng, "epic") in ["epic", "legendary"], "a floor holds")
-	var expected := {"pistol": 7, "smg": 4, "rifle": 5, "shotgun": 4, "sniper": 5, "launcher": 4, "laser": 3}
+	var expected := {"pistol": 7, "smg": 4, "rifle": 5, "shotgun": 4, "sniper": 5, "launcher": 4, "homing": 3, "laser": 3}
 	for id in expected:
 		_check(Guns.makers_of(id).size() == expected[id], "%d makers build a %s (%d)" % [expected[id], id, Guns.makers_of(id).size()])
 
@@ -91,7 +91,7 @@ func _names() -> void:
 	g["level"] = 20
 	g["rarity"] = "epic"
 	_check(float(Guns.build(g)["damage"]) > low * 1.25, "level and rarity raise damage")
-	_check(GameData.get_entry("weapons", "autocannon")["damage"] == 9.0, "the standard weapon is untouched")
+	_check(GameData.get_entry("weapons", "autocannon")["damage"] == 9.0, "its frame is untouched")
 
 
 ## How many shots a weapon fires in `seconds`, with the button held or tapped.
@@ -143,7 +143,7 @@ func _duel(record: Dictionary, seconds: float, fire: bool = true) -> Dictionary:
 	floor_body.position.y = -1.0
 	world.add_child(floor_body)
 	var rules := Ruleset.load_id("practice")
-	var loadout := {"primary": Guns.base_of(record), "secondary": "rocket_pod", "equipment": "none", "perk": "none"}
+	var loadout := {"primary": Guns.carrier_of(record), "secondary": "hornet_launcher", "equipment": "none", "perk": "none"}
 	var shooter := Mech.create("lion", rules, loadout, "", {"guns": {"primary": record}})
 	var target := Mech.create("lion", Ruleset.from_dict({"durability_mult": 50.0}))
 	shooter.team = 1
@@ -197,42 +197,40 @@ func _career() -> void:
 	Career.path = "user://guns_test_career.json"
 	Career.reset()
 	Career.start("Tester", "lion", 1234)
-	_check(Career.guns().is_empty() and Career.gun_choice().is_empty(), "a new career has no generated guns")
+	_check(Career.guns().size() == 2 and Career.gun_choice().size() == 2 and Career.guns().all(func(g: Dictionary) -> bool: return Guns.valid(g) and g["rarity"] == "common"), "a new career starts with two common guns, fitted")
 	_check(Career.gun_stock().size() == 6, "the market has six")
 	var before := str(Career.gun_stock())
 	var last := Career.record_result(true, [4, 1], 3, 1)
-	_check((last["loot"] as Array).size() == 2 and Career.guns().size() == 2, "a win finds two guns")
+	_check((last["loot"] as Array).size() == 2 and Career.guns().size() == 4, "a win finds two guns")
 	_check(str(Career.gun_stock()) != before, "and the market restocks")
 	last = Career.record_result(false, [1, 4], 0, 3)
-	_check((last["loot"] as Array).size() == 1 and Career.guns().size() == 3, "a loss finds one")
+	_check((last["loot"] as Array).size() == 1 and Career.guns().size() == 5, "a loss finds one")
 	last = Career.record_result(false, [], 0, 0, true)
 	_check((last["loot"] as Array).is_empty(), "and a forfeit none")
 	var data := Career.current()
 	var wanted: Dictionary = Career.gun_stock()[0]
 	data["credits"] = 0
-	_check(Career.buy_gun(wanted["uid"]) != "" and Career.guns().size() == 3, "no credits, no gun")
+	_check(Career.buy_gun(wanted["uid"]) != "" and Career.guns().size() == 5, "no credits, no gun")
 	data["credits"] = Guns.price(wanted) + 5
 	_check(Career.buy_gun(wanted["uid"]) == "" and data["credits"] == 5 and Career.gun(wanted["uid"]) == wanted, "you get the very gun you saw, at its price")
 	_check(Career.gun_stock().size() == 5 and Career.buy_gun(wanted["uid"]) != "", "and it's gone from the market")
 
-	# A gun on a weapon that isn't owned as a standard one.
+	# Fitting one.
 	var rng := RandomNumberGenerator.new()
 	var rifle := Guns.roll("scrap", rng, "", ["sniper"])
 	(data["guns"] as Array).append(rifle)
-	(data["owned"]["weapon"] as Array).erase("autocannon")
-	var old: Dictionary = (data["loadout"] as Dictionary).duplicate()
-	_check(Career.fit_gun(rifle["uid"], "primary") == "", "it fits without owning the weapon it's built on")
-	_check(data["loadout"]["primary"] == "autocannon" and Career.mech_upgrades()["guns"]["primary"]["uid"] == rifle["uid"], "and goes into the match")
+	var old_uid := str(Career.gun_in("primary")["uid"])
+	_check(Career.fit_gun(rifle["uid"], "primary") == "", "a gun you found goes on your mech")
+	_check(data["loadout"]["primary"] == "meridian_sniper" and Career.mech_upgrades()["guns"]["primary"]["uid"] == rifle["uid"], "and goes into the match")
 	_check(Career.fit_gun(rifle["uid"], "secondary") != "", "one gun can't be in both slots")
 	_check(Career.sell_gun(rifle["uid"]) != "", "or be sold off the mech")
 	var perk: Dictionary = (data["loadout"] as Dictionary).duplicate()
 	_check(Career.set_loadout(perk) == "" and Career.gun_in("primary")["uid"] == rifle["uid"], "changing something else keeps it")
-	_check(Career.set_loadout(perk, ["primary"]) != "", "the standard weapon still has to be owned")
 	Career.save()
 	Career.reset()
 	_check(Career.gun_in("primary").get("uid", "") == rifle["uid"], "it's still fitted after loading the save")
 	data = Career.current()
-	_check(Career.set_loadout(old, ["primary"]) == "" and Career.gun_choice().is_empty(), "back to the standard gun")
+	_check(Career.fit_gun(old_uid, "primary") == "" and Career.gun_in("primary")["uid"] == old_uid, "back to the first gun")
 	var credits := int(data["credits"])
 	_check(Career.sell_gun(rifle["uid"]) == "" and int(data["credits"]) == credits + Guns.sell_price(rifle), "and it sells")
 	while Career.guns().size() < 30:
@@ -259,7 +257,7 @@ func _screens() -> void:
 	hub.render()
 	await process_frame
 	var cards := hub.find_children("SellGun_*", "Button", true, false)
-	_check(cards.size() == 29, "the shop lists the locker (%d to sell)" % cards.size())
+	_check(cards.size() == 28, "the shop lists the locker (%d to sell)" % cards.size())
 	var title := hub.find_children("GunName*", "Label", true, false)
 	_check(not title.is_empty() and (title[0] as Label).size.y > 10.0, "each card shows the gun's name")
 	_check(hub.find_children("BuyGun_*", "Button", true, false).size() >= 5, "and the market")
@@ -321,7 +319,7 @@ func _drag_and_drop(hub: CareerHub) -> void:
 	var page := hub.find_child("StoryLoadout", true, false) as StoryLoadout
 	var second := str(data["loadout"]["secondary"])
 	# A light one, so it can be carried whatever else is on.
-	var card: Control = await _card(page, func(e: Dictionary) -> bool: return not (e["gun"] as Dictionary).is_empty() and e["id"] == "machine_gun")
+	var card: Control = await _card(page, func(e: Dictionary) -> bool: return not (e["gun"] as Dictionary).is_empty() and e["id"] == "meridian_smg")
 	_check(card != null, "the carousel has your generated guns")
 	var uid := str(card.item["gun"]["uid"])
 	await _drag(card, page._slots["primary"])

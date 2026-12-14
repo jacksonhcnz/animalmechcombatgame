@@ -13,6 +13,6 @@
 	"match_time": 180.0,
 	"map": "field",
 	"best_of": 5,
-	"swap_ends": false,
+	"swap_ends": true,
 	"one_life": true
 }

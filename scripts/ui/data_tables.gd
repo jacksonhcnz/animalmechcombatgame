@@ -114,7 +114,7 @@ func _add_tab(tabs: TabContainer, title: String, columns: Array, rows: Array) ->
 static func weapon_rows() -> Array:
 	var rows: Array = []
 	var order := ["primary", "secondary", "bomb", "equipment", "melee"]
-	var ids := GameData.ids("weapons")
+	var ids := GameData.ids("weapons").filter(func(id: String) -> bool: return not bool(GameData.get_entry("weapons", id).get("frame", false)))
 	ids.sort_custom(func(a: String, b: String) -> bool:
 		var wa := GameData.get_entry("weapons", a)
 		var wb := GameData.get_entry("weapons", b)

@@ -1,5 +1,5 @@
 {
-	"id": "machine_gun",
+	"id": "machine_gun", "frame": true,
 	"sound": "machine_gun_shot",
 	"sound_db": -4.0,
 	"name": "Machine Gun",

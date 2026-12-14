@@ -3848,12 +3848,12 @@
 		{
 			"id": "gun_l",
 			"part": "pod_l",
-			"weapon": "autocannon"
+			"weapon": "kestrel_rifle"
 		},
 		{
 			"id": "gun_r",
 			"part": "pod_r",
-			"weapon": "rocket_pod"
+			"weapon": "hornet_launcher"
 		},
 		{
 			"id": "talon",

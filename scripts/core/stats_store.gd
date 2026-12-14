@@ -24,7 +24,7 @@ const MIN_GAMES := 3
 ## ...and this many shots before they are ranked by accuracy.
 const MIN_SHOTS := 20
 
-static var path: String = "user://stats.json"
+static var path: String = SaveDir.file("stats.json")
 static var _mine: Dictionary = {}
 static var _loaded: bool = false
 

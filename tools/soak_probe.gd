@@ -44,12 +44,12 @@ func _run() -> void:
 	LaunchConfig.loadout = {}
 	if _all_mech != "":
 		var roster := []
-		# "lion/pterodactyl": your side flies the first (with AA guns), theirs the second.
+		# "lion/pterodactyl": your side flies the first, theirs the second.
 		var sides := _all_mech.split("/")
 		for i in 5:
 			var mech_id := sides[0] if i < 2 or sides.size() == 1 else sides[1]
 			var aa := sides.size() > 1 and i < 2
-			roster.append({"name": "Bot %d" % i, "mech": mech_id, "team": 1 if i < 2 else 2, "loadout": {"primary": "aa_gun" if aa else "machine_gun", "secondary": "lockon_rockets" if aa else "rocket_pod"}})
+			roster.append({"name": "Bot %d" % i, "mech": mech_id, "team": 1 if i < 2 else 2, "loadout": {"primary": "meridian_smg" if aa else "kestrel_rifle", "secondary": "hornet_launcher"}})
 		LaunchConfig.mech_id = sides[0]
 		LaunchConfig.career = {"roster": roster}
 	var scene := MatchScene.new()

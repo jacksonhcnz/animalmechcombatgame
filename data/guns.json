@@ -1,5 +1,5 @@
 {
-	"notes": "Story mode's generated guns (scripts/core/guns.gd): gun = type + maker + rarity + level + parts + element; name = prefix + title.",
+	"notes": "Generated guns (scripts/core/guns.gd): gun = type + maker + rarity + level + parts + element; name = prefix + title. `factory` are the ready-made common guns everyone can pick outside story mode; `replaces` names the old standard weapons each one took over from (saved loadouts and weapon XP move over).",
 	"max_level": 20,
 	"level_damage": 0.01,
 	"price": {
@@ -223,6 +223,12 @@
 			"id": "launcher",
 			"name": "Launcher",
 			"base": "rocket_pod",
+			"stats": []
+		},
+		{
+			"id": "homing",
+			"name": "Homing Launcher",
+			"base": "lockon_rockets",
 			"stats": []
 		},
 		{
@@ -473,6 +479,11 @@
 					"Thump",
 					"Wallop",
 					"Earthmover"
+				],
+				"homing": [
+					"Hound",
+					"Tracker",
+					"Bloodhound"
 				]
 			}
 		},
@@ -523,6 +534,11 @@
 					"Nest",
 					"Brood",
 					"Colony"
+				],
+				"homing": [
+					"Seeker",
+					"Chaser",
+					"Hunter"
 				]
 			}
 		}
@@ -1282,6 +1298,284 @@
 				}
 			],
 			"text": "Unclaimed after thirty days."
+		}
+	],
+	"factory": [
+		{
+			"id": "kestrel_rifle",
+			"type": "rifle",
+			"maker": "kestrel",
+			"element": "",
+			"parts": {
+				"body": "standard",
+				"barrel": "standard",
+				"grip": "rubber",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Assault rifle that fires in three-round bursts. Accurate at most ranges.",
+			"replaces": [
+				"autocannon"
+			]
+		},
+		{
+			"id": "hornet_rifle",
+			"type": "rifle",
+			"maker": "hornet",
+			"element": "",
+			"parts": {
+				"body": "standard",
+				"barrel": "long",
+				"grip": "rubber",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Assault rifle with a very high rate of fire and light rounds. Good against flyers.",
+			"replaces": [
+				"aa_gun"
+			]
+		},
+		{
+			"id": "meridian_smg",
+			"type": "smg",
+			"maker": "meridian",
+			"element": "",
+			"parts": {
+				"body": "standard",
+				"barrel": "standard",
+				"grip": "rubber",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Fast-firing SMG that gets more accurate the longer you hold the trigger.",
+			"replaces": [
+				"machine_gun"
+			]
+		},
+		{
+			"id": "prisma_smg",
+			"type": "smg",
+			"maker": "prisma",
+			"element": "fire",
+			"parts": {
+				"body": "standard",
+				"barrel": "standard",
+				"grip": "ribbed",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "SMG with fire rounds that set parts burning.",
+			"replaces": []
+		},
+		{
+			"id": "meridian_shotgun",
+			"type": "shotgun",
+			"maker": "meridian",
+			"element": "",
+			"parts": {
+				"body": "standard",
+				"barrel": "standard",
+				"grip": "rubber",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Tight-patterned shotgun for close fights.",
+			"replaces": [
+				"shotgun"
+			]
+		},
+		{
+			"id": "magpie_shotgun",
+			"type": "shotgun",
+			"maker": "magpie",
+			"element": "",
+			"parts": {
+				"body": "standard",
+				"barrel": "short",
+				"grip": "rubber",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Shotgun with a huge magazine and a wide pattern.",
+			"replaces": []
+		},
+		{
+			"id": "meridian_sniper",
+			"type": "sniper",
+			"maker": "meridian",
+			"element": "",
+			"parts": {
+				"body": "standard",
+				"barrel": "long",
+				"grip": "rubber",
+				"sight": "optic",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Sniper: slow, heavy, pinpoint shots from long range.",
+			"replaces": [
+				"sniper_cannon"
+			]
+		},
+		{
+			"id": "prisma_sniper",
+			"type": "sniper",
+			"maker": "prisma",
+			"element": "corrosive",
+			"parts": {
+				"body": "standard",
+				"barrel": "long",
+				"grip": "rubber",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Sniper with corrosive rounds that eat through armour.",
+			"replaces": []
+		},
+		{
+			"id": "hornet_launcher",
+			"type": "launcher",
+			"maker": "hornet",
+			"element": "",
+			"parts": {
+				"body": "standard",
+				"barrel": "standard",
+				"grip": "rubber",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Launcher that empties its rockets very fast.",
+			"replaces": [
+				"rocket_pod"
+			]
+		},
+		{
+			"id": "hornet_homing",
+			"type": "homing",
+			"maker": "hornet",
+			"element": "",
+			"parts": {
+				"body": "standard",
+				"barrel": "standard",
+				"grip": "rubber",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Hold the aim on an enemy more than 10 m off the ground to lock on, then its rockets chase it. Against anything lower they fly straight.",
+			"replaces": [
+				"lockon_rockets"
+			]
+		},
+		{
+			"id": "badger_launcher",
+			"type": "launcher",
+			"maker": "badger",
+			"element": "",
+			"parts": {
+				"body": "standard",
+				"barrel": "long",
+				"grip": "rubber",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Launcher with slow rockets and a bigger blast.",
+			"replaces": [
+				"grenade_launcher"
+			]
+		},
+		{
+			"id": "prisma_launcher",
+			"type": "launcher",
+			"maker": "prisma",
+			"element": "shock",
+			"parts": {
+				"body": "standard",
+				"barrel": "standard",
+				"grip": "ribbed",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Launcher with shock rockets that drain a mech's boost.",
+			"replaces": [
+				"laser_rockets"
+			]
+		},
+		{
+			"id": "oxbow_pistol",
+			"type": "pistol",
+			"maker": "oxbow",
+			"element": "",
+			"parts": {
+				"body": "standard",
+				"barrel": "long",
+				"grip": "rubber",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Heavy pistol: fires as fast as you press the trigger.",
+			"replaces": []
+		},
+		{
+			"id": "prisma_pistol",
+			"type": "pistol",
+			"maker": "prisma",
+			"element": "cryo",
+			"parts": {
+				"body": "standard",
+				"barrel": "standard",
+				"grip": "rubber",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Pistol with cryo rounds that slow the target.",
+			"replaces": []
+		},
+		{
+			"id": "meridian_railgun",
+			"type": "laser",
+			"maker": "meridian",
+			"element": "",
+			"parts": {
+				"body": "standard",
+				"barrel": "railgun",
+				"grip": "rubber",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Laser railgun: one heavy, instant beam at a time, at long range.",
+			"replaces": [
+				"ion_cannon"
+			]
+		},
+		{
+			"id": "prisma_beam",
+			"type": "laser",
+			"maker": "prisma",
+			"element": "fire",
+			"parts": {
+				"body": "standard",
+				"barrel": "beam",
+				"grip": "rubber",
+				"sight": "iron",
+				"stock": "frame",
+				"accessory": ""
+			},
+			"description": "Laser that pours out a steady, instant beam and sets parts burning.",
+			"replaces": []
 		}
 	]
 }

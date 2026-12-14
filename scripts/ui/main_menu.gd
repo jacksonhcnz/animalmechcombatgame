@@ -201,6 +201,12 @@ func _build_range_card(parent: Control) -> void:
 	UiKit.rule(box)
 	box.add_child(UiKit.mono("Versus computer / Offline", UiKit.DIM, 10))
 	var pickers := UiKit.hbox(box, 8)
+	var map_box := UiKit.vbox(pickers, 4)
+	map_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_box.add_child(UiKit.mono("Map", UiKit.DIM, 10))
+	var level_box := UiKit.vbox(pickers, 4)
+	level_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	level_box.add_child(UiKit.mono("Computer pilots' level", UiKit.DIM, 10))
 	_map_pick = OptionButton.new()
 	_map_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var map_ids: Array[String] = GameData.ids("maps")
@@ -212,23 +218,27 @@ func _build_range_card(parent: Control) -> void:
 		if id == LaunchConfig.map:
 			_map_pick.select(_map_pick.item_count - 1)
 	UiKit.style_input(_map_pick)
-	pickers.add_child(_map_pick)
+	map_box.add_child(_map_pick)
 	_level_pick = OptionButton.new()
+	_level_pick.name = "BotLevel"
 	_level_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var levels: Dictionary = GameData.ai_table()["levels"]
-	var default_level := str(GameData.ai_table()["default_level"])
+	var default_level := LaunchConfig.bot_level if levels.has(LaunchConfig.bot_level) else str(GameData.ai_table()["default_level"])
 	for level in levels:
 		_level_pick.add_item(str(level).capitalize())
 		_level_pick.set_item_metadata(_level_pick.item_count - 1, level)
 		if level == default_level:
 			_level_pick.select(_level_pick.item_count - 1)
 	UiKit.style_input(_level_pick)
-	pickers.add_child(_level_pick)
+	level_box.add_child(_level_pick)
 	var sizes := UiKit.hbox(box, 8)
 	for size in [1, 2, 3]:
 		var button := UiKit.primary_button("%dv%d" % [size, size], _on_practice.bind(size))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sizes.add_child(button)
+	var logs := UiKit.link_button("Chat logs (temporary)", UiKit.DIM, func() -> void: ChatLogView.open(self))
+	logs.name = "ChatLogs"
+	box.add_child(logs)
 
 
 func _build_multiplayer_card(parent: Control) -> void:

@@ -25,7 +25,12 @@ static func balance_version() -> int:
 
 ## The computer pilots' skill levels (data/ai.json).
 static func ai_table() -> Dictionary:
-	return read_json(DATA_DIR + "/ai.json")
+	if _ai.is_empty():
+		_ai = read_json(DATA_DIR + "/ai.json")
+	return _ai
+
+
+static var _ai: Dictionary = {}
 
 
 static func _validate_ai() -> Array[String]:
@@ -47,7 +52,17 @@ static func _validate_ai() -> Array[String]:
 ## Data taken out of the game (the energy shield moved from equipment to weapons). Their ids are
 ## skipped even if an old copy of the file is still lying in the data folder (a copy of the project
 ## that was updated by copying files over it).
-const RETIRED := {"weapons": ["flak_cannon", "flak_burst"], "equipment": ["energy_shield"]}
+##
+## The old standard guns went when generated guns took over (guns.json `factory`): Guns.current_id
+## says what each became.
+const RETIRED := {
+	"weapons": ["flak_cannon", "flak_burst", "sniper_cannon", "ion_cannon", "laser_rockets", "grenade_launcher", "aa_gun"],
+	"equipment": ["energy_shield", "sniper_rifle"],
+}
+
+## Tests only: entries used as if they were data files ({"weapons": {id: entry}}), so the guidance,
+## scope and charge code can still be tested with guns the game no longer ships (tests/old_weapons.gd).
+static var test_entries: Dictionary = {}
 
 
 ## IDs of every data file of a kind ("mechs", "weapons", "rulesets"), sorted.
@@ -59,6 +74,11 @@ static func ids(kind: String) -> Array[String]:
 	for file in dir.get_files():
 		if file.ends_with(".json") and not RETIRED.get(kind, []).has(file.get_basename()):
 			result.append(file.get_basename())
+	if kind == "weapons":
+		result.append_array(Guns.factory_ids())
+	for id: String in test_entries.get(kind, {}):
+		if not result.has(id):
+			result.append(id)
 	result.sort()
 	return result
 
@@ -68,9 +88,13 @@ static func get_entry(kind: String, id: String) -> Dictionary:
 	# Maps made in the map editor live in the player's own folder, not res://data.
 	if kind == "maps" and MapStore.is_custom(id):
 		return MapStore.load_map(id)
+	if (test_entries.get(kind, {}) as Dictionary).has(id):
+		return test_entries[kind][id]
 	if RETIRED.get(kind, []).has(id):
 		return {}
 	var key := "%s/%s" % [kind, id]
+	if not _cache.has(key) and kind == "weapons" and Guns.is_factory(id):
+		_cache[key] = Guns.factory_def(id)
 	if not _cache.has(key):
 		var entry := read_json("%s/%s/%s.json" % [DATA_DIR, kind, id])
 		_cache[key] = Points.resolve(entry) if kind == "mechs" else entry

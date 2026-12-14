@@ -44,7 +44,7 @@ const DEFAULT_AXES := {
 	"twist": {"axis": 3, "invert": false},
 }
 ## Buttons, in the order Options lists them, with their default button (0 is the trigger).
-const BUTTON_ACTIONS: Array[String] = ["fire_primary", "fire_secondary", "fire_melee", "use_equipment", "jump", "descend", "sprint", "fire_bomb", "move_back", "toggle_view", "center_aim", "free_look"]
+const BUTTON_ACTIONS: Array[String] = ["fire_primary", "fire_secondary", "fire_melee", "use_equipment", "jump", "descend", "sprint", "fire_bomb", "move_back", "toggle_view", "center_aim", "free_look", "voice_menu"]
 const DEFAULT_BUTTONS := {
 	"fire_primary": 0, "fire_secondary": 1, "fire_melee": 2, "use_equipment": 3, "jump": 4,
 	"descend": 5, "sprint": 6, "fire_bomb": 7, "toggle_view": 8, "center_aim": 9,
@@ -55,7 +55,7 @@ const BUTTON_TITLES := {
 	"fire_primary": "Primary weapon", "fire_secondary": "Secondary weapon", "fire_melee": "Melee",
 	"use_equipment": "Use equipment", "jump": "Jump / climb", "descend": "Crouch / descend",
 	"sprint": "Sprint", "fire_bomb": "Air Bomb", "move_back": "Reverse", "toggle_view": "Toggle view",
-	"center_aim": "Centre aim", "free_look": "Free look",
+	"center_aim": "Centre aim", "free_look": "Free look", "voice_menu": "Voice menu",
 }
 const THROTTLE_MODES: Array[String] = ["forward", "centre"]
 ## Words in a device's name that mark it as a flight stick, throttle or pedals.

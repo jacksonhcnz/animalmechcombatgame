@@ -9,7 +9,7 @@ extends RefCounted
 
 const THIS_DEVICE := "This device"
 
-static var path: String = "user://xp_progress.json"
+static var path: String = SaveDir.file("xp_progress.json")
 static var _data: Dictionary = {}
 static var _loaded: bool = false
 
@@ -31,6 +31,12 @@ static func _ensure() -> void:
 				if parsed.get(key) is Dictionary:
 					_data[key] = parsed[key]
 			_data["last"] = str(parsed.get("last", ""))
+			# XP and picks from before the old standard guns went.
+			_data["picks"] = Guns.moved(_data["picks"])
+			for server in _data["servers"]:
+				var entry: Variant = _data["servers"][server]
+				if entry is Dictionary and entry.get("weapons") is Dictionary:
+					entry["weapons"] = Guns.moved(entry["weapons"])
 
 
 static func save() -> void:

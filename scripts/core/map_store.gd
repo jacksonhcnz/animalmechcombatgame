@@ -5,7 +5,7 @@ extends RefCounted
 ## A client playing on a server's custom map is sent the map when it joins and keeps it here in
 ## memory for the match.
 
-const DIR := "user://maps"
+static var DIR: String = SaveDir.file("maps")
 const PREFIX := "custom_"
 
 static var _loaded: Dictionary = {}

@@ -204,6 +204,12 @@ func _render_hub() -> void:
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(fill)
+	var logs := UiKit.link_button("Chat logs (temporary)", UiKit.DIM, func() -> void: ChatLogView.open(self))
+	logs.name = "ChatLogs"
+	footer.add_child(logs)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(24, 0)
+	footer.add_child(gap)
 	var retire := UiKit.link_button("Retire (delete this career)", UiKit.DIM, _press_retire, true)
 	retire.name = "Retire"
 	footer.add_child(retire)
@@ -232,8 +238,6 @@ func _last_result(parent: Control, last: Dictionary) -> void:
 		extras.append("a %s challenge bonus" % _cr(int(last["challenge_bonus"])))
 	if int(last.get("goal_bonus", 0)) > 0:
 		extras.append("a %s bonus for your season goal" % _cr(int(last["goal_bonus"])))
-	if int(last.get("ammo_cost", 0)) > 0:
-		extras.append("less %s for ammo" % _cr(int(last["ammo_cost"])))
 	if int(last.get("hire_fee", 0)) > 0:
 		extras.append("less %s for your hired pilots" % _cr(int(last["hire_fee"])))
 	var line := "Prize %s, team cut %s, you earned %s%s.   Your kills %d, deaths %d.   +%d rank points." % [_cr(int(last["prize"])), _cr(int(last["team_cut"])), _cr(int(last["paid"])), " (with %s)" % " and ".join(extras) if not extras.is_empty() else "", int(last.get("kills", 0)), int(last.get("deaths", 0)), int(last.get("rank_points", 0))]
@@ -337,7 +341,7 @@ func _event_panel(parent: Control) -> void:
 		"owner":
 			text = "The owner is short of money this week and asks you to help out: let the team take a bigger share of the next prize, or do without team repairs until the next match."
 		"black_market":
-			text = "A dealer offers you a prototype %s, a league ahead of the shop, for %s. It can't be sold on, and the team won't like it." % [_item_name("primary", str(e["weapon"])), _cr(int(e["price"]))]
+			text = "A dealer offers you a %s, from a league above, for %s. It can't be sold on, and the team won't like it." % [Guns.summary(e["gun"]), _cr(int(e["price"]))]
 		"weather":
 			text = "%s on %s for the next match." % ["Night falls" if e["weather"] == "night" else "Thick fog rolls in", GameData.get_entry("maps", str(e["map"])).get("name", e["map"])]
 		"press":
@@ -439,9 +443,7 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 		rival.name = "RivalTag"
 		box.add_child(rival)
 	var lineup: Array[String] = []
-	var pilots: Array = (them.get("pilots", []) as Array).duplicate()
-	if not Career.former_on(str(fixture["opponent"])).is_empty() and not pilots.is_empty():
-		pilots[0] = Career.former_on(str(fixture["opponent"]))["name"]
+	var pilots := Career.pilots_of(str(fixture["opponent"]))
 	var mechs: Array = them.get("mechs", [])
 	for i in mechs.size():
 		lineup.append("%s (%s)" % [pilots[i] if i < pilots.size() else "?", _mech_name(str(mechs[i]))])
@@ -469,13 +471,6 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	elif stage != "":
 		_pair(grid, "Playoffs", "Prizes are doubled")
 	_pair(grid, "Leaving early", "Forfeit: a loss with no prize")
-	var loaded: Array[String] = []
-	for slot: String in Career.ammo_choice():
-		var id := str(Career.ammo_choice()[slot])
-		loaded.append(str(SpecialAmmo.type(id)["name"]))
-	if not loaded.is_empty():
-		var ammo_line := ", ".join(loaded) + (": %s this match" % _cr(Career.ammo_cost()) if Career.ammo_cost() > 0 else ", from the team")
-		_pair(grid, "Ammo", ammo_line)
 	var w := Career.week()
 	var notes: Array[String] = []
 	if str(w.get("weather", "")) != "":
@@ -1228,7 +1223,19 @@ func _teammates_panel(parent: Control, mates: Array, wide: bool = false) -> void
 		panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(panel)
 	var outer := UiKit.vbox(panel, 6)
-	outer.add_child(UiKit.mono("Teammates", UiKit.DIM, 11))
+	var head := UiKit.hbox(outer, 12)
+	var label := UiKit.mono("Teammates", UiKit.DIM, 11)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(label)
+	if Career.has_career() and wide:
+		var all := UiKit.link_button("All pilots", UiKit.LIME, func() -> void: PilotsView.open(self))
+		all.name = "AllPilots"
+		head.add_child(all)
+		for line in CareerPilots.headlines(1):
+			var news := UiKit.label(line, 12, UiKit.TEXT)
+			news.name = "PilotNews"
+			news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			outer.add_child(news)
 	var columns: BoxContainer = UiKit.hbox(outer, 20) if wide else outer
 	for i in mates.size():
 		var mate: Dictionary = mates[i]
@@ -1238,7 +1245,7 @@ func _teammates_panel(parent: Control, mates: Array, wide: bool = false) -> void
 		box.add_child(UiKit.label("%s  /  %s" % [mate["name"], _mech_name(str(mate["mech"]))], 15))
 		var about := str(mate.get("about", ""))
 		if mate.has("chemistry") and Career.has_career():
-			about = "%s, %s pilot, chemistry %d" % [about, Career.mate_level(mate).capitalize(), int(mate["chemistry"])]
+			about = "%s, %s, rated %d and %s, chemistry %d" % [about, CareerPilots.style_name(str(mate["name"])).to_lower(), CareerPilots.rating(str(mate["name"])), CareerPilots.form_word(float(CareerPilots.record(str(mate["name"]))["form"])), int(mate["chemistry"])]
 		if about != "":
 			var about_label := UiKit.label(about, 12, UiKit.DIM)
 			about_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1275,7 +1282,6 @@ func _play(fixture: Dictionary) -> void:
 	career["roster"] = Career.match_roster(fixture)
 	career["condition"] = (Career.current().get("condition", {}) as Dictionary).duplicate()
 	career["upgrades"] = Career.mech_upgrades()
-	career["tactics"] = Career.has_tactics()
 	career["weather"] = str(Career.week().get("weather", ""))
 	career["team_names"] = [str(Career.my_team()["name"]), str(Career.team(str(fixture["opponent"]))["name"])]
 	career["title"] = "%s, season %d, match %d" % [Career.league()["name"], int(Career.season()["number"]), int(fixture["index"]) + 1]

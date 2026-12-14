@@ -33,7 +33,7 @@ extends RefCounted
 const VERSION := 1
 const TABLE_PATH := "res://data/career.json"
 
-static var path: String = "user://career.json"
+static var path: String = SaveDir.file("career.json")
 static var _data: Dictionary = {}
 static var _loaded: bool = false
 
@@ -93,6 +93,9 @@ static func _ensure() -> void:
 					(_data["rosters"][league_id] as Array).append(my_team_id())
 					(_data["rosters"][leagues()[0]["id"]] as Array).append(swap)
 				_data["joined"] = []
+			_replace_old_guns()
+			# Careers from before pilots had records and managers.
+			CareerPilots.ensure()
 			# A season whose league matches were all played before the playoffs came in starts them.
 			if regular_over() and not (_data.get("season", {}) as Dictionary).has("playoffs") and not (_data.get("season", {}) as Dictionary).is_empty():
 				_start_playoffs()
@@ -111,7 +114,7 @@ static func has_career() -> bool:
 ## Each story pilot is a career of its own: the first in user://career.json, more in
 ## user://career_2.json, user://career_3.json and on. The one last chosen is remembered.
 ## The folder the pilots' saves are in (tests use their own).
-static var pilot_dir: String = "user://"
+static var pilot_dir: String = SaveDir.root()
 
 
 ## The saved pilots' files, oldest first.
@@ -251,8 +254,75 @@ static func start(pilot: String, mech_id: String, seed: int = -1) -> void:
 	_data["rosters"] = _starting_rosters()
 	_data["joined"] = []
 	_data["crew"] = _crew_for(my_team_id())
+	CareerPilots.ensure()
 	_data["season"] = _new_season(1)
+	# The starter's two guns are yours: plain level 1 ones, ready to be bettered.
+	_data["guns"] = []
+	_data["gun_slots"] = {}
+	for slot in ["primary", "secondary"]:
+		var id := str(_data["loadout"][slot])
+		if Guns.is_factory(id):
+			var g := Guns.factory_record(id)
+			g["uid"] = "starter_%s" % slot
+			(_data["guns"] as Array).append(g)
+			_data["gun_slots"][slot] = g["uid"]
 	save()
+
+
+## Careers from before the standard guns went: each one you owned becomes a generated gun of the
+## same sort from your league, fitted where the old one was.
+static func _replace_old_guns() -> void:
+	_data.erase("ammo")
+	if not _data.has("guns"):
+		_data["guns"] = []
+	if not _data.has("gun_slots"):
+		_data["gun_slots"] = {}
+	var loadout: Dictionary = _data.get("loadout", {})
+	var owned: Dictionary = _data["owned"]
+	var league_id := str(_data.get("league", "scrap"))
+	var rng := _gun_rng("old guns")
+	var swap := func(old: String) -> String:
+		var floor_id: String = "rare" if ["ion_cannon", "laser_rockets", "lockon_rockets", "sniper_cannon"].has(old) else "uncommon"
+		var g := Guns.roll(league_id, rng, floor_id, [Guns.type_of(Guns.current_id(old))])
+		(_data["guns"] as Array).append(g)
+		return str(g["uid"])
+	# The generated guns already fitted stay: their slots now name the factory gun of their type.
+	for slot in ["primary", "secondary"]:
+		var g := gun(str((_data["gun_slots"] as Dictionary).get(slot, "")))
+		if not g.is_empty() and Guns.base_of(g) == str(loadout.get(slot, "")):
+			loadout[slot] = Guns.carrier_of(g)
+	var made := {}
+	for old: String in (owned.get("weapon", []) as Array).duplicate():
+		if Guns.current_id(old) != old:
+			(owned["weapon"] as Array).erase(old)
+			made[old] = swap.call(old)
+	for slot in ["primary", "secondary"]:
+		var old := str(loadout.get(slot, ""))
+		if Guns.current_id(old) == old:
+			continue
+		var uid: String = made.get(old, "")
+		made.erase(old)  # a second one of the same needs a gun of its own
+		if uid == "":
+			uid = swap.call(old)
+		_data["gun_slots"][slot] = uid
+		loadout[slot] = Guns.carrier_of(gun(uid))
+	if (owned.get("equipment", []) as Array).has("sniper_rifle"):
+		(owned["equipment"] as Array).erase("sniper_rifle")
+		swap.call("sniper_cannon")
+	if str(loadout.get("equipment", "")) == "sniper_rifle":
+		loadout["equipment"] = "none"
+	# Too heavy now: the equipment comes off (it's still yours).
+	var mech := GameData.get_entry("mechs", str(_data.get("mech", "")))
+	if not mech.is_empty() and not loadout.is_empty() and not Loadout.fits(mech, Loadout.complete(loadout, str(_data["mech"]))):
+		loadout["equipment"] = "none"
+	# A sponsor's gun, or an offer of one, was a standard gun.
+	var deals: Array = [_data.get("contract", {}), _data.get("poach", {})]
+	deals.append_array(_data.get("offers", []))
+	for deal: Dictionary in deals:
+		if (deal.get("extra", {}) as Dictionary).has("weapon"):
+			deal["extra"] = {}
+	if str((_data.get("event", {}) as Dictionary).get("kind", "")) == "black_market" and not _data["event"].has("gun"):
+		_data["event"] = {}
 
 
 static func league() -> Dictionary:
@@ -427,6 +497,16 @@ static func next_fixture() -> Dictionary:
 	return {"index": index, "opponent": opponent, "map": maps[(int(s.get("first_map", 0)) + index) % maps.size()], "playoff": stage}
 
 
+## Who flies for a computer team just now.
+static func pilots_of(team_id: String) -> Array:
+	var pilots := CareerPilots.lineup(team_id).duplicate()
+	# A teammate who left you may be flying for them now.
+	var former := former_on(team_id)
+	if not former.is_empty() and not pilots.is_empty() and not pilots.has(former["name"]):
+		pilots[0] = former["name"]
+	return pilots
+
+
 ## The computer pilots for a fixture, for NetSession.start_offline: your two teammates on team 1
 ## and the opposing team on team 2. [{"name", "mech", "team", "level", "loadout"}, ...]
 static func match_roster(fixture: Dictionary) -> Array:
@@ -447,23 +527,20 @@ static func match_roster(fixture: Dictionary) -> Array:
 			for key: String in bonus:
 				tuning[key] = float(tuning.get(key, 0.0)) + float(bonus[key])
 			mate_tuned["tuning"] = tuning
-		if not league_ammo(teammate_loadout()).is_empty():
-			mate_tuned["ammo"] = league_ammo(teammate_loadout())
 		_bring_guns(mate_tuned, teammate_loadout(), fixture, str(mate["name"]))
-		roster.append({"name": mate["name"], "mech": mate["mech"], "team": 1, "level": mate_level(mate), "loadout": teammate_loadout(), "upgrades": mate_tuned, "paint": _team_paint(mine),
+		var flies := CareerPilots.for_match(str(mate["name"]), mate_level(mate), str(mate.get("personality", "")))
+		roster.append({"name": mate["name"], "mech": mate["mech"], "team": 1, "traits": flies["traits"], "style": flies["style"], "morale": flies["morale"], "level": mate_level(mate), "loadout": teammate_loadout(), "upgrades": mate_tuned, "paint": _team_paint(mine),
 			"careful": bool(_personality(mate).get("careful", true)), "order": order_for(str(mate["name"])),
 			"personality": str(mate.get("personality", "")), "chemistry": int(mate.get("chemistry", 0))})
 	var them := team(str(fixture.get("opponent", "")))
 	var mechs: Array = them.get("mechs", [])
-	var pilots: Array = (them.get("pilots", []) as Array).duplicate()
-	# A teammate who left you may be flying for them now.
-	var former := former_on(str(fixture.get("opponent", "")))
-	if not former.is_empty() and not pilots.is_empty():
-		pilots[0] = former["name"]
+	var pilots := pilots_of(str(fixture.get("opponent", "")))
 	for i in mechs.size():
-		var their_tuned := _with_ammo(tuned, them.get("loadout", {}))
+		var who := str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1)
+		var flies := CareerPilots.for_match(who, team_level(them))
+		var their_tuned := tuned.duplicate()
 		_bring_guns(their_tuned, them.get("loadout", {}), fixture, "%s %d" % [them.get("id", ""), i])
-		roster.append({"name": str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1), "mech": mechs[i], "team": 2, "level": team_level(them), "loadout": them.get("loadout", {}), "upgrades": their_tuned, "paint": _team_paint(them)})
+		roster.append({"name": who, "mech": mechs[i], "team": 2, "traits": flies["traits"], "style": flies["style"], "morale": flies["morale"], "level": team_level(them), "loadout": them.get("loadout", {}), "upgrades": their_tuned, "paint": _team_paint(them)})
 	return roster
 
 
@@ -501,7 +578,7 @@ static func payout(won: bool, forfeit: bool = false, stage: String = "") -> Dict
 ## moves the playoffs on), and saves. Returns the result: {"opponent", "map", "won", "rounds":
 ## [ours, theirs], "kills", "deaths", "forfeit", "playoff", "prize", "team_cut", "paid",
 ## "title_bonus"}.
-static func record_result(won: bool, rounds: Array, kills: int, deaths: int, forfeit: bool = false, wear: Dictionary = {}) -> Dictionary:
+static func record_result(won: bool, rounds: Array, kills: int, deaths: int, forfeit: bool = false, wear: Dictionary = {}, pilots: Dictionary = {}) -> Dictionary:
 	var fixture := next_fixture()
 	if fixture.is_empty():
 		return {}
@@ -524,9 +601,6 @@ static func record_result(won: bool, rounds: Array, kills: int, deaths: int, for
 	_data["poach"] = {}
 	_apply_extra(result, won, forfeit)
 	_apply_week(result, won, forfeit, wear)
-	# Ammo the team doesn't supply is paid for, used or not.
-	result["ammo_cost"] = ammo_cost()
-	result["paid"] = int(result["paid"]) - int(result["ammo_cost"])
 	_apply_goal(result, won, forfeit)
 	if not forfeit:
 		_grow_chemistry(won)
@@ -559,6 +633,8 @@ static func record_result(won: bool, rounds: Array, kills: int, deaths: int, for
 	else:
 		_playoff_result(stage, my_team_id() if won else str(fixture["opponent"]))
 	_data["last"] = result
+	# How it went for the computer pilots in it, and what their managers make of that.
+	CareerPilots.after_yours(str(fixture["opponent"]), won, pilots)
 	# Something may come up before the next match.
 	_data["event"] = {}
 	if stage == "" and not regular_over():
@@ -575,7 +651,7 @@ static func _tally(standings: Dictionary, id: String, won: bool) -> void:
 
 ## A worked-out match between two computer teams: the stronger is likelier to win. True if `a` wins.
 static func _sim_match(a: Dictionary, b: Dictionary, rng: RandomNumberGenerator) -> bool:
-	var chance := clampf(0.5 + (float(a.get("strength", 0.5)) - float(b.get("strength", 0.5))) * 0.8, 0.1, 0.9)
+	var chance := clampf(0.5 + (CareerPilots.strength(a) - CareerPilots.strength(b)) * 0.8, 0.1, 0.9)
 	return rng.randf() < chance
 
 
@@ -592,6 +668,8 @@ static func _play_other_matches(standings: Dictionary, busy: String, index: int)
 		var a_wins := _sim_match(free[i], free[i + 1], rng)
 		_tally(standings, free[i]["id"], a_wins)
 		_tally(standings, free[i + 1]["id"], not a_wins)
+		CareerPilots.worked_out(str(free[i]["id"]), a_wins)
+		CareerPilots.worked_out(str(free[i + 1]["id"]), not a_wins)
 
 
 ## --- Playoffs ---
@@ -763,6 +841,8 @@ static func finish_season() -> void:
 	var tables := {}
 	for entry: Dictionary in leagues():
 		tables[entry["id"]] = standings() if entry["id"] == from else _sim_league(entry["id"], number)
+		if entry["id"] != from:
+			CareerPilots.season_elsewhere(tables[entry["id"]])
 	var going := {}  # team id -> league it moves to
 	for entry: Dictionary in leagues():
 		var rows: Array = tables[entry["id"]]
@@ -826,6 +906,7 @@ static func finish_season() -> void:
 	done["released"] = released
 	_data["released"] = released
 	_crew_season(rate)
+	CareerPilots.new_season()
 	_data["season"] = _new_season(number + 1)
 	_data["last"] = {}
 	_data["moved"] = {}
@@ -981,6 +1062,7 @@ static func _crew_season(rate: float) -> void:
 		if rate >= float(c["growth"]["min_win_rate"]) or int(mate.get("skill", 0)) < 0:
 			if int(mate.get("skill", 0)) < int(c["growth"]["max_above"]):
 				mate["skill"] = int(mate.get("skill", 0)) + 1
+				CareerPilots.sharpen(CareerPilots.record(str(mate["name"])), 5.0)
 				news.append({"kind": "grew", "name": mate["name"]})
 		var retire_after := int(info.get("retire_after", 0))
 		var retiring := retire_after > 0 and int(mate["seasons"]) >= retire_after
@@ -992,7 +1074,7 @@ static func _crew_season(rate: float) -> void:
 				taken.append(gone["name"])
 			var fresh: Array = []
 			for entry: Dictionary in c["pool"]:
-				if not taken.has(entry["name"]):
+				if not taken.has(entry["name"]) and not (_data.get("pilots", {}) as Dictionary).has(entry["name"]):
 					fresh.append(entry)
 			if fresh.is_empty():
 				continue
@@ -1011,8 +1093,11 @@ static func _crew_season(rate: float) -> void:
 				if not _data.has("former"):
 					_data["former"] = []
 				(_data["former"] as Array).append({"name": mate["name"], "mech": mate["mech"], "team": to})
+				if to != "":
+					CareerPilots.joined_team(str(mate["name"]), to)
 				news.append({"kind": "left", "name": mate["name"], "team": to, "new": replacement["name"]})
 			crew[i] = replacement
+			CareerPilots.record(str(replacement["name"]), mate_level(replacement), str(replacement["personality"]))
 	_data["crew_news"] = news
 
 
@@ -1093,20 +1178,14 @@ static func _make_event(kind: String, rng: RandomNumberGenerator) -> Dictionary:
 			crew[who]["stand_in"] = str(names[rng.randi() % names.size()])
 			return {"kind": "injury", "name": crew[who]["name"], "matches": crew[who]["injured"], "stand_in": crew[who]["stand_in"]}
 		"challenge":
-			return {"kind": "challenge", "sponsor": str((table()["contracts"]["extras"]["sponsor"]["names"] as Array)[rng.randi() % (table()["contracts"]["extras"]["sponsor"]["names"] as Array).size()]), "bonus": int(round(prize * float(k["bonus_wins"])))}
+			return {"kind": "challenge", "sponsor": str(Guns._pick(Guns.table()["makers"], rng)["name"]), "bonus": int(round(prize * float(k["bonus_wins"])))}
 		"owner":
 			return {"kind": "owner"}
 		"black_market":
-			var guns: Array = []
-			var mech_id := str(_data.get("mech", ""))
-			for item: Dictionary in shop_items():
-				var above := league_rank(str(item["league"])) - league_rank(str(_data["league"]))
-				if item["kind"] == "weapon" and above >= 1 and above <= 2 and not owns("weapon", str(item["id"])) and Loadout.options("primary", mech_id).has(item["id"]):
-					guns.append(item)
-			if guns.is_empty():
-				return {}
-			var gun: Dictionary = guns[rng.randi() % guns.size()]
-			return {"kind": "black_market", "weapon": str(gun["id"]), "price": int(round(int(gun["price"]) * float(k["price_mult"])))}
+			# A gun from the league above, rare or better, for less than the market asks.
+			var above := mini(league_index() + 1, leagues().size() - 1)
+			var offered := Guns.roll(str(leagues()[above]["id"]), rng, "rare")
+			return {"kind": "black_market", "gun": offered, "price": int(round(Guns.price(offered) * float(k["price_mult"]) / 10.0)) * 10}
 		"weather":
 			var list: Array = k["kinds"]
 			var weather := str(list[rng.randi() % list.size()])
@@ -1160,14 +1239,18 @@ static func answer_event(choice: String) -> String:
 		"black_market/buy":
 			if int(_data["credits"]) < int(e["price"]):
 				return "You need %s more." % _credits_text(int(e["price"]) - int(_data["credits"]))
+			if guns().size() >= int(Guns.table()["locker"]):
+				return "Your gun locker is full: sell one first."
 			_data["credits"] = int(_data["credits"]) - int(e["price"])
 			_data["spent"] = int(_data.get("spent", 0)) + int(e["price"])
-			(_data["owned"]["weapon"] as Array).append(str(e["weapon"]))
+			if not _data.has("guns"):
+				_data["guns"] = []
+			(_data["guns"] as Array).append(e["gun"])
 			if not _data.has("hot"):
 				_data["hot"] = []
-			(_data["hot"] as Array).append(str(e["weapon"]))
+			(_data["hot"] as Array).append(str(e["gun"]["uid"]))
 			_change_trust_by(int(k["trust"]))
-			said = "The %s is yours. It can't be sold on, and the team has heard about it." % _weapon_name(str(e["weapon"]))
+			said = "The %s is yours. It can't be sold on, and the team has heard about it." % Guns.gun_name(e["gun"])
 		"press/humble":
 			_change_trust_by(int(k["humble_trust"]))
 			said = "The team likes a humble pilot."
@@ -1277,21 +1360,25 @@ static func career_goals() -> Array:
 
 
 ## --- Team orders ---
-## With the tactics coach service, you give each teammate an order before a match: attack (bold,
+## With any team, orders go out during the match. With the tactics coach service, you also give each teammate an order before a match: attack (bold,
 ## up close), defend (hold near the start), support (stay near you and take on what's near you) or
 ## follow (stay with you). In the match, the number keys give orders over the radio (AiPilot.COMMANDS):
 ## follow me, flank, attack my target and hold. Your pilot calls each one (`crew.radio.calls`) and
 ## each teammate answers in their own words (`radio` in their personality). A teammate can refuse
 ## an order their personality doesn't like (`refuse`: a chance per order), less often the better
-## your chemistry: the chance shrinks to nothing at 100 chemistry.
+## your chemistry: the chance shrinks to nothing at 100 chemistry. A tactics coach halves it.
 
 const ORDERS: Array[String] = ["attack", "defend", "support", "follow"]
+
+
+## How much of a teammate's chance to refuse is left with a tactics coach.
+const COACHED := 0.5
 
 
 ## The chance a teammate with `kind` of personality refuses an in-match `command`.
 static func refuse_chance(kind: String, command: String, chemistry: int) -> float:
 	var chances: Dictionary = table()["crew"]["personalities"].get(kind, {}).get("refuse", {})
-	return float(chances.get(command, 0.0)) * clampf(1.0 - float(chemistry) / 100.0, 0.0, 1.0)
+	return float(chances.get(command, 0.0)) * clampf(1.0 - float(chemistry) / 100.0, 0.0, 1.0) * (COACHED if has_tactics() else 1.0)
 
 
 ## What your pilot says over the radio for an in-match order ("free" for weapons free), and which
@@ -1466,7 +1553,7 @@ static func _independent_offer() -> Dictionary:
 static func extra_text(extra: Dictionary) -> String:
 	match str(extra.get("kind", "")):
 		"sponsor":
-			return "Sponsor: %s pays %s a match you carry their %s" % [extra["sponsor"], _credits_text(int(extra["bonus"])), _weapon_name(str(extra["weapon"]))]
+			return "Sponsor: %s pays %s a match you carry their %s" % [extra["sponsor"], _credits_text(int(extra["bonus"])), Guns.gun_name(extra["gun"])]
 		"image":
 			return "Image clause: never lose to %s" % team(str(extra["team"])).get("name", extra["team"])
 		"no_trade":
@@ -1494,15 +1581,9 @@ static func _make_extra(team_id: String, league_id: String, rng: RandomNumberGen
 	var kinds := ["sponsor", "image", "no_trade"]
 	var kind: String = kinds[rng.randi() % kinds.size()]
 	if kind == "sponsor":
-		var guns: Array = []
-		var mech_id := str(_data.get("mech", ""))
-		for item: Dictionary in shop_items():
-			if item["kind"] == "weapon" and league_rank(str(item["league"])) <= league_rank(league_id) and Loadout.options("primary", mech_id).has(item["id"]):
-				guns.append(str(item["id"]))
-		if guns.is_empty():
-			return {}
-		var names: Array = x["sponsor"]["names"]
-		return {"kind": "sponsor", "sponsor": str(names[rng.randi() % names.size()]), "weapon": guns[rng.randi() % guns.size()],
+		# A gun maker and one of its better guns.
+		var sponsored := Guns.roll(league_id, rng, "uncommon")
+		return {"kind": "sponsor", "sponsor": str(Guns.maker(str(sponsored["maker"]))["name"]), "gun": sponsored,
 			"bonus": int(round(int(leagues()[league_index(league_id)]["prize_win"]) * float(x["sponsor"]["bonus_wins"])))}
 	if kind == "image":
 		var others: Array = []
@@ -1522,8 +1603,7 @@ static func _apply_extra(result: Dictionary, won: bool, forfeit: bool) -> void:
 	var x: Dictionary = table()["contracts"].get("extras", {})
 	match str(extra.get("kind", "")):
 		"sponsor":
-			var loadout: Dictionary = _data.get("loadout", {})
-			if not forfeit and (loadout.get("primary", "") == extra["weapon"] or loadout.get("secondary", "") == extra["weapon"]):
+			if not forfeit and gun_equipped(sponsor_gun()):
 				result["sponsor_bonus"] = int(extra["bonus"])
 				result["paid"] = int(result["paid"]) + int(extra["bonus"])
 			else:
@@ -1569,10 +1649,10 @@ static func fit_with(team_id: String) -> String:
 ## another team's pilots (you take the third seat). [{"name", "mech", "about"}, ...]
 static func teammates_of(team_id: String) -> Array:
 	var entry := team(team_id)
-	if entry.has("teammates"):
-		return entry["teammates"]
 	var list: Array = []
-	var pilots: Array = entry.get("pilots", [])
+	var pilots := CareerPilots.lineup(team_id) if _loaded and _data.has("lineups") else entry.get("pilots", []) as Array
+	if entry.has("teammates") and pilots.slice(0, 2) == (entry.get("pilots", []) as Array).slice(0, 2):
+		return entry["teammates"]
 	var mechs: Array = entry.get("mechs", [])
 	for i in mini(2, mechs.size()):
 		list.append({"name": str(pilots[i]) if i < pilots.size() else "Pilot %d" % (i + 1), "mech": mechs[i], "about": ""})
@@ -1619,104 +1699,9 @@ static func mech_upgrades() -> Dictionary:
 	var levels := upgrade_levels().duplicate()
 	if not (service("tuning", {}) as Dictionary).is_empty():
 		levels["tuning"] = (service("tuning", {}) as Dictionary).duplicate()
-	if not ammo_choice().is_empty():
-		levels["ammo"] = ammo_choice()
 	if not gun_choice().is_empty():
 		levels["guns"] = gun_choice()
 	return levels
-
-
-## --- Special ammo ---
-## Your team supplies the ammo types its league can get (`ammo.types`, each from a league on); any
-## other type that fits your gun can be loaded at your own cost, per match (its `price`, times the
-## league's repair prices). An independent outfit is supplied standard rounds only.
-
-static func ammo_supplied(id: String) -> bool:
-	if id == "standard":
-		return true
-	if is_independent():
-		return false
-	return league_rank(str(SpecialAmmo.type(id).get("league", ""))) <= league_rank(str(_data.get("league", "")))
-
-
-static func ammo_price(id: String) -> int:
-	if ammo_supplied(id):
-		return 0
-	var mult := float(table()["repairs"]["league_mult"].get(str(_data.get("league", "")), 1.0))
-	return int(round(int(SpecialAmmo.type(id).get("price", 0)) * mult))
-
-
-## The ammo loaded in a gun slot ("primary" or "secondary"): standard if it doesn't fit the gun.
-static func ammo_for(slot: String) -> String:
-	_ensure()
-	var id := str((_data.get("ammo", {}) as Dictionary).get(slot, "standard"))
-	return id if SpecialAmmo.fits(id, str(_data.get("loadout", {}).get(slot, ""))) else "standard"
-
-
-## The types that fit a gun slot's gun: [{"id", "name", "supplied", "price"}].
-static func ammo_options(slot: String) -> Array:
-	_ensure()
-	var gun := str(_data.get("loadout", {}).get(slot, ""))
-	var list: Array = []
-	for entry: Dictionary in SpecialAmmo.types():
-		if SpecialAmmo.fits(str(entry["id"]), gun):
-			list.append({"id": str(entry["id"]), "name": str(entry["name"]), "supplied": ammo_supplied(str(entry["id"])), "price": ammo_price(str(entry["id"]))})
-	return list
-
-
-static func set_ammo(slot: String, id: String) -> String:
-	_ensure()
-	if not ["primary", "secondary"].has(slot) or SpecialAmmo.type(id).is_empty():
-		return "There's no such ammo."
-	if not SpecialAmmo.fits(id, str(_data.get("loadout", {}).get(slot, ""))):
-		return "That ammo doesn't fit the gun."
-	if not _data.has("ammo"):
-		_data["ammo"] = {}
-	_data["ammo"][slot] = id
-	save()
-	return ""
-
-
-## The special ammo loaded for the next match: {slot: type}, standard rounds left out.
-static func ammo_choice() -> Dictionary:
-	var choice := {}
-	for slot in ["primary", "secondary"]:
-		if ammo_for(slot) != "standard":
-			choice[slot] = ammo_for(slot)
-	return choice
-
-
-## The ammo a computer-flown mech in your league loads: for each gun, the best type its team is
-## supplied that fits (the latest league's), or none.
-static func league_ammo(loadout: Dictionary) -> Dictionary:
-	var choice := {}
-	var here := league_rank(str(_data.get("league", "")))
-	for slot in ["primary", "secondary"]:
-		var best := ""
-		var best_rank := 0
-		for entry: Dictionary in SpecialAmmo.types():
-			var rank := league_rank(str(entry["league"]))
-			if entry["id"] != "standard" and rank <= here and rank > best_rank and SpecialAmmo.fits(str(entry["id"]), str(loadout.get(slot, ""))):
-				best = str(entry["id"])
-				best_rank = rank
-		if best != "":
-			choice[slot] = best
-	return choice
-
-
-static func _with_ammo(levels: Dictionary, loadout: Dictionary) -> Dictionary:
-	var result := levels.duplicate()
-	if not league_ammo(loadout).is_empty():
-		result["ammo"] = league_ammo(loadout)
-	return result
-
-
-## What the ammo you're not supplied costs you for a match.
-static func ammo_cost() -> int:
-	var total := 0
-	for slot: String in ammo_choice():
-		total += ammo_price(str(ammo_choice()[slot]))
-	return total
 
 
 ## The league a team is in this season.
@@ -1832,8 +1817,10 @@ static func _take(offer: Dictionary) -> void:
 	}
 	# A sponsor hands over its gun.
 	var extra: Dictionary = offer.get("extra", {})
-	if str(extra.get("kind", "")) == "sponsor" and not owns("weapon", str(extra["weapon"])):
-		(_data["owned"]["weapon"] as Array).append(str(extra["weapon"]))
+	if str(extra.get("kind", "")) == "sponsor" and gun(str(extra["gun"]["uid"])).is_empty():
+		if not _data.has("guns"):
+			_data["guns"] = []
+		(_data["guns"] as Array).append((extra["gun"] as Dictionary).duplicate(true))
 	# Your own outfit joins the league you're in; leaving it, it's gone.
 	var own_id := str(table().get("independent_team", {}).get("id", "independent"))
 	if bool(offer.get("independent", false)) and league_of(own_id) == "":
@@ -1848,9 +1835,11 @@ static func _take(offer: Dictionary) -> void:
 		_data["moved"] = {"from": before, "league": str(_data["league"])}
 		_data["league"] = league_of(str(offer["team"]))
 		_data["joined"] = []
+		CareerPilots.changed_team(before, _data.get("crew", []))
 		_data["crew"] = []
 		if not bool(offer.get("independent", false)):
 			_data["crew"] = _crew_for(str(offer["team"]))
+		CareerPilots.ensure()
 		_data["season"] = _new_season(int(season().get("number", 1)))
 
 
@@ -2032,7 +2021,7 @@ static func _gear_of(loadout: Dictionary) -> Dictionary:
 	var gear := {"weapon": [], "equipment": [], "perk": []}
 	for slot in ["primary", "secondary"]:
 		var id := str(loadout.get(slot, ""))
-		if id != "" and not (gear["weapon"] as Array).has(id):
+		if id != "" and not Guns.is_factory(id) and not (gear["weapon"] as Array).has(id):
 			gear["weapon"].append(id)
 	for kind in ["equipment", "perk"]:
 		var id := str(loadout.get(kind, "none"))
@@ -2092,11 +2081,7 @@ static func equipped(kind: String, id: String) -> bool:
 	_ensure()
 	var loadout: Dictionary = _data.get("loadout", {})
 	if kind == "weapon":
-		# A slot holding a generated gun isn't using the standard weapon it is built on.
-		for slot in ["primary", "secondary"]:
-			if loadout.get(slot) == id and gun_in(slot).is_empty():
-				return true
-		return false
+		return loadout.get("primary") == id or loadout.get("secondary") == id
 	return loadout.get(kind) == id
 
 
@@ -2163,17 +2148,16 @@ static func sell(kind: String, id: String) -> String:
 
 
 ## Changes your mech's loadout. Returns why not ("" when changed): something you don't own or
-## your mech can't use, or too heavy to carry. A slot keeps its generated gun unless its weapon
-## changes or it is listed in `standard` (the standard weapon was picked for it). `fitting` is a
-## generated gun going in: {slot: uid}.
-static func set_loadout(choice: Dictionary, standard: Array = [], fitting: Dictionary = {}) -> String:
+## your mech can't use, or too heavy to carry. A slot keeps its gun unless something else goes
+## in it (blades or a shield). `fitting` is a gun going in: {slot: uid}.
+static func set_loadout(choice: Dictionary, fitting: Dictionary = {}) -> String:
 	_ensure()
 	var mech_id := str(_data["mech"])
 	var made := Loadout.complete(choice, mech_id)
 	var slots := {}
 	for slot in ["primary", "secondary"]:
-		var uid := str(fitting.get(slot, "" if standard.has(slot) else gun_in(slot).get("uid", "")))
-		if uid != "" and Guns.base_of(gun(uid)) == made[slot]:
+		var uid := str(fitting.get(slot, gun_in(slot).get("uid", "")))
+		if uid != "" and str(gun(uid).get("type", "?")) == Guns.type_of(made[slot]):
 			slots[slot] = uid
 	for slot in Loadout.SLOTS:
 		if slots.has(slot):
@@ -2191,8 +2175,9 @@ static func set_loadout(choice: Dictionary, standard: Array = [], fitting: Dicti
 
 
 ## --- Generated guns ---
-## Guns found after matches or bought from the gun market (Guns). They fit either gun slot: the
-## loadout then names the weapon the gun is built on, and `gun_slots` the gun itself.
+## Guns found after matches or bought from the gun market (Guns), and the two you start with. They
+## fit either gun slot: the loadout then names the factory gun of its type (Guns.carrier_of), and
+## `gun_slots` the gun itself.
 
 ## Every generated gun you own.
 static func guns() -> Array:
@@ -2207,11 +2192,17 @@ static func gun(uid: String) -> Dictionary:
 	return {}
 
 
-## The generated gun in a slot, or empty for a standard weapon.
+## The gun in a slot, or empty for blades or a shield.
 static func gun_in(slot: String) -> Dictionary:
 	_ensure()
 	var g := gun(str((_data.get("gun_slots", {}) as Dictionary).get(slot, "")))
-	return g if not g.is_empty() and Guns.base_of(g) == str(_data.get("loadout", {}).get(slot, "")) else {}
+	return g if not g.is_empty() and str(g["type"]) == Guns.type_of(str(_data.get("loadout", {}).get(slot, ""))) else {}
+
+
+## The uid of the gun your sponsor gave you ("" without one).
+static func sponsor_gun() -> String:
+	var extra: Dictionary = _data.get("contract", {}).get("extra", {})
+	return str(extra["gun"]["uid"]) if extra.has("gun") else ""
 
 
 static func gun_choice() -> Dictionary:
@@ -2235,28 +2226,19 @@ static func fit_gun(uid: String, slot: String) -> String:
 	if gun_in(other).get("uid", "") == uid:
 		return "It's already in your other gun slot."
 	var choice: Dictionary = (_data["loadout"] as Dictionary).duplicate()
-	if Loadout.is_two_slot(str(choice[other])):
-		return "Your %s takes both slots: swap it for another weapon first." % _weapon_name(str(choice[other]))
-	choice[slot] = Guns.base_of(g)
-	return set_loadout(choice, [], {slot: uid})
+	choice[slot] = Guns.carrier_of(g)
+	return set_loadout(choice, {slot: uid})
 
 
-## Swaps the guns in your two gun slots, each with its ammo. Returns why not ("" when swapped).
+## Swaps the guns in your two gun slots. Returns why not ("" when swapped).
 static func swap_guns() -> String:
 	_ensure()
 	var choice: Dictionary = (_data["loadout"] as Dictionary).duplicate()
-	if Loadout.is_two_slot(str(choice["primary"])):
-		return "It already fills both gun slots."
-	var ammo := [ammo_for("primary"), ammo_for("secondary")]
 	var uids := {"primary": str(gun_in("secondary").get("uid", "")), "secondary": str(gun_in("primary").get("uid", ""))}
 	var first: String = choice["primary"]
 	choice["primary"] = choice["secondary"]
 	choice["secondary"] = first
-	var problem := set_loadout(choice, [], uids)
-	if problem == "":
-		_data["ammo"] = {"primary": ammo[1], "secondary": ammo[0]}
-		save()
-	return problem
+	return set_loadout(choice, uids)
 
 
 static func _gun_rng(what: String) -> RandomNumberGenerator:
@@ -2340,6 +2322,10 @@ static func sell_gun(uid: String) -> String:
 		return "You don't own it."
 	if gun_equipped(uid):
 		return "Take it off your mech first."
+	if (_data.get("hot", []) as Array).has(uid):
+		return "Nobody will buy a black-market gun."
+	if sponsor_gun() == uid:
+		return "That's your sponsor's gun: it stays while the contract runs."
 	_data["credits"] = int(_data["credits"]) + Guns.sell_price(g)
 	(_data["guns"] as Array).erase(g)
 	save()
@@ -2582,7 +2568,6 @@ static func validate() -> Array[String]:
 	var shop: Dictionary = t.get("shop", {})
 	p.append_array(PartUpgrades.validate(t.get("leagues", []), shop.get("leagues", {})))
 	p.append_array(Contracts.validate())
-	p.append_array(SpecialAmmo.validate(t, shop.get("leagues", {})))
 	p.append_array(Guns.validate((shop.get("leagues", {}) as Dictionary).keys()))
 	if not shop.has("items") or not shop.has("leagues") or not (shop.get("sell_back", -1.0) is float):
 		p.append("career.json: shop needs sell_back, leagues and items")
@@ -2641,6 +2626,7 @@ static func validate() -> Array[String]:
 			p.append("career.json: league %s teammates have unknown level '%s'" % [entry.get("id", "?"), support.get("level", "")])
 		for mate: Dictionary in mates:
 			p.append_array(_check_loadout("league %s teammates" % entry.get("id", "?"), str(mate.get("mech", "")), support.get("loadout", {})))
+	p.append_array(CareerPilots.validate())
 	return p
 
 

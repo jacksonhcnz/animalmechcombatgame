@@ -2,6 +2,33 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.45.0
+
+- **Computer pilots no longer know where you are.** They have to see you (in front of their guns, with no hill, building or smoke in the way), hear you (your radar works the same way), be hit by you, or be told over the radio. When they lose you they go to where you were last and search. This goes for your teammates too.
+- **Every computer pilot is somebody.**
+  - **Six attributes,** each out of 100: aim, reactions, combat smarts, awareness, teamwork and nerve. Easy, normal and hard set the average.
+  - **Six fighting styles:** chargers rush in, anchors hold a spot behind cover, flankers go round the side, marksmen keep their distance, scouts find the enemy and call them out, and wingmen stick with a teammate. In practice matches they pick guns to suit.
+  - They take cover when hurt, reloading or under fire, and come to help a teammate who calls.
+  - **They change as a match goes on:** winning makes them bolder, losing shakes them, and a smart pilot who keeps losing rounds tries another style.
+- **They talk over the radio.** Computer pilots call out who they see and where, which way an enemy is going, when they're hit, when they need help and more. A teammate only knows what has been said. Your own team's calls show down the left of the screen, and an enemy they report blips yellow on your radar.
+- **Chat logs (temporary).** Every match against computer pilots keeps a log of what both teams said. Read them from the main menu, the garage or the pause menu. During a match you only see your own team's side.
+- **Story mode: pilots have careers.**
+  - Every pilot in every league has attributes, a style, form and a record that last the whole career. Wins and good matches sharpen them; losing runs wear them down.
+  - **Managers drop pilots who are costing them games.** After 4 losses in a row the pilot in the worst form can be dropped for a free agent, on your team too. Dropped pilots can turn up elsewhere.
+  - **All pilots** in the garage shows everyone in your league, with the news and the free agents.
+- **Teams swap ends every round** in practice and story matches too, so you no longer always start in the same place. On maps with random start zones you never get the same zone twice running.
+- **Gamepad and VR triggers swapped:** the left trigger fires the weapon shown on the left, the right trigger the one on the right.
+- **The old standard weapons are gone,** replaced by 16 guns from the gun makers, in every mode. The Side Blades, Energy Shield, Air Bomb and Flares stay. Saved loadouts and weapon XP move to the nearest new gun. In story mode, each old gun you owned becomes a generated gun of the same sort.
+- **Homing launchers only home above 10 m.** Hold your aim on an enemy more than 10 m off the ground to lock on. Lower enemies can't be locked, and a rocket stops following one that dives under 10 m. They're a new type of generated gun in story mode too. Computer pilots wait for the lock, and fire flares when a rocket chases them.
+- **Voice menu:** hold the **middle mouse button** (Back on a gamepad), move toward a call and let go to send it: follow me, attack my target, enemy spotted, flank my target, hold here, weapons free, need help or nice work. Computer teammates answer and act on it in every mode, and people on your team see it. In story mode, orders during a match (the wheel and keys 1 to 4) now work with every team. A tactics coach still adds orders before a match, and halves how often teammates refuse. The button can be changed in Options.
+- **Fixed:** after a map change, computer pilots sometimes lost their way using the last map's shortcuts.
+- **Pause menu:** the list of keys is gone. Options has them all.
+- **Practice:** the map and computer pilot level pickers on the main menu are labelled, and the level stays as you left it until you quit.
+- **Special ammo is gone** from story mode: guns have elements now.
+- **Fixed:** easy computer pilots could go a whole fight without shooting, because they kept starting their reaction time again. They shoot now, so easy is a little harder than it was.
+- **Fixed:** the garage could freeze or crash the game at some window sizes.
+- Online play needs 0.45.0 on both sides.
+
 ## 0.44.0
 
 - **Story mode: generated guns.** Every gun is now put together from a type, a maker, a rarity, a level, its parts and sometimes an element, and named from them ("Brutal Racket").

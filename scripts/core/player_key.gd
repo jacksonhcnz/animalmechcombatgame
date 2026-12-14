@@ -16,7 +16,7 @@ const DATA_LENGTH := 19
 const PREFIX := "AMC"
 const KEEP_OLD := 8
 
-static var path: String = "user://player_key.json"
+static var path: String = SaveDir.file("player_key.json")
 static var _key: String = ""
 static var _old: Array[String] = []
 static var _backed_up: bool = false

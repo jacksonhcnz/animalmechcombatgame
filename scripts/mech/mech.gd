@@ -63,7 +63,7 @@ var weapons: Array[WeaponState] = []
 var team: int = 1
 ## The pilot's name, for the marker over a teammate.
 var pilot_name: String = ""
-## Special ammo's effects on this mech: parts burning ({part: {"dps", "left", "by", "weapon"}}) and
+## What gun elements do to this mech: parts burning ({part: {"dps", "left", "by", "weapon"}}) and
 ## seconds left of an EMP (no boost, no lock-ons).
 var burns: Dictionary = {}
 var emp_left: float = 0.0
@@ -205,11 +205,9 @@ static func create_remote(mech_id: String, ruleset: Ruleset, paint: String = "",
 
 func setup(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "", upgrades: Dictionary = {}) -> void:
 	def = PartUpgrades.apply(Loadout.apply(GameData.get_entry("mechs", mech_id), loadout), upgrades)
-	# Story mode's generated guns (Guns), then special ammo loaded into the guns (SpecialAmmo).
+	# Story mode's generated guns (Guns).
 	if upgrades.get("guns") is Dictionary:
 		Guns.apply(def, upgrades["guns"])
-	if upgrades.get("ammo") is Dictionary:
-		SpecialAmmo.apply(def, upgrades["ammo"])
 	countermeasure_charges = int(def.get("countermeasure", {}).get("charges", 0))
 	# The pilot's paint scheme (PaintScheme): body, trim and detail colours.
 	PaintScheme.apply(def, paint)
@@ -333,7 +331,7 @@ func take_hit(part_id: String, amount: float, attacker: Mech = null, weapon_id: 
 	return result
 
 
-## Special ammo: sets a part burning (a fresh fire replaces a weaker one) for `seconds`. `acid`
+## A fire gun: sets a part burning (a fresh fire replaces a weaker one) for `seconds`. `acid`
 ## is a corrosive gun's: it burns green and armour doesn't help against it.
 func ignite(part_id: String, dps: float, seconds: float, attacker: Mech, weapon_id: String, acid: bool = false) -> void:
 	if _dead or (attacker != null and attacker.team == team and not rules.friendly_fire):
@@ -354,7 +352,7 @@ func chill(seconds: float, attacker: Mech = null) -> void:
 	damage.chill_mult = CHILL_SPEED
 
 
-## Special ammo: an EMP drains the boost and jams lock-ons for `seconds`.
+## A shock gun: drains the boost and jams lock-ons for `seconds`.
 func emp(seconds: float, attacker: Mech = null) -> void:
 	if _dead or (attacker != null and attacker.team == team and not rules.friendly_fire):
 		return
@@ -1329,8 +1327,6 @@ func _fire_ray(weapon: WeaponState) -> void:
 				else:
 					var amount := float(weapon.def["damage"]) * float(def.get("damage_mult", 1.0))
 					amount = Projectile.through_armor(target, amount, float(weapon.def.get("penetration", 0.0)), float(weapon.def.get("glance_mult", 0.15)))
-					if float(weapon.def.get("armor_pierce", 0.0)) > 0.0:
-						amount = SpecialAmmo.pierce(target, amount)
 					target.take_hit(collider.get_meta("part_id"), amount, self, str(weapon.def.get("id", "")))
 					_element_hit(weapon.def, target, str(collider.get_meta("part_id")), amount)
 				if not weapon.is_melee():
@@ -1349,7 +1345,7 @@ func _fire_ray(weapon: WeaponState) -> void:
 		spawn_tracer(get_parent(), muzzle, end, tracer_color)
 
 
-## What a laser's element (or special ammo) does to a mech it hit, as Projectile does for rounds.
+## What a laser's element does to a mech it hit, as Projectile does for rounds.
 func _element_hit(weapon_def: Dictionary, target: Mech, part_id: String, amount: float) -> void:
 	if target.is_dead():
 		return
@@ -1482,6 +1478,7 @@ func _send_shot(weapon: WeaponState, shot: Projectile, muzzle: Vector3) -> void:
 		"lock":
 			if Guidance.locked(self):
 				shot.guide_target = lock_target
+				shot.guide_height = float(weapon.def["guidance"].get("min_height", 0.0))
 		"laser":
 			shot.guide_laser = true
 			shot.laser_mount = weapon.mount_id

@@ -84,7 +84,7 @@ static func tree(weapon_id: String) -> Array:
 static func weapon_ids() -> Array[String]:
 	var out: Array[String] = []
 	for id in GameData.ids("weapons"):
-		if has_tree(id):
+		if has_tree(id) and not bool(GameData.get_entry("weapons", id).get("frame", false)):
 			out.append(id)
 	out.sort_custom(func(a: String, b: String) -> bool:
 		return str(GameData.get_entry("weapons", a).get("name", a)) < str(GameData.get_entry("weapons", b).get("name", b)))

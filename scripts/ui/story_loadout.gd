@@ -174,8 +174,7 @@ func refresh() -> void:
 	_count.text = "Drag a card onto a slot   /   %d card%s" % [items.size(), "" if items.size() == 1 else "s"]
 
 
-## The cards in the carousel: what you own that isn't on your mech, best generated guns first. A
-## standard weapon stays while only one slot has it, as two of the same can be carried.
+## The cards in the carousel: what you own that isn't on your mech, best guns first.
 func inventory(kind: String = "all") -> Array[Dictionary]:
 	var data := Career.current()
 	var loadout: Dictionary = data["loadout"]
@@ -189,7 +188,7 @@ func inventory(kind: String = "all") -> Array[Dictionary]:
 				return rank_a > rank_b
 			return int(a["level"]) > int(b["level"]) if int(a["level"]) != int(b["level"]) else str(a["uid"]) < str(b["uid"]))
 		for g: Dictionary in guns:
-			items.append({"kind": "weapon", "id": Guns.base_of(g), "gun": g})
+			items.append({"kind": "weapon", "id": Guns.carrier_of(g), "gun": g})
 	for each: String in ["weapon", "equipment", "perk"]:
 		if kind != "all" and kind != each:
 			continue
@@ -198,16 +197,10 @@ func inventory(kind: String = "all") -> Array[Dictionary]:
 				continue
 			if each != "weapon" and loadout[each] == id:
 				continue
-			if each == "weapon" and Career.equipped("weapon", id):
-				var one_only := bool(GameData.get_entry("weapons", id).get("one_only", false))
-				if one_only or (_standard_in("primary", id) and _standard_in("secondary", id)):
-					continue
+			if each == "weapon" and (Guns.is_factory(id) or Career.equipped("weapon", id)):
+				continue
 			items.append({"kind": each, "id": id, "gun": {}})
 	return items
-
-
-func _standard_in(slot: String, id: String) -> bool:
-	return str(Career.current()["loadout"][slot]) == id and Career.gun_in(slot).is_empty()
 
 
 ## What is in a slot, or {} for an empty one.
@@ -232,13 +225,8 @@ func fit(item: Dictionary, slot: String, from: String = "") -> void:
 	else:
 		var id := str(item["id"])
 		var choice: Dictionary = (Career.current()["loadout"] as Dictionary).duplicate()
-		# A two-slot weapon (the Ion Cannon) takes both gun slots; swapping away from one frees the other.
-		if KINDS[slot] == "weapon":
-			var other := "secondary" if slot == "primary" else "primary"
-			if Loadout.is_two_slot(id) or Loadout.is_two_slot(str(choice[other])):
-				choice[other] = id
 		choice[slot] = id
-		problem = Career.set_loadout(choice, [slot])
+		problem = Career.set_loadout(choice)
 	if problem != "":
 		notice = problem
 	else:
@@ -349,7 +337,7 @@ class Card:
 		var entry := StoryLoadout.entry_of(item)
 		var box := UiKit.vbox(self, 3)
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var caption := str(item["kind"]).capitalize() if item["kind"] != "weapon" else "Standard gun"
+		var caption := str(item["kind"]).capitalize() if item["kind"] != "weapon" else "Close combat"
 		if not gun.is_empty():
 			caption = "Lv %d %s %s" % [int(gun["level"]), Guns.rarity(str(gun["rarity"]))["name"], Guns.type(str(gun["type"]))["name"]]
 		var top := UiKit.mono(caption, _colour(), 9)
@@ -470,31 +458,6 @@ class Slot:
 			_box.add_child(empty)
 		else:
 			_box.add_child(Card.new(_page, item, slot))
-		if KINDS[slot] == "weapon":
-			_add_ammo()
-
-
-	## Special ammo for the gun: the team's, or bought for the match.
-	func _add_ammo() -> void:
-		var pick := OptionButton.new()
-		pick.name = "Ammo_%s" % slot
-		pick.fit_to_longest_item = false
-		pick.clip_text = true
-		for option: Dictionary in Career.ammo_options(slot):
-			var text := "Ammo: " + str(SpecialAmmo.type(str(option["id"])).get("short", option["name"]))
-			if option["id"] != "standard":
-				text += ", team" if bool(option["supplied"]) else ", %s" % CareerHub._cr(int(option["price"]))
-			pick.add_item(text)
-			pick.set_item_metadata(pick.item_count - 1, option["id"])
-			pick.set_item_tooltip(pick.item_count - 1, "%s: %s" % [option["name"], SpecialAmmo.type(str(option["id"])).get("description", "")])
-			if option["id"] == Career.ammo_for(slot):
-				pick.select(pick.item_count - 1)
-		if pick.item_count == 0:
-			pick.add_item("Ammo: standard")
-		pick.disabled = pick.item_count <= 1
-		UiKit.style_input(pick)
-		pick.item_selected.connect(func(index: int) -> void: Career.set_ammo(slot, str(pick.get_item_metadata(index))))
-		_box.add_child(pick)
 
 
 	func _can_drop_data(_at: Vector2, data: Variant) -> bool:

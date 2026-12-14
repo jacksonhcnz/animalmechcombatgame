@@ -11,6 +11,7 @@ var _range: Node
 
 
 func _initialize() -> void:
+	OldWeapons.use()
 	create_timer(240.0).timeout.connect(func() -> void:
 		printerr("FAIL: close combat test timed out")
 		quit(1))
@@ -46,7 +47,7 @@ func _run() -> void:
 
 func _test_loadouts() -> void:
 	_check(GameData.get_entry("weapons", "flak_cannon").is_empty(), "the flak cannon is gone")
-	_check(Loadout.complete({"secondary": "flak_cannon"})["secondary"] == "rocket_pod", "a saved loadout with the flak cannon gets the default gun instead")
+	_check(Loadout.complete({"secondary": "flak_cannon"})["secondary"] == "hornet_launcher", "a saved loadout with the flak cannon gets the default gun instead")
 	_check(GameData.get_entry("weapons", "flak_burst").is_empty(), "the flak burst is gone too")
 	_check(GameData.get_entry("equipment", "booster")["name"] == "Thruster", "the booster is now the Thruster")
 	for mech_id in ["lion", "velociraptor", "pterodactyl"]:
@@ -56,9 +57,9 @@ func _test_loadouts() -> void:
 		_check(not Loadout.options("equipment", mech_id).has("energy_shield"), "the shield is a weapon now, not equipment")
 		_check(Loadout.fits(mech_def, Loadout.complete({"primary": "side_blades", "secondary": "energy_shield", "equipment": "booster"}, mech_id)), "the %s can carry the blades, the shield and the Thruster together" % mech_id)
 	var twice := Loadout.complete({"primary": "side_blades", "secondary": "side_blades"})
-	_check(twice["primary"] == "side_blades" and twice["secondary"] == "rocket_pod", "the side blades can only be carried once")
+	_check(twice["primary"] == "side_blades" and twice["secondary"] == "hornet_launcher", "the side blades can only be carried once")
 	twice = Loadout.complete({"primary": "energy_shield", "secondary": "energy_shield"})
-	_check(twice["secondary"] == "rocket_pod", "and so can the shield")
+	_check(twice["secondary"] == "hornet_launcher", "and so can the shield")
 	_check(GameData.ids("weapons").find("flak_cannon") < 0 and GameData.ids("weapons").find("flak_burst") < 0, "the retired guns never show up, even if an old file is left behind")
 	_check(not Loadout.options("primary", "lion").has("claw_strike"), "the mechs' own claws stay out of the weapon slots")
 	for mech_id in ["lion", "pterodactyl"]:
