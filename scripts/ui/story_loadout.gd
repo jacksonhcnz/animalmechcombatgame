@@ -7,8 +7,14 @@ extends VBoxContainer
 ##
 ## A card stands for an item: {"kind": "weapon"|"equipment"|"perk", "id": data id,
 ## "gun": generated gun record or {}}. Dragging carries {"item", "from": slot or ""}.
+##
+## With `online_key` set (a hangar key, LoadoutStore), the same page edits that mech's online
+## loadout instead: every standard item is there to fit, with the guns, equipment and perks found
+## online, and each change is saved at once.
 
 signal closed
+## Online: the loadout was changed and saved.
+signal changed
 
 const CARD_SIZE := Vector2(204, 214)
 const KINDS := {"primary": "weapon", "secondary": "weapon", "equipment": "equipment", "perk": "perk"}
@@ -16,6 +22,8 @@ const FILTERS := {"all": "All", "weapon": "Guns", "equipment": "Equipment", "per
 
 ## What happened to the last thing tried (too heavy, swapped...).
 var notice: String = ""
+## The hangar mech being set up for online play, or "" for story mode.
+var online_key: String = ""
 var _filter: String = "all"
 var _notice_label: Label
 var _weight_label: Label
@@ -41,16 +49,17 @@ func _ready() -> void:
 
 func _build_top() -> void:
 	var top := UiKit.hbox(self, 14)
-	var back := UiKit.outline_button("Back to the garage", func() -> void: closed.emit())
-	back.name = "CloseLoadout"
-	top.add_child(back)
+	if online_key == "":
+		var back := UiKit.outline_button("Back to the garage", func() -> void: closed.emit())
+		back.name = "CloseLoadout"
+		top.add_child(back)
 	_notice_label = UiKit.label("", 14, UiKit.LIME)
 	_notice_label.name = "Notice"
 	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notice_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_notice_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(_notice_label)
-	if Career.can_name_mech():
+	if online_key == "" and Career.can_name_mech():
 		var field := LineEdit.new()
 		field.name = "MechName"
 		field.placeholder_text = "Name your mech"
@@ -144,14 +153,30 @@ func _arrow(text: String, way: int) -> Button:
 	return b
 
 
-## Draws everything again from the saved career.
+## The mech on the page and what it carries: the career's, or the hangar mech's online.
+func mech_id() -> String:
+	return LoadoutStore.kind_of(online_key) if online_key != "" else str(Career.current()["mech"])
+
+
+func loadout() -> Dictionary:
+	return LoadoutStore.active_loadout(online_key) if online_key != "" else Career.current()["loadout"]
+
+
+## Online: the found pieces fitted, {slot: record}.
+func _fitted() -> Dictionary:
+	return LockerProgress.fitted(loadout())
+
+
+## Draws everything again from the saved career (or hangar).
 func refresh() -> void:
-	var data := Career.current()
-	var mech_id := str(data["mech"])
+	var mech_id := mech_id()
 	var mech := GameData.get_entry("mechs", mech_id)
-	var loadout: Dictionary = data["loadout"]
+	var loadout := loadout()
 	_notice_label.text = notice
-	_preview.show_mech(mech_id, loadout, LoadoutStore.paint(mech_id), Career.mech_upgrades())
+	if online_key != "":
+		_preview.show_mech(mech_id, loadout, LoadoutStore.paint(online_key), {"guns": _fitted()})
+	else:
+		_preview.show_mech(mech_id, loadout, LoadoutStore.paint(mech_id), Career.mech_upgrades())
 	var weight := Loadout.weight(mech, loadout)
 	var limit := Points.carry_capacity(mech)
 	_weight_label.text = "WEIGHT %d OF %d" % [roundi(weight), roundi(limit)]
@@ -170,12 +195,14 @@ func refresh() -> void:
 	for item in items:
 		_row.add_child(Card.new(self, item, ""))
 	if items.is_empty():
-		_row.add_child(UiKit.label("Nothing spare here. The shop sells more, and you find guns after matches.", 14, UiKit.DIM))
+		_row.add_child(UiKit.label("Nothing spare here. You find more after online matches." if online_key != "" else "Nothing spare here. The shop sells more, and you find guns after matches.", 14, UiKit.DIM))
 	_count.text = "Drag a card onto a slot   /   %d card%s" % [items.size(), "" if items.size() == 1 else "s"]
 
 
 ## The cards in the carousel: what you own that isn't on your mech, best guns first.
 func inventory(kind: String = "all") -> Array[Dictionary]:
+	if online_key != "":
+		return _online_inventory(kind)
 	var data := Career.current()
 	var loadout: Dictionary = data["loadout"]
 	var items: Array[Dictionary] = []
@@ -211,8 +238,58 @@ func inventory(kind: String = "all") -> Array[Dictionary]:
 	return items
 
 
+## Online: what was found in every locker (rarest first), then every standard item this mech
+## can carry, less what is on it.
+func _online_inventory(kind: String) -> Array[Dictionary]:
+	var mech := mech_id()
+	var load := loadout()
+	var fitted := _fitted()
+	var on_mech := {}
+	for slot: String in fitted:
+		on_mech[str(fitted[slot]["uid"])] = true
+	var found: Array[Dictionary] = []
+	var seen := {}
+	for source in LockerProgress.sources():
+		for g: Dictionary in LockerProgress.state(source)["guns"]:
+			var uid := str(g["uid"])
+			if seen.has(uid) or on_mech.has(uid):
+				continue
+			seen[uid] = true
+			var each := str(g["type"]) if Gear.is_gear(g) else "weapon"
+			if kind != "all" and kind != each:
+				continue
+			if each != "weapon" and not Loadout.options(each, mech).has(str(g["base"])):
+				continue
+			found.append({"kind": each, "id": str(g["base"]) if each != "weapon" else Guns.online_carrier(g), "gun": g})
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Guns.rarity_rank(str(a["gun"]["rarity"])) > Guns.rarity_rank(str(b["gun"]["rarity"])))
+	var items: Array[Dictionary] = found
+	for each: String in ["weapon", "equipment", "perk"]:
+		if kind != "all" and kind != each:
+			continue
+		var ids: Array[String] = []
+		for slot: String in (["primary", "secondary"] if each == "weapon" else [each]):
+			for id in Loadout.options(slot, mech):
+				if not ids.has(id):
+					ids.append(id)
+		for id in ids:
+			if id == "none":
+				continue
+			var worn := false
+			for slot: String in KINDS:
+				if KINDS[slot] == each and str(load[slot]) == id and not fitted.has(slot):
+					worn = true
+			if not worn:
+				items.append({"kind": each, "id": id, "gun": {}})
+	return items
+
+
 ## What is in a slot, or {} for an empty one.
 func item_in(slot: String) -> Dictionary:
+	if online_key != "":
+		var load := loadout()
+		if str(load[slot]) == "none":
+			return {}
+		return {"kind": KINDS[slot], "id": str(load[slot]), "gun": _fitted().get(slot, {})}
 	var id := str(Career.current()["loadout"][slot])
 	if id == "none":
 		return {}
@@ -225,6 +302,9 @@ func accepts(slot: String, data: Variant) -> bool:
 
 ## Fits an item in a slot; from the other gun slot, the two swap.
 func fit(item: Dictionary, slot: String, from: String = "") -> void:
+	if online_key != "":
+		_online_fit(item, slot, from)
+		return
 	var problem := ""
 	if from != "":
 		problem = Career.swap_guns()
@@ -242,8 +322,68 @@ func fit(item: Dictionary, slot: String, from: String = "") -> void:
 	refresh.call_deferred()
 
 
+## Online: changes the hangar mech's loadout and saves it, unless it would be too heavy.
+func _online_fit(item: Dictionary, slot: String, from: String) -> void:
+	var choice := loadout().duplicate(true)
+	var uids: Dictionary = (choice.get("guns", {}) as Dictionary).duplicate()
+	if from != "":
+		var other := "secondary" if slot == "primary" else "primary"
+		var kept: Variant = choice[slot]
+		choice[slot] = choice[other]
+		choice[other] = kept
+		var was: Dictionary = uids.duplicate()
+		uids.erase(slot)
+		uids.erase(other)
+		if was.has(other):
+			uids[slot] = was[other]
+		if was.has(slot):
+			uids[other] = was[slot]
+	else:
+		var id := str(item["id"])
+		var before := str(choice[slot])
+		choice[slot] = id
+		uids.erase(slot)
+		if not (item["gun"] as Dictionary).is_empty():
+			uids[slot] = str(item["gun"]["uid"])
+		# A two-slot gun (the ion cannon) fills both gun slots, and taking one out frees the other.
+		if KINDS[slot] == "weapon":
+			var other := "secondary" if slot == "primary" else "primary"
+			if Loadout.is_two_slot(id):
+				choice[other] = id
+				uids.erase(other)
+			elif Loadout.is_two_slot(before) and str(choice[other]) == before:
+				choice[other] = Loadout.DEFAULT[other]
+				uids.erase(other)
+	choice.erase("guns")
+	if not uids.is_empty():
+		choice["guns"] = uids
+	var problem := _save_online(choice)
+	notice = problem if problem != "" else ("Swapped your guns." if from != "" else "Fitted the %s." % item_name(item))
+	refresh.call_deferred()
+
+
+func _save_online(choice: Dictionary) -> String:
+	var mech := GameData.get_entry("mechs", mech_id())
+	var weight := Loadout.weight(mech, choice)
+	if weight > Points.carry_capacity(mech):
+		return "Too heavy: that would be %d of %d. Take something lighter off first." % [roundi(weight), roundi(Points.carry_capacity(mech))]
+	LoadoutStore.save_slot(online_key, 0, "Loadout", choice)
+	changed.emit.call_deferred()
+	return ""
+
+
 ## Takes something off your mech. A gun slot always holds a gun.
 func take_off(slot: String) -> void:
+	if online_key != "" and KINDS[slot] != "weapon":
+		var taken := item_name(item_in(slot))
+		var choice := loadout().duplicate(true)
+		choice[slot] = "none"
+		if choice.get("guns") is Dictionary:
+			(choice["guns"] as Dictionary).erase(slot)
+		var problem := _save_online(choice)
+		notice = problem if problem != "" else "Took off the %s." % taken
+		refresh.call_deferred()
+		return
 	if KINDS[slot] == "weapon":
 		notice = "A gun slot can't be empty: drop another gun on it instead."
 	else:

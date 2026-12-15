@@ -46,7 +46,7 @@ func _ready() -> void:
 	if stats_button:
 		_button(box, "Pilot stats", func() -> void: stats_requested.emit())
 	if stats_button:
-		_locker_button = _button(box, "Gun locker", func() -> void: locker_requested.emit())
+		_locker_button = _button(box, "Inventory", func() -> void: locker_requested.emit())
 		_locker_button.name = "GunLocker"
 		_locker_button.visible = false
 	if chat_button:

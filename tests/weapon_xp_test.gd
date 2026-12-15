@@ -262,13 +262,10 @@ func _manage_mechs() -> void:
 	root.add_child(menu)
 	await process_frame
 	await process_frame
-	_check(menu.find_child("WeaponUpgradesButton", true, false) != null, "Manage mechs has a Weapon upgrades button")
-	var lines := menu.find_children("XpLine", "Label", true, false)
-	_check(lines.size() >= 2 and (lines[0] as Label).text.begins_with("LV 2  /  950 / 1600 XP"), "each gun shows its level and XP: %s" % [(lines[0] as Label).text if not lines.is_empty() else "none"])
 	var reminder: Node = menu.find_child("BackupReminder", true, false)
 	_check(reminder != null, "with a weapon level and no backup, the backup reminder comes up")
-	var button: Button = menu.find_child("UpgradesButton", true, false)
-	_check(button != null, "an Upgrades button under the gun")
+	var button: Button = menu.find_child("MechUpgradesButton", true, false)
+	_check(button != null, "Manage mechs has a Mech upgrades button")
 	if button == null:
 		menu.queue_free()
 		return

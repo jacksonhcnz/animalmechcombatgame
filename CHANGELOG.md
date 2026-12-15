@@ -2,6 +2,15 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.48.0
+
+- Manage mechs now uses the same loadout screen as story mode: your mech with its four slots, and your inventory below as cards. Drag a card onto a slot, or double-click it, to fit it. Changes save straight away, so there's no Save button any more.
+- Every standard gun, piece of equipment and perk is in the inventory, along with everything you've found online.
+- "Weapon upgrades" on the mech card is now "Mech upgrades".
+- The gun locker is now called the Inventory, in the menus, between rounds and in the pause menu.
+
+Online play needs 0.48.0 on both sides.
+
 ## 0.47.1
 
 - The Data tables button and screen are gone from Manage mechs.

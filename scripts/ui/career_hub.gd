@@ -261,7 +261,7 @@ func _last_result(parent: Control, last: Dictionary) -> void:
 			found.mouse_filter = Control.MOUSE_FILTER_STOP
 			loot.add_child(found)
 	if int(last.get("loot_sold", 0)) > 0:
-		loot.add_child(UiKit.label("Your gun locker was full, so what didn't fit was sold for %s." % _cr(int(last["loot_sold"])), 13, UiKit.DIM))
+		loot.add_child(UiKit.label("Your inventory was full, so what didn't fit was sold for %s." % _cr(int(last["loot_sold"])), 13, UiKit.DIM))
 
 
 ## At the start of a season with a new team: where you came from.
@@ -1094,7 +1094,7 @@ func _render_shop() -> void:
 	for g: Dictionary in market:
 		_gun_card(market_grid, g, false, int(data["credits"]))
 	var mine := Career.guns()
-	list.add_child(UiKit.mono("Your locker  /  %d of %d" % [mine.size(), int(Guns.table()["locker"])], UiKit.LIME, 11))
+	list.add_child(UiKit.mono("Your inventory  /  %d of %d" % [mine.size(), int(Guns.table()["locker"])], UiKit.LIME, 11))
 	if mine.is_empty():
 		list.add_child(UiKit.label("Empty. You find guns, equipment and perks after every match you finish, more when you win.", 13, UiKit.DIM))
 	else:

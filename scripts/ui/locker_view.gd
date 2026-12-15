@@ -54,7 +54,7 @@ func _ready() -> void:
 	var titles := UiKit.vbox(top, 4)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.add_child(UiKit.mono("Online loot"))
-	titles.add_child(UiKit.heading("Gun locker", 36))
+	titles.add_child(UiKit.heading("Inventory", 36))
 	_sub = UiKit.label("", 14, UiKit.DIM)
 	_sub.name = "LockerLine"
 	titles.add_child(_sub)
@@ -176,7 +176,7 @@ func _render_tabs() -> void:
 		from.name = "LockerSource"
 		UiKit.style_input(from)
 		from.custom_minimum_size = Vector2(230, 40)
-		from.tooltip_text = "Each server keeps its own lockers."
+		from.tooltip_text = "Each server keeps its own inventory."
 		for server in LockerProgress.sources():
 			from.add_item("Games you host" if server == LockerProgress.THIS_DEVICE else server)
 			from.set_item_metadata(from.item_count - 1, server)
@@ -406,14 +406,14 @@ func _own_rows(g: Dictionary) -> void:
 			parts.add_child(swap)
 			_need_server(swap)
 	if not can_change():
-		_detail.add_child(_wrapped("Join %s to scrap or change this gun: the server keeps your locker." % source, UiKit.LIME))
+		_detail.add_child(_wrapped("Join %s to scrap or change this gun: the server keeps your inventory." % source, UiKit.LIME))
 
 
 ## A joined server's locker is only changed while playing there.
 func _need_server(button: Button) -> void:
 	if not can_change():
 		button.disabled = true
-		button.tooltip_text = "Join %s first: the server keeps your locker" % source
+		button.tooltip_text = "Join %s first: the server keeps your inventory" % source
 
 
 ## How likely each rarity is.
@@ -476,7 +476,7 @@ func _act(action: String, uid: String, extra: String = "") -> void:
 	var store := LockerStore.shared()
 	var result := store.act(PlayerKey.my_hash(), action, uid, extra)
 	if result["ok"] and not store.save():
-		result["text"] = "Could not save your locker on this device."
+		result["text"] = "Could not save your inventory on this device."
 	_note_text = str(result["text"])
 	render.call_deferred()
 

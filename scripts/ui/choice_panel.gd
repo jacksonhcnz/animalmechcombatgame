@@ -100,7 +100,7 @@ func _build_loot() -> void:
 	var melted: Array = found.get("melted", [])
 	var row := UiKit.hbox(_body, 20)
 	row.name = "Loot"
-	row.add_child(UiKit.mono("Match loot  /  +%d scrap%s" % [int(found.get("scrap", 0)), "" if melted.is_empty() else "  /  locker full: %d scrapped" % melted.size()], UiKit.LIME, 11))
+	row.add_child(UiKit.mono("Match loot  /  +%d scrap%s" % [int(found.get("scrap", 0)), "" if melted.is_empty() else "  /  inventory full: %d scrapped" % melted.size()], UiKit.LIME, 11))
 	for g: Dictionary in guns:
 		var text := UiKit.label("%s  (%s %s)" % [Guns.gun_name(g), Guns.rarity(str(g["rarity"]))["name"], Guns.type(str(g["type"]))["name"]], 14, Guns.rarity_color(g))
 		text.tooltip_text = "\n".join(Guns.details(g))
@@ -131,7 +131,7 @@ func _build() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title)
 	if session != null and session.loot:
-		var locker := UiKit.outline_button("Gun locker (%d)" % (LockerProgress.state(session.locker_source())["guns"] as Array).size(), open_locker)
+		var locker := UiKit.outline_button("Inventory (%d)" % (LockerProgress.state(session.locker_source())["guns"] as Array).size(), open_locker)
 		locker.name = "OpenLocker"
 		title_row.add_child(locker)
 	if session != null and session.team_choice:

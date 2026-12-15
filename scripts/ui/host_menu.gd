@@ -133,7 +133,7 @@ func _render_rows() -> void:
 	_row("Mode", "Teams play rounds, one life each by default. Free-for-all is a timed match, everyone for themselves.", _pick("mode", ["Teams", "Free-for-all"], HostSettings.MODES, true))
 	var rule_names := HostSettings.RULES.map(func(id: String) -> String: return str(GameData.get_entry("rulesets", id).get("display_name", id.capitalize())))
 	_row("Rules", "Hardcore: no HUD, cockpit only, tougher damage. Arcade: no part damage or ammo limits.", _pick("rules", rule_names, HostSettings.RULES))
-	_row("Guns", "Loot: bring guns from your locker, and find more after every match. Standard: everyone picks from the same guns.", _pick("guns", ["Loot", "Standard"], HostSettings.GUNS))
+	_row("Guns", "Loot: bring guns from your inventory, and find more after every match. Standard: everyone picks from the same guns.", _pick("guns", ["Loot", "Standard"], HostSettings.GUNS))
 	if teams:
 		_row("Rounds per map", "The match on each map is best of this many rounds.", _pick("best_of", HostSettings.BEST_OF.map(func(n: int) -> String: return "Best of %d" % n), HostSettings.BEST_OF))
 	_row("Time per round" if teams else "Time per match", "How long a round lasts before it goes to the team ahead." if teams else "How long the match on each map lasts.", _pick("round_time", HostSettings.ROUND_TIMES.map(func(n: int) -> String: return "%d min" % (n / 60)), HostSettings.ROUND_TIMES))

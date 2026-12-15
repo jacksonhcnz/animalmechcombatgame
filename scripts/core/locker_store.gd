@@ -257,7 +257,7 @@ func shop(key_hash: String) -> Array:
 ## Returns {"ok": whether it was done, "text": what to tell the pilot}. Call save() if it was.
 func act(key_hash: String, action: String, uid: String, extra: String = "") -> Dictionary:
 	if key_hash == "" or retired(key_hash):
-		return {"ok": false, "text": "Your key has no locker here."}
+		return {"ok": false, "text": "Your key has no inventory here."}
 	var entry := _player(key_hash)
 	var list: Array = entry["guns"]
 	if action == "mech":
@@ -278,7 +278,7 @@ func act(key_hash: String, action: String, uid: String, extra: String = "") -> D
 			if int(entry["scrap"]) < shop_price(g):
 				return {"ok": false, "text": "Not enough scrap: it costs %d." % shop_price(g)}
 			if list.size() >= int(table()["locker"]):
-				return {"ok": false, "text": "Your locker is full. Scrap a gun first."}
+				return {"ok": false, "text": "Your inventory is full. Scrap something first."}
 			entry["scrap"] = int(entry["scrap"]) - shop_price(g)
 			(entry["shop"]["guns"] as Array).erase(g)
 			list.append(g)
@@ -286,7 +286,7 @@ func act(key_hash: String, action: String, uid: String, extra: String = "") -> D
 		return {"ok": false, "text": "That gun isn't for sale any more."}
 	var g := gun(key_hash, uid)
 	if g.is_empty():
-		return {"ok": false, "text": "That gun isn't in your locker any more."}
+		return {"ok": false, "text": "That isn't in your inventory any more."}
 	match action:
 		"favourite":
 			g["fav"] = not bool(g.get("fav", false))

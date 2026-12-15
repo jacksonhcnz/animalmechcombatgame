@@ -316,10 +316,21 @@ func _screens() -> void:
 	root.add_child(menu)
 	await process_frame
 	var uid := str(LoadoutStore.active_loadout("lion")["guns"]["secondary"])
-	_check(menu._picked_uid("secondary") == uid and menu._chosen()["guns"] == {"secondary": uid}, "the loadout screen shows the fitted locker gun")
-	menu._pickers["secondary"].select(0)
-	_check(not menu._chosen().has("guns"), "and a standard gun can go back in")
-	menu._update_weight()
+	var page: StoryLoadout = menu.find_child("OnlineLoadout", true, false)
+	_check(page != null and str(page.item_in("secondary")["gun"].get("uid", "")) == uid, "the loadout page shows the fitted inventory gun")
+	if page != null:
+		var standard := {}
+		for item in page.inventory("weapon"):
+			if (item["gun"] as Dictionary).is_empty():
+				standard = item
+				break
+		page.fit(standard, "secondary")
+		_check(not LoadoutStore.active_loadout("lion").get("guns", {}).has("secondary") and str(LoadoutStore.active_loadout("lion")["secondary"]) == str(standard["id"]), "and a standard gun can go back in, saved at once")
+		var found := page.inventory("weapon").filter(func(item: Dictionary) -> bool: return str(item["gun"].get("uid", "")) == uid)
+		_check(found.size() == 1, "the found gun is back in the inventory")
+		if found.size() == 1:
+			page.fit(found[0], "secondary")
+		_check(str(LoadoutStore.active_loadout("lion").get("guns", {}).get("secondary", "")) == uid, "and can be fitted again")
 	menu.queue_free()
 	var view := LockerView.open(root)
 	await process_frame
@@ -389,7 +400,7 @@ func _online() -> void:
 		_check(not names.has(Guns.gun_name(theirs)), "somebody else's isn't")
 	var note := func() -> String: return session.locker_note
 	session.locker_action("scrap", str(theirs["uid"]))
-	_check(await _wait_until(func() -> bool: return note.call() != "", 5.0) and "isn't in your locker" in session.locker_note, "and can't be scrapped (%s)" % session.locker_note)
+	_check(await _wait_until(func() -> bool: return note.call() != "", 5.0) and "isn't in your inventory" in session.locker_note, "and can't be scrapped (%s)" % session.locker_note)
 	await create_timer(0.3).timeout
 	session.locker_note = ""
 	session.locker_action("buy", str(LockerProgress.state("127.0.0.1")["shop"][0]["uid"]))

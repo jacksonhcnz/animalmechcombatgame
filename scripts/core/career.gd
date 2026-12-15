@@ -1240,7 +1240,7 @@ static func answer_event(choice: String) -> String:
 			if int(_data["credits"]) < int(e["price"]):
 				return "You need %s more." % _credits_text(int(e["price"]) - int(_data["credits"]))
 			if guns().size() >= int(Guns.table()["locker"]):
-				return "Your gun locker is full: sell one first."
+				return "Your inventory is full: sell something first."
 			_data["credits"] = int(_data["credits"]) - int(e["price"])
 			_data["spent"] = int(_data.get("spent", 0)) + int(e["price"])
 			if not _data.has("guns"):
@@ -2315,7 +2315,7 @@ static func buy_gun(uid: String) -> String:
 		if int(_data["credits"]) < cost:
 			return "You need %d more CR." % (cost - int(_data["credits"]))
 		if guns().size() >= int(Guns.table()["locker"]):
-			return "Your gun locker is full: sell one first."
+			return "Your inventory is full: sell something first."
 		_data["credits"] = int(_data["credits"]) - cost
 		_data["spent"] = int(_data.get("spent", 0)) + cost
 		if not _data.has("guns"):
