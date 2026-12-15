@@ -1,0 +1,91 @@
+{
+	"notes": "Found equipment and perks (Gear). A find is a gun, equipment or a perk by `finds` (out of 100). Each piece is a standard item with tweaks: `count` picks from its item's stats (the same one can come up twice), each worth `step` times the rarity's `strength`, and in story mode a little more per level (`per_level`). Online, `online_strength` scales them all down and level counts for nothing. Legendaries carry their item's own name. The rarity odds, levels, scrap and prices come from guns.json.",
+	"finds": { "gun": 60, "equipment": 25, "perk": 15 },
+	"per_level": 0.03,
+	"online_strength": 0.5,
+	"price_mult": 0.6,
+	"rarities": {
+		"common": { "count": 1, "strength": 0.5 },
+		"uncommon": { "count": 1, "strength": 1.0 },
+		"rare": { "count": 2, "strength": 1.0 },
+		"epic": { "count": 2, "strength": 1.5 },
+		"legendary": { "count": 3, "strength": 1.5 }
+	},
+	"items": {
+		"ammo_crate": {
+			"legendary": "Quartermaster's Pride",
+			"stats": [
+				{ "path": "mods.ammo_mult", "step": 0.1, "prefix": "Deep", "label": "Ammo", "show": "percent" },
+				{ "path": "mods.armor_mult", "step": 0.02, "prefix": "Lined", "label": "Armour", "show": "percent" }
+			]
+		},
+		"armor_plating": {
+			"legendary": "The Iron Hide",
+			"stats": [
+				{ "path": "mods.armor_mult", "step": 0.03, "prefix": "Thick", "label": "Armour", "show": "percent" },
+				{ "path": "mods.speed_mult", "step": 0.015, "prefix": "Light", "label": "Speed", "show": "percent" }
+			]
+		},
+		"booster": {
+			"legendary": "Comet Tail",
+			"stats": [
+				{ "path": "countermeasure.charges", "step": 1, "prefix": "Spare", "label": "Charges", "show": "whole" },
+				{ "path": "countermeasure.cooldown", "step": -0.3, "prefix": "Quick", "label": "Between uses (s)", "show": "number", "min": 0.5 },
+				{ "path": "countermeasure.speed", "step": 6, "prefix": "Hot", "label": "Push (m/s)", "show": "number" },
+				{ "path": "countermeasure.time", "step": 0.15, "prefix": "Long", "label": "Push time (s)", "show": "number" }
+			]
+		},
+		"flares": {
+			"legendary": "Midsummer Bonfire",
+			"stats": [
+				{ "path": "countermeasure.charges", "step": 1, "prefix": "Spare", "label": "Charges", "show": "whole" },
+				{ "path": "countermeasure.cooldown", "step": -0.4, "prefix": "Quick", "label": "Between uses (s)", "show": "number", "min": 0.5 },
+				{ "path": "countermeasure.jam_time", "step": 0.5, "prefix": "Bright", "label": "Jams locks for (s)", "show": "number" }
+			]
+		},
+		"smoke_screen": {
+			"legendary": "The Fog Bank",
+			"stats": [
+				{ "path": "countermeasure.charges", "step": 1, "prefix": "Spare", "label": "Charges", "show": "whole" },
+				{ "path": "countermeasure.cooldown", "step": -1.0, "prefix": "Quick", "label": "Between uses (s)", "show": "number", "min": 1.0 },
+				{ "path": "countermeasure.radius", "step": 2, "prefix": "Wide", "label": "Cloud size (m)", "show": "number" },
+				{ "path": "countermeasure.duration", "step": 3, "prefix": "Lasting", "label": "Cloud lasts (s)", "show": "number" }
+			]
+		},
+		"targeting_computer": {
+			"legendary": "The Oracle",
+			"stats": [
+				{ "path": "targeting.range", "step": 60, "prefix": "Far", "label": "Range (m)", "show": "number" },
+				{ "path": "targeting.lock_m", "step": 0.5, "prefix": "Sure", "label": "Snap to mark (m)", "show": "number" }
+			]
+		},
+		"hardened": {
+			"legendary": "Old Granite",
+			"stats": [
+				{ "path": "mods.armor_mult", "step": 0.02, "prefix": "Tough", "label": "Armour", "show": "percent" },
+				{ "path": "mods.speed_mult", "step": 0.012, "prefix": "Nimble", "label": "Speed", "show": "percent" }
+			]
+		},
+		"sharpshooter": {
+			"legendary": "The Steady Hand",
+			"stats": [
+				{ "path": "mods.damage_mult", "step": 0.015, "prefix": "Keen", "label": "Damage", "show": "percent" },
+				{ "path": "mods.turn_mult", "step": 0.025, "prefix": "Loose", "label": "Turning", "show": "percent" }
+			]
+		},
+		"silent_stride": {
+			"legendary": "Ghost Paws",
+			"stats": [
+				{ "path": "mods.noise_mult", "step": -0.05, "prefix": "Hushed", "label": "Noise", "show": "percent", "min": 0.05 },
+				{ "path": "mods.speed_mult", "step": 0.012, "prefix": "Quick", "label": "Speed", "show": "percent" }
+			]
+		},
+		"sprinter": {
+			"legendary": "Quicksilver",
+			"stats": [
+				{ "path": "mods.speed_mult", "step": 0.015, "prefix": "Fleet", "label": "Speed", "show": "percent" },
+				{ "path": "mods.armor_mult", "step": 0.025, "prefix": "Braced", "label": "Armour", "show": "percent" }
+			]
+		}
+	}
+}

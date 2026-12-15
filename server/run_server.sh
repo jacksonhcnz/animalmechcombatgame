@@ -19,6 +19,7 @@ ROUND_TIME=300
 LIVES=one
 TEAMS=auto
 FRIENDLY_FIRE=off
+GUNS=loot
 BOTS=off
 BOT_LEVEL=normal
 LAN=on
@@ -45,7 +46,7 @@ fi
 # An old server.cfg with MAP and RULESET (and none of the newer settings) runs as before.
 match=(--mode="$MODE" --rules="$RULES" --maps="$MAPS" --rotation="$ROTATION" --best-of="$BEST_OF"
   --round-time="$ROUND_TIME" --lives="$LIVES" --teams="$TEAMS" --friendly-fire="$FRIENDLY_FIRE"
-  --bots="$BOTS" --bot-level="$BOT_LEVEL" --lan="$LAN" --idle-kick="$IDLE_KICK")
+  --guns="$GUNS" --bots="$BOTS" --bot-level="$BOT_LEVEL" --lan="$LAN" --idle-kick="$IDLE_KICK")
 if [ -n "$MAP" ]; then match+=(--map="$MAP"); fi
 if [ -n "$RULESET" ]; then match+=(--ruleset="$RULESET"); fi
 if [ -n "$RULESET" ] && ! grep -q '^MODE=' "$here/server.cfg" 2>/dev/null; then

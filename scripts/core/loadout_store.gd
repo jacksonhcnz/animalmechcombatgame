@@ -1,10 +1,10 @@
 class_name LoadoutStore
 extends RefCounted
-## The player's saved loadouts, kept in user://loadouts.json. Every mech has four named
-## loadout boxes and one of them is in use. Nothing here is a game rule: the server still
+## The player's saved loadouts, kept in user://loadouts.json. Every mech has one loadout (older
+## versions had four boxes a mech: the one in use was kept). Nothing here is a game rule: the server still
 ## checks whatever loadout is sent against the mech's carry capacity.
 
-const SLOT_COUNT := 4
+const SLOT_COUNT := 1
 const NAME_LENGTH := 20
 
 ## Swatches offered in the paint pickers.
@@ -91,17 +91,20 @@ static func _ensure() -> void:
 ## Turns stored (or missing) data into exactly four boxes of {name, loadout} and an active index.
 static func _normalize(entry: Variant) -> Dictionary:
 	var stored: Variant = entry.get("slots") if entry is Dictionary else null
+	# Older saves had four boxes: the one that was in use is the mech's loadout now.
+	var was := int(entry.get("active", 0)) if entry is Dictionary else 0
+	if stored is Array and was > 0 and was < (stored as Array).size():
+		stored = [stored[was]]
 	var slots: Array = []
 	for i in SLOT_COUNT:
 		var slot: Variant = stored[i] if stored is Array and i < stored.size() else null
-		var name := "Loadout %d" % (i + 1)
+		var name := "Loadout"
 		if slot is Dictionary:
 			var given := str(slot.get("name", "")).strip_edges().left(NAME_LENGTH)
 			if given != "":
 				name = given
 		slots.append({"name": name, "loadout": Loadout.complete(slot)})
-	var active := clampi(int(entry.get("active", 0)) if entry is Dictionary else 0, 0, SLOT_COUNT - 1)
-	return {"active": active, "slots": slots}
+	return {"active": 0, "slots": slots}
 
 
 static func _mech(mech_id: String) -> Dictionary:
@@ -111,7 +114,7 @@ static func _mech(mech_id: String) -> Dictionary:
 	return _data[mech_id]
 
 
-## The four boxes for a mech: [{name, loadout}, ...].
+## A mech's loadout, as a list of one: [{name, loadout}].
 static func slots(mech_id: String) -> Array:
 	return _mech(mech_id)["slots"]
 
@@ -129,7 +132,8 @@ static func save_slot(mech_id: String, index: int, slot_name: String, choice: Di
 	var entry := _mech(mech_id)
 	var cleaned := slot_name.strip_edges().left(NAME_LENGTH)
 	if cleaned == "":
-		cleaned = "Loadout %d" % (index + 1)
+		cleaned = "Loadout"
+	index = clampi(index, 0, SLOT_COUNT - 1)
 	entry["slots"][index] = {"name": cleaned, "loadout": Loadout.complete(choice)}
 	save()
 

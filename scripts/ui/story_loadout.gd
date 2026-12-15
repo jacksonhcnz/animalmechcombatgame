@@ -180,7 +180,7 @@ func inventory(kind: String = "all") -> Array[Dictionary]:
 	var loadout: Dictionary = data["loadout"]
 	var items: Array[Dictionary] = []
 	if kind in ["all", "weapon"]:
-		var guns := Career.guns().filter(func(g: Dictionary) -> bool: return not Career.gun_equipped(str(g["uid"])))
+		var guns := Career.guns().filter(func(g: Dictionary) -> bool: return not Gear.is_gear(g) and not Career.gun_equipped(str(g["uid"])))
 		guns.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			var rank_a := Guns.rarity_rank(str(a["rarity"]))
 			var rank_b := Guns.rarity_rank(str(b["rarity"]))
@@ -189,6 +189,14 @@ func inventory(kind: String = "all") -> Array[Dictionary]:
 			return int(a["level"]) > int(b["level"]) if int(a["level"]) != int(b["level"]) else str(a["uid"]) < str(b["uid"]))
 		for g: Dictionary in guns:
 			items.append({"kind": "weapon", "id": Guns.carrier_of(g), "gun": g})
+	# Equipment and perks you found, the rarest first.
+	for each: String in Gear.SLOTS:
+		if kind != "all" and kind != each:
+			continue
+		var found := Career.guns().filter(func(g: Dictionary) -> bool: return Gear.is_gear(g) and g["type"] == each and not Career.gun_equipped(str(g["uid"])) and Career.usable(each, str(g["base"])))
+		found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Guns.rarity_rank(str(a["rarity"])) > Guns.rarity_rank(str(b["rarity"])))
+		for g: Dictionary in found:
+			items.append({"kind": each, "id": str(g["base"]), "gun": g})
 	for each: String in ["weapon", "equipment", "perk"]:
 		if kind != "all" and kind != each:
 			continue
@@ -208,7 +216,7 @@ func item_in(slot: String) -> Dictionary:
 	var id := str(Career.current()["loadout"][slot])
 	if id == "none":
 		return {}
-	return {"kind": KINDS[slot], "id": id, "gun": Career.gun_in(slot) if KINDS[slot] == "weapon" else {}}
+	return {"kind": KINDS[slot], "id": id, "gun": Career.gun_in(slot)}
 
 
 func accepts(slot: String, data: Variant) -> bool:
@@ -226,7 +234,7 @@ func fit(item: Dictionary, slot: String, from: String = "") -> void:
 		var id := str(item["id"])
 		var choice: Dictionary = (Career.current()["loadout"] as Dictionary).duplicate()
 		choice[slot] = id
-		problem = Career.set_loadout(choice)
+		problem = Career.set_loadout(choice, {slot: ""})  # the standard one, not a found one
 	if problem != "":
 		notice = problem
 	else:

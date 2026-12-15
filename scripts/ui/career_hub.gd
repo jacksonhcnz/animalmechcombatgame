@@ -175,30 +175,27 @@ func _render_hub() -> void:
 
 	var row := UiKit.hbox(_body, 16)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var left := UiKit.vbox(row, 16)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 1.3
+	_loadout_panel(row, data)
+	var middle := UiKit.vbox(row, 16)
+	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not (data.get("last", {}) as Dictionary).is_empty():
-		_last_result(left, data["last"])
+		_last_result(middle, data["last"])
 	elif played == 0 and not Career.moved().is_empty():
-		_moved_banner(left)
+		_moved_banner(middle)
 	elif played == 0 and _season_news() != "":
-		_news_banner(left)
+		_news_banner(middle)
 	elif played == 0 and not Career.joined().is_empty():
-		_new_faces(left)
+		_new_faces(middle)
 	if not Career.poach().is_empty():
-		_poach_panel(left)
+		_poach_panel(middle)
 	if not Career.event().is_empty() and not Career.season_over():
-		_event_panel(left)
+		_event_panel(middle)
 	if Career.season_over():
-		_season_summary(left)
+		_season_summary(middle)
 	else:
-		_next_match(left, Career.next_fixture())
-	_teammates_panel(left, Career.teammates(), true)
+		_next_match(middle, Career.next_fixture())
+	_teammates_panel(middle, Career.teammates(), true)
 	_league_table(row)
-	var right := UiKit.vbox(row, 16)
-	right.custom_minimum_size = Vector2(300, 0)
-	_loadout_panel(right, data)
 
 	var footer := UiKit.hbox(_body, 0)
 	var fill := Control.new()
@@ -657,16 +654,25 @@ func _league_table(parent: Control) -> void:
 		box.add_child(notice)
 
 
-## Your mech at a glance, and the ways into its loadout, the shop, repairs, upgrades and paint.
+## Your mech, down the left of the hub: how it looks, what it carries, and the ways into its loadout, the shop, repairs, upgrades and paint.
 func _loadout_panel(parent: Control, data: Dictionary) -> void:
 	var mech_id := str(data["mech"])
 	var mech := GameData.get_entry("mechs", mech_id)
 	var loadout: Dictionary = data["loadout"]
 	var panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 18)
+	panel.name = "MechPanel"
+	panel.custom_minimum_size = Vector2(300, 0)
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 6)
 	box.add_child(UiKit.mono("Your mech", UiKit.DIM, 11))
 	box.add_child(UiKit.heading(("\"%s\"  " % Career.mech_name() if Career.mech_name() != "" else "") + "%s Mk I" % _mech_name(mech_id), 24))
+	var preview := MechPreview.new()
+	preview.name = "HubMech"
+	preview.distance = 1.45  # the panel is narrow: room for a flyer's wings
+	preview.custom_minimum_size = Vector2(0, 120)
+	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(preview)
+	preview.show_mech(mech_id, loadout, LoadoutStore.paint(mech_id), Career.mech_upgrades())
 	var grid := _grid(box, 2)
 	grid.add_theme_constant_override("h_separation", 12)
 	for slot in Loadout.SLOTS:
@@ -1083,14 +1089,14 @@ func _render_shop() -> void:
 	var list := UiKit.vbox(scroll, 14)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var market := Career.gun_stock()
-	list.add_child(UiKit.mono("Gun market  /  new guns after every match", UiKit.LIME, 11))
+	list.add_child(UiKit.mono("Market  /  new guns, equipment and perks after every match", UiKit.LIME, 11))
 	var market_grid := _card_grid(list)
 	for g: Dictionary in market:
 		_gun_card(market_grid, g, false, int(data["credits"]))
 	var mine := Career.guns()
-	list.add_child(UiKit.mono("Your gun locker  /  %d of %d" % [mine.size(), int(Guns.table()["locker"])], UiKit.LIME, 11))
+	list.add_child(UiKit.mono("Your locker  /  %d of %d" % [mine.size(), int(Guns.table()["locker"])], UiKit.LIME, 11))
 	if mine.is_empty():
-		list.add_child(UiKit.label("Empty. You find guns after every match you finish, more when you win.", 13, UiKit.DIM))
+		list.add_child(UiKit.label("Empty. You find guns, equipment and perks after every match you finish, more when you win.", 13, UiKit.DIM))
 	else:
 		var locker := _card_grid(list)
 		for g: Dictionary in mine:

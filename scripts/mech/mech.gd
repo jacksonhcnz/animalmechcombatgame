@@ -196,16 +196,16 @@ static func create(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, 
 
 
 ## A display copy for a network client: it does no physics or shooting of its own.
-static func create_remote(mech_id: String, ruleset: Ruleset, paint: String = "", loadout: Variant = {}) -> Mech:
+static func create_remote(mech_id: String, ruleset: Ruleset, paint: String = "", loadout: Variant = {}, guns: Variant = {}) -> Mech:
 	var mech := Mech.new()
 	mech.remote_mode = true
-	mech.setup(mech_id, ruleset, loadout if loadout is Dictionary else {}, paint)
+	mech.setup(mech_id, ruleset, loadout if loadout is Dictionary else {}, paint, {"guns": guns} if guns is Dictionary else {})
 	return mech
 
 
 func setup(mech_id: String, ruleset: Ruleset, loadout: Dictionary = {}, paint: String = "", upgrades: Dictionary = {}) -> void:
-	def = PartUpgrades.apply(Loadout.apply(GameData.get_entry("mechs", mech_id), loadout), upgrades)
-	# Story mode's generated guns (Guns).
+	def = PartUpgrades.apply(Loadout.apply(GameData.get_entry("mechs", mech_id), loadout, upgrades["guns"] if upgrades.get("guns") is Dictionary else {}), upgrades)
+	# Generated guns (Guns): story mode's, or online loot. (Found equipment and perks went in above.)
 	if upgrades.get("guns") is Dictionary:
 		Guns.apply(def, upgrades["guns"])
 	countermeasure_charges = int(def.get("countermeasure", {}).get("charges", 0))
@@ -1762,7 +1762,14 @@ func _build_guns(palette: Dictionary) -> void:
 		if mount.has("gun_rot_deg"):
 			gun.rotation_degrees = _vec3(mount["gun_rot_deg"])
 		_part_meshes[mount["part"]].add_child(gun)
-		_build_visual(mount["part"], gun, weapon_def["visual"], palette)
+		# An epic or legendary gun keeps its own colours (Guns.paint_of).
+		var colours := palette
+		if mount.get("gun_paint") is Dictionary:
+			colours = palette.duplicate()
+			for tone: String in mount["gun_paint"]:
+				if tone != "name":
+					colours[tone] = str(mount["gun_paint"][tone])
+		_build_visual(mount["part"], gun, weapon_def["visual"], colours)
 		_guns[mount["id"]] = gun
 		if weapon_def.has("blades"):
 			_build_katanas(gun, weapon_def["blades"])
@@ -1803,7 +1810,7 @@ func _build_visual(part_id: String, holder: Node3D, pieces: Array, palette: Dict
 				box.size = size
 				mesh = box
 		var tone: String = piece["tone"]
-		var color: Color = FIXED_TONES[tone] if FIXED_TONES.has(tone) else Color.html(palette[tone])
+		var color: Color = Color.html(str(palette[tone])) if palette.has(tone) else FIXED_TONES[tone]
 		var rot := _vec3(piece.get("rot_deg", [0.0, 0.0, 0.0]))
 		var place := Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))), _vec3(piece.get("pos", [0.0, 0.0, 0.0])))
 		var before := vertices.size()

@@ -2,6 +2,29 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.46.0
+
+- **Loot comes to online play.** See an online match through and you find things to keep: two finds for a win and one for a loss, or one for a win when only bots were on the other side. A find is a gun, a piece of equipment or a perk.
+  - **Guns** are built like story mode's, from a maker, parts and sometimes an element (fire, shock, corrosive, cryo, explosive), and a few legendaries have tricks of their own.
+  - **What turns up**, online and in every story league alike: common 60%, uncommon 30%, rare 8.5%, epic 1.3%, legendary 0.2%. Story guns still get higher levels in higher leagues.
+  - **Different, not stronger.** Online, rarity adds no damage, and no gun can have more than 10% more firepower than a plain one of its kind. A new pilot can still beat you.
+  - **Gun locker** (Manage mechs, between rounds, or the pause menu): up to 60 finds. Compare a gun with what you carry, fit it, mark favourites, or scrap it.
+  - **Scrap** swaps a part of a gun for another at random, or buys from your own shop, with four new things every day.
+  - Each server keeps its own lockers, and so does your PC for games you host. The server rolls the loot, so nobody can give themselves anything. If you use a new key, your locker moves with it.
+  - Your weapon XP still counts: a locker gun earns XP for the standard gun it replaces, and uses its upgrades.
+  - Bots bring loot too, and you can try yours on the test range.
+- **Equipment and perks drop like guns**, online and in story mode. Each is a standard one with a twist or two: Quick Flares that are ready sooner, Spare Smoke with an extra cloud, a Fleet Sprinter that's faster still. Rarer ones have more and bigger twists (smaller online), and each legendary has a name of its own, like The Iron Hide or Ghost Paws. In story mode the market sells them too.
+- **Epic and legendary guns have their own paint**, whoever carries them: every legendary its own finish (The Queen's Answer in royal purple and gold), and epics one of eight.
+- **One loadout per mech.** Each mech has one loadout, so three in all, and between rounds you just pick the mech. If you had several, the one you were using is kept.
+- **Hosting:** a new Guns setting picks **Loot** (the default) or **Standard**, where everyone picks from the same guns. Dedicated servers have GUNS in server.cfg.
+- Story mode's finds and online finds stay separate.
+- Online play needs 0.46.0 on both sides.
+
+## 0.45.1
+
+- **Story mode:** your mech now has the whole left side of the garage, with a turning 3D view of it in its own paint and guns.
+- Online play needs 0.45.1 on both sides.
+
 ## 0.45.0
 
 - **Computer pilots no longer know where you are.** They have to see you (in front of their guns, with no hill, building or smoke in the way), hear you (your radar works the same way), be hit by you, or be told over the radio. When they lose you they go to where you were last and search. This goes for your teammates too.

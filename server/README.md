@@ -53,7 +53,7 @@ Edit `server.cfg`:
 
 An older `server.cfg` with `MAP` and `RULESET` (and none of the settings above) still works as before: one map, that ruleset.
 
-You can also give any of these as options, which win over `server.cfg`: `./run_server.sh --port=7800 --maps=mesa_basin`. The server program takes the same options on its own too (`--server-name=`, `--port=`, `--max-players=`, `--mode=`, `--rules=`, `--maps=`, `--rotation=`, `--best-of=`, `--round-time=`, `--lives=`, `--teams=`, `--friendly-fire=`, `--bots=`, `--bot-level=`, `--lan=`, `--idle-kick=`, the older `--map=` and `--ruleset=`, `--web-port=`, `--web-bind=`, `--browser-port=`, `--weapon-upgrades=on|off`, `--data-dir=`, and `--web-root=` for a browser game kept somewhere other than `play/`; the admin password comes from the `AMC_ADMIN_PASSWORD` environment variable and the game password from `AMC_GAME_PASSWORD`, which `run_server.sh` sets, so they never show in the process list).
+You can also give any of these as options, which win over `server.cfg`: `./run_server.sh --port=7800 --maps=mesa_basin`. The server program takes the same options on its own too (`--server-name=`, `--port=`, `--max-players=`, `--mode=`, `--rules=`, `--maps=`, `--rotation=`, `--best-of=`, `--round-time=`, `--lives=`, `--teams=`, `--friendly-fire=`, `--guns=loot|standard`, `--bots=`, `--bot-level=`, `--lan=`, `--idle-kick=`, the older `--map=` and `--ruleset=`, `--web-port=`, `--web-bind=`, `--browser-port=`, `--weapon-upgrades=on|off`, `--data-dir=`, and `--web-root=` for a browser game kept somewhere other than `play/`; the admin password comes from the `AMC_ADMIN_PASSWORD` environment variable and the game password from `AMC_GAME_PASSWORD`, which `run_server.sh` sets, so they never show in the process list).
 
 ## Play in a web browser
 
@@ -143,6 +143,10 @@ Guns earn XP on the server for kills and assists, and each level lets a pilot pi
 The server must be able to write to that folder. If the log says **"Could not save weapon XP"**, give the service's user the folder: `sudo mkdir -p /opt/animalmech/data && sudo chown -R animalmech /opt/animalmech/data` (use your own user name if you run it yourself in `screen`).
 
 To restore a backup, stop the server, copy the backup over `data/xp.json`, and start it again.
+
+## Gun lockers
+
+With `GUNS=loot` (the default), pilots find guns after each match and keep them in a locker on this server. `GUNS=standard` turns that off: everyone picks from the same guns. The lockers are in `data/locker.json` (or `DATA_DIR`) with a copy in `data/backups/locker-<date>.json` each day, kept for 14 days. Back it up and restore it the same way as `xp.json`.
 
 ## Troubleshooting
 

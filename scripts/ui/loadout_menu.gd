@@ -1,17 +1,14 @@
 class_name LoadoutMenu
 extends Control
-## Pick a mech, pick one of its four loadouts (you choose which one to fly before each round), and edit a
-## loadout's name and four slots. Saved by LoadoutStore.
+## Pick a mech and edit its loadout's four slots: one loadout a mech. Saved by LoadoutStore.
 
 var _mech_pick: OptionButton
 var _side: VBoxContainer
-var _cards: HBoxContainer
 var _editor: PanelContainer
 var _editor_title: Label
 var _editing_index: int = 0
 var _footer_left: Label
 var _footer_right: Label
-var _name_edit: LineEdit
 var _pickers: Dictionary = {}
 var _weight_label: Label
 var _weight_bar_holder: VBoxContainer
@@ -42,6 +39,14 @@ func _ready() -> void:
 	upgrades.name = "WeaponUpgradesButton"
 	upgrades.custom_minimum_size = Vector2(190, 40)
 	upgrades.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var locker := UiKit.outline_button("Gun locker", func() -> void:
+		LaunchConfig.mech_id = _mech_id()
+		LockerView.open(get_tree().root).closed.connect(_refresh))
+	locker.name = "GunLockerButton"
+	locker.custom_minimum_size = Vector2(150, 40)
+	locker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_row.add_child(locker)
+	title_row.add_theme_constant_override("separation", 12)
 	title_row.add_child(upgrades)
 
 	var body := UiKit.hbox(column, 18)
@@ -49,11 +54,7 @@ func _ready() -> void:
 	_build_side(body)
 	var main := UiKit.vbox(body, 14)
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var heading_row := UiKit.hbox(main, 0)
-	var choose := UiKit.mono("2. Choose loadout")
-	choose.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading_row.add_child(choose)
-	_cards = UiKit.hbox(main, 14)
+	main.add_child(UiKit.mono("2. Loadout"))
 	_build_editor(main)
 
 	var footer := UiKit.hbox(column, 0)
@@ -122,8 +123,6 @@ func _build_side(parent: Control) -> void:
 func _refresh() -> void:
 	var mech_id := _mech_id()
 	var mech_def := GameData.get_entry("mechs", mech_id)
-	var active := LoadoutStore.active_index(mech_id)
-	var slots := LoadoutStore.slots(mech_id)
 
 	for child in _side.get_children():
 		child.queue_free()
@@ -131,46 +130,8 @@ func _refresh() -> void:
 	_side.add_child(UiKit.mono("Carrying capacity", UiKit.DIM, 10))
 	_side.add_child(UiKit.heading("%.0f" % Points.carry_capacity(mech_def), 64))
 
-	for child in _cards.get_children():
-		child.queue_free()
-	for i in LoadoutStore.SLOT_COUNT:
-		_cards.add_child(_card(mech_id, i, slots[i], i == active))
-	_load_editor(active)
-	_footer_left.text = "%s / %d loadout slots" % [UiKit.mech_name(mech_id), LoadoutStore.SLOT_COUNT]
-
-
-## A slot with nothing chosen yet: still the starting weapons under the starting name.
-func _is_configured(index: int, slot: Dictionary, selected: bool) -> bool:
-	return selected or str(slot["name"]) != "Loadout %d" % (index + 1) or slot["loadout"] != Loadout.default_loadout()
-
-
-func _card(mech_id: String, index: int, slot: Dictionary, selected: bool) -> Control:
-	var configured := _is_configured(index, slot, selected)
-	var panel := UiKit.panel(UiKit.LIME_SOFT if selected else UiKit.PANEL, UiKit.LIME if selected else UiKit.BORDER, 18)
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size = Vector2(150, 0)
-	var box := UiKit.vbox(panel, 8)
-	box.add_child(UiKit.heading(str(slot["name"]), 26))
-	var detail := UiKit.vbox(box, 2)
-	detail.custom_minimum_size = Vector2(0, 40)
-	if configured:
-		for slot_id in ["primary", "secondary"]:
-			detail.add_child(UiKit.label(str(Loadout.item(slot_id, slot["loadout"][slot_id]).get("name", "")), 13, UiKit.DIM))
-	else:
-		detail.add_child(UiKit.label("Not configured", 13, UiKit.DIM))
-	# The whole card is the button: picking it makes it the loadout in use and shows it below.
-	var pick := Button.new()
-	pick.flat = true
-	for state in ["normal", "hover", "pressed", "focus"]:
-		pick.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	pick.focus_mode = Control.FOCUS_NONE
-	pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	pick.pressed.connect(func() -> void:
-		if not selected:
-			LoadoutStore.set_active(mech_id, index)
-			_refresh())
-	panel.add_child(pick)
-	return panel
+	_load_editor(0)
+	_footer_left.text = "%s / one loadout, used online and in practice" % UiKit.mech_name(mech_id)
 
 
 func _build_editor(parent: Control) -> void:
@@ -179,16 +140,6 @@ func _build_editor(parent: Control) -> void:
 	var box := UiKit.vbox(_editor, 12)
 	_editor_title = UiKit.mono("")
 	box.add_child(_editor_title)
-	var name_row := UiKit.hbox(box, 12)
-	var name_label := UiKit.mono("Name", UiKit.DIM, 10)
-	name_label.custom_minimum_size = Vector2(90, 0)
-	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	name_row.add_child(name_label)
-	_name_edit = LineEdit.new()
-	_name_edit.max_length = LoadoutStore.NAME_LENGTH
-	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiKit.style_input(_name_edit)
-	name_row.add_child(_name_edit)
 	var grid := UiKit.hbox(box, 12)
 	var labels := {"primary": "Primary weapon", "secondary": "Secondary weapon", "equipment": "Equipment", "perk": "Perk"}
 	for slot in Loadout.SLOTS:
@@ -199,6 +150,7 @@ func _build_editor(parent: Control) -> void:
 		UiKit.style_input(pick)
 		pick.item_selected.connect(func(_i: int) -> void:
 			_sync_two_slot(slot)
+			_one_of_each(slot)
 			_update_weight())
 		col.add_child(pick)
 		_pickers[slot] = pick
@@ -222,6 +174,46 @@ func _fill_picker(slot: String) -> void:
 	for id in Loadout.options(slot, _mech_id()):
 		pick.add_item(str(Loadout.item(slot, id).get("name", id)))
 		pick.set_item_metadata(pick.item_count - 1, id)
+	var gun_slot := slot == "primary" or slot == "secondary"
+	# Then the guns (or equipment or perks) in the pilot's online lockers, in their rarity's colour.
+	var listed := {}
+	for source in LockerProgress.sources():
+		for g: Dictionary in LockerProgress.state(source)["guns"]:
+			if listed.has(g["uid"]):
+				continue
+			if Gear.is_gear(g) != (not gun_slot) or (not gun_slot and (g["type"] != slot or not Loadout.options(slot, _mech_id()).has(str(g["base"])))):
+				continue
+			if listed.is_empty():
+				pick.add_separator("Your locker (online)")
+			listed[g["uid"]] = true
+			pick.add_icon_item(_swatch(Guns.rarity_color(g)), "%s  (%s)" % [Guns.gun_name(g), Guns.type(str(g["type"]))["name"]])
+			pick.set_item_metadata(pick.item_count - 1, {"id": Guns.online_carrier(g), "uid": str(g["uid"])})
+
+
+static func _swatch(colour: Color) -> Texture2D:
+	var image := Image.create_empty(10, 10, false, Image.FORMAT_RGBA8)
+	image.fill(colour)
+	return ImageTexture.create_from_image(image)
+
+
+## The weapon or gear id picked in a slot, and the uid of the locker gun ("" for a standard one).
+func _picked_id(slot: String) -> String:
+	var data: Variant = _pickers[slot].get_item_metadata(_pickers[slot].selected)
+	return str(data["id"]) if data is Dictionary else str(data)
+
+
+func _picked_uid(slot: String) -> String:
+	var data: Variant = _pickers[slot].get_item_metadata(_pickers[slot].selected)
+	return str(data["uid"]) if data is Dictionary else ""
+
+
+## There's only one of each locker gun: picking it in a second slot takes it out of the first.
+func _one_of_each(changed: String) -> void:
+	if changed != "primary" and changed != "secondary":
+		return
+	var other := "secondary" if changed == "primary" else "primary"
+	if _picked_uid(changed) != "" and _picked_uid(changed) == _picked_uid(other):
+		_pickers[other].select(maxi(0, Loadout.options(other, _mech_id()).find(_picked_id(other))))
 
 
 func _load_editor(index: int) -> void:
@@ -229,11 +221,15 @@ func _load_editor(index: int) -> void:
 	for s in Loadout.SLOTS:
 		_fill_picker(s)
 	var slot: Dictionary = LoadoutStore.slots(_mech_id())[index]
-	_editor_title.text = ("%s / Equipment" % slot["name"]).to_upper()
-	_name_edit.text = str(slot["name"])
+	_editor_title.text = ("%s / Loadout" % UiKit.mech_name(_mech_id())).to_upper()
 	for s in Loadout.SLOTS:
 		var pick: OptionButton = _pickers[s]
 		pick.select(maxi(0, Loadout.options(s, _mech_id()).find(slot["loadout"][s])))
+		var uid := str((slot["loadout"].get("guns", {}) as Dictionary).get(s, ""))
+		for i in (pick.item_count if uid != "" else 0):
+			var data: Variant = pick.get_item_metadata(i)
+			if data is Dictionary and data["uid"] == uid:
+				pick.select(i)
 	_update_weight()
 
 
@@ -243,9 +239,9 @@ func _sync_two_slot(changed: String) -> void:
 	if changed != "primary" and changed != "secondary":
 		return
 	var other := "secondary" if changed == "primary" else "primary"
-	var chosen: String = _pickers[changed].get_item_metadata(_pickers[changed].selected)
+	var chosen := _picked_id(changed)
 	var other_pick: OptionButton = _pickers[other]
-	var other_id: String = other_pick.get_item_metadata(other_pick.selected)
+	var other_id := _picked_id(other)
 	if Loadout.is_two_slot(chosen):
 		other_pick.select(maxi(0, Loadout.options(other, _mech_id()).find(chosen)))
 	elif Loadout.is_two_slot(other_id):
@@ -254,9 +250,13 @@ func _sync_two_slot(changed: String) -> void:
 
 func _chosen() -> Dictionary:
 	var choice := {}
+	var uids := {}
 	for s in Loadout.SLOTS:
-		var pick: OptionButton = _pickers[s]
-		choice[s] = pick.get_item_metadata(pick.selected)
+		choice[s] = _picked_id(s)
+		if _picked_uid(s) != "":
+			uids[s] = _picked_uid(s)
+	if not uids.is_empty():
+		choice["guns"] = uids
 	return choice
 
 
@@ -320,13 +320,13 @@ func _open_upgrades(weapon: String) -> void:
 
 ## Once a weapon has a level, asks (once a run) for the key to be backed up until it has been.
 func _remind_backup() -> void:
-	if _reminded or PlayerKey.backed_up() or not XpProgress.any_level():
+	if _reminded or PlayerKey.backed_up() or not (XpProgress.any_level() or LockerProgress.any_gun()):
 		return
 	_reminded = true
 	var ask := ConfirmationDialog.new()
 	ask.name = "BackupReminder"
 	ask.title = "Back up your key"
-	ask.dialog_text = "Your guns have earned weapon levels. Back up your key so you don't lose your weapon XP: it is the only way to get it back on a new computer or browser.\n\nYou can also copy the code in Options > Account."
+	ask.dialog_text = "Back up your key so you don't lose your weapon XP and the guns in your locker: it is the only way to get them back on a new computer or browser.\n\nYou can also copy the code in Options > Account."
 	ask.dialog_autowrap = true
 	ask.min_size = Vector2i(520, 0)
 	ask.ok_button_text = "Save key file"
@@ -337,7 +337,7 @@ func _remind_backup() -> void:
 
 
 func _on_save() -> void:
-	LoadoutStore.save_slot(_mech_id(), _editing_index, _name_edit.text, _chosen())
+	LoadoutStore.save_slot(_mech_id(), 0, "Loadout", _chosen())
 	_refresh()
 	_save_note.text = "Saved."
 

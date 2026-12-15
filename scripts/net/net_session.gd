@@ -28,6 +28,8 @@ signal radio_heard(line: Dictionary)
 signal voice_failed(reason: String)
 ## The map changed (rotation): the scene builds the new one. Both the server and its clients.
 signal map_changed(rules: Ruleset)
+## The pilot here got loot, or their gun locker changed.
+signal locker_changed
 
 enum Phase { WAITING, COUNTDOWN, ACTIVE, FINISHED, ROUND_OVER }
 
@@ -53,6 +55,11 @@ class Slot extends RefCounted:
 	var condition: Dictionary = {}
 	## Story mode: the mech's part upgrade levels ({"armour": 2, ...}; PartUpgrades).
 	var upgrades: Dictionary = {}
+	## Online loot: the locker guns on the mech ({slot: Guns record}), and how long this match the pilot
+	## has been in the fight (loot is for those there for at least half of it).
+	var loot: Dictionary = {}
+	var fought: float = 0.0
+	var locker_at: int = -100000
 	## A computer pilot; null for a person.
 	var pilot: AiPilot
 	## Pressed Ready in the break between rounds.
@@ -132,6 +139,13 @@ var test_balance: int = -1
 var upgrades_enabled: bool = true
 ## Clients: the server joined, as the weapon XP it sends is remembered under (XpProgress).
 var server_label: String = ""
+## Whether this match is played with guns from the pilots' lockers, and gives loot (HostSettings "guns").
+var loot: bool = false
+## What the pilot here got at the end of the last match (LockerStore.reward), {} once the next starts.
+var loot_found: Dictionary = {}
+## What the server said about the last thing done in the locker.
+var locker_note: String = ""
+var _fight_clock: float = 0.0
 ## Weapon XP gained this session by the local pilot, for tests and the HUD: [[weapon, xp, kind], ...].
 var xp_events: Array = []
 
@@ -230,6 +244,7 @@ func _use_host_settings(settings: Dictionary, pilot_name: String) -> void:
 	rotation_index = 0
 	rules.map = rotation[0] if not rotation.is_empty() else "field"
 	team_choice = host["mode"] == "teams" and host["teams"] == "choose"
+	loot = host["guns"] == "loot"
 
 
 ## Starts an offline match against computer pilots: no network, just this machine. `team_size` is
@@ -410,6 +425,7 @@ func _server_tick(delta: float) -> void:
 	if phase == Phase.ACTIVE:
 		_run_pilots(delta)
 		_check_idle(delta)
+		_count_fight(delta)
 	match phase:
 		Phase.WAITING:
 			_fill_bots()
@@ -1027,6 +1043,10 @@ func _add_bot() -> Slot:
 		slot.loadout["equipment"] = "air_bomb"
 	slot.pilot = AiPilot.new(str(host.get("bot_level", "")))
 	_give_mind(slot, str(host.get("bot_level", "")))
+	if loot:
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		slot.loot = LockerStore.for_bot(slot.loadout, str(host.get("bot_level", "")), rng)
 	_give_bot_map(slot)
 	if not _round_mode() and phase == Phase.ACTIVE:
 		_spawn_mech(slot, _safest_spawn(slot))
@@ -1330,7 +1350,9 @@ func _end_round(winner: int) -> void:
 
 
 func _reset_scores() -> void:
+	_fight_clock = 0.0
 	for slot: Slot in _slots.values():
+		slot.fought = 0.0
 		slot.kills = 0
 		slot.deaths = 0
 
@@ -1478,7 +1500,11 @@ func _rescue_fallen() -> void:
 
 func _spawn_mech(slot: Slot, spawn_index: int) -> void:
 	_remove_mech(slot)
-	var mech := Mech.create(slot.mech_id, rules, slot.loadout, _paint_for(slot), slot.upgrades)
+	var extras := slot.upgrades
+	if not slot.loot.is_empty():
+		extras = extras.duplicate()
+		extras["guns"] = slot.loot
+	var mech := Mech.create(slot.mech_id, rules, slot.loadout, _paint_for(slot), extras)
 	mech.team = slot.team
 	mech.pilot_name = slot.pilot_name
 	mech.altitude_limit = Arena.MATCH_ALTITUDE_LIMIT
@@ -1554,6 +1580,7 @@ func _spawn_info(slot: Slot) -> Dictionary:
 		"paint": _paint_for(slot),
 		# So the client builds the mech with the weapons and gear it really carries.
 		"loadout": slot.loadout,
+		"guns": slot.loot,
 	}
 
 
@@ -1651,10 +1678,116 @@ func _record_games() -> void:
 			leaders = [slot]
 		elif slot.kills == best:
 			leaders.append(slot)
+	var winners: Array[Slot] = []
 	for slot: Slot in _slots.values():
 		var won := slot.team == winning_team if _round_mode() else (leaders.size() == 1 and leaders[0] == slot)
 		_stat(slot, {"games": {format: 1}, "wins": {format: 1} if won else {}})
+		if won:
+			winners.append(slot)
 	_send_stats()
+	_give_loot(winners)
+
+
+## Counts how long each person has been in the fight this match (standing idle doesn't count).
+func _count_fight(delta: float) -> void:
+	_fight_clock += delta
+	for slot: Slot in _slots.values():
+		if slot.pilot == null and slot.mech != null and slot.idle_for < 60.0:
+			slot.fought += delta
+
+
+func _fought_enough(slot: Slot) -> bool:
+	return slot.pilot == null and slot.fought > 0.0 and slot.fought >= _fight_clock * 0.5
+
+
+## The end of a match with loot: guns and scrap for every person who was there for at least half the
+## fighting, more for winning and for having people on the other side (LockerStore.reward).
+func _give_loot(winners: Array[Slot]) -> void:
+	if not loot or career:
+		return
+	var store := LockerStore.shared()
+	var given := {}
+	for slot: Slot in _slots.values():
+		if slot.key_hash == "" or not _fought_enough(slot):
+			continue
+		var people := false
+		for other: Slot in _slots.values():
+			if other != slot and _fought_enough(other) and (other.team != slot.team or not _round_mode()):
+				people = true
+		given[slot] = store.reward(slot.key_hash, winners.has(slot), people, slot.pilot_name)
+	if given.is_empty():
+		return
+	_save_lockers(store)
+	for slot: Slot in given:
+		for g: Dictionary in given[slot]["guns"]:
+			log_event("%s found %s (%s)" % [slot.pilot_name, Guns.gun_name(g), Guns.summary(g)])
+		_send_locker(slot, given[slot])
+
+
+var _locker_save_warned := false
+
+
+func _save_lockers(store: LockerStore) -> void:
+	if not store.save() and not _locker_save_warned:
+		_locker_save_warned = true
+		log_event("Could not save gun lockers to %s: check the server may write to that folder" % store.path)
+
+
+## Sends a pilot their locker, with any loot they just got and what to tell them.
+func _send_locker(slot: Slot, found: Dictionary = {}, note: String = "") -> void:
+	if not loot or slot.pilot != null:
+		return
+	if slot.is_local:
+		_locker_arrived(found, note)
+	elif multiplayer.get_peers().has(slot.peer):
+		s_locker.rpc_id(slot.peer, LockerStore.shared().state(slot.key_hash), found, note)
+
+
+func _locker_arrived(found: Dictionary, note: String) -> void:
+	if not found.is_empty():
+		loot_found = found
+	locker_note = note
+	locker_changed.emit()
+
+
+## The locker of the pilot here on this server, as LockerProgress files it ("" if nobody is playing here).
+func locker_source() -> String:
+	return LockerProgress.THIS_DEVICE if is_server else server_label
+
+
+## Scraps, favourites, buys or changes a gun in the locker here (LockerStore.act).
+func locker_action(action: String, uid: String, extra: String = "") -> void:
+	if is_server:
+		_locker_act(_slots.get(my_id), action, uid, extra)
+	else:
+		c_locker.rpc_id(1, action, uid, extra)
+
+
+func _locker_act(slot: Slot, action: String, uid: String, extra: String) -> void:
+	if slot == null or not loot or slot.pilot != null:
+		return
+	# A pause between requests, so nobody can keep the server busy writing files.
+	var now := Time.get_ticks_msec()
+	if now - slot.locker_at < 100:
+		_send_locker(slot, {}, "One at a time, please.")
+		return
+	slot.locker_at = now
+	var store := LockerStore.shared()
+	var result := store.act(slot.key_hash, action, uid, extra)
+	if result["ok"]:
+		_save_lockers(store)
+		_refit(slot)
+	_send_locker(slot, {}, str(result["text"]))
+
+
+## A gun on the mech was changed or scrapped: the next spawn has it as it is now.
+func _refit(slot: Slot) -> void:
+	var asked := slot.loadout.duplicate()
+	var uids := {}
+	for key: String in slot.loot:
+		uids[key] = slot.loot[key]["uid"]
+	asked["guns"] = uids
+	slot.loot = LockerStore.shared().fitted(slot.key_hash, asked)
 
 
 func _team_table() -> Dictionary:
@@ -1835,7 +1968,9 @@ func _identify(slot: Slot, info: Dictionary) -> void:
 	if store.migrate(key_hash, old_hashes):
 		_save_xp(store)
 		log_event("%s's weapon XP moved to their new key" % slot.pilot_name)
-	if store.retired(key_hash):
+	if LockerStore.shared().migrate(key_hash, old_hashes):
+		_save_lockers(LockerStore.shared())
+	if store.retired(key_hash) or LockerStore.shared().retired(key_hash):
 		log_event("%s joined with a recovery code that was replaced: no weapon XP for them" % slot.pilot_name)
 		slot.set_meta("retired_key", true)
 		return
@@ -1857,6 +1992,9 @@ func _set_loadout(slot: Slot, loadout: Variant) -> void:
 		clean.erase("upgrades")
 	else:
 		clean["upgrades"] = allowed
+	# Guns from the locker here, and only ones that are really in it.
+	slot.loot = LockerStore.shared().fitted(slot.key_hash, clean) if loot and slot.key_hash != "" else {}
+	clean.erase("guns")
 	slot.loadout = clean
 
 
@@ -1989,6 +2127,7 @@ func c_hello(info: Dictionary) -> void:
 		"mechs": existing,
 		"match": _match_state(),
 		"team_choice": team_choice,
+		"loot": loot,
 	})
 	var slot := _add_slot(peer, _clean_name(str(info["name"])), str(info["mech"]))
 	slot.stats = StatsStore.clean_record(info.get("stats", {}))
@@ -1998,6 +2137,7 @@ func c_hello(info: Dictionary) -> void:
 	slot.paints = _clean_paints(info.get("paints", {}))
 	log_event("%s joined in a %s from %s (%d of %d players)" % [slot.pilot_name, slot.mech_id, _address_of(peer), _slots.size(), max_players])
 	_send_xp(slot, [])
+	_send_locker(slot)
 	# A computer pilot gives up its seat (at once in a free-for-all or while waiting; at the next
 	# round in a round match, so nobody vanishes from a fight).
 	if not _round_mode() or phase == Phase.WAITING or phase == Phase.FINISHED:
@@ -2049,6 +2189,13 @@ func c_choose(mech_id: String, loadout: Dictionary) -> void:
 func c_voice(id: String) -> void:
 	if is_server:
 		_voice(_slots.get(multiplayer.get_remote_sender_id()), id)
+
+
+## Something a pilot does in their gun locker.
+@rpc("any_peer", "call_remote", "reliable")
+func c_locker(action: String, uid: String, extra: String) -> void:
+	if is_server:
+		_locker_act(_slots.get(multiplayer.get_remote_sender_id()), action.left(16), uid.left(32), extra.left(16))
 
 
 ## A pilot is ready for the next round.
@@ -2186,7 +2333,7 @@ func _place_display_mech(peer: int, mech: Mech) -> void:
 func _client_spawn(info: Dictionary) -> void:
 	var peer := int(info["peer"])
 	_client_despawn(peer)
-	var mech := Mech.create_remote(str(info["mech_id"]), rules, str(info.get("paint", "")), info.get("loadout", {}))
+	var mech := Mech.create_remote(str(info["mech_id"]), rules, str(info.get("paint", "")), info.get("loadout", {}), info.get("guns", {}))
 	mech.team = int(info["team"])
 	mech.pilot_name = str(info.get("name", ""))
 	mech.def["noise_mult"] = clampf(float(info.get("noise", 1.0)), 0.1, 1.0)
@@ -2223,6 +2370,7 @@ func s_welcome(info: Dictionary) -> void:
 		MapStore.receive(rules.map, info["map_def"])
 	server_name = str(info["server_name"])
 	team_choice = bool(info.get("team_choice", false))
+	loot = bool(info.get("loot", false))
 	world_ready.emit(rules)
 	_apply_match(info["match"])
 	for mech_info: Dictionary in info["mechs"]:
@@ -2411,6 +2559,19 @@ func s_xp(gains: Array, totals: Dictionary, retired: bool) -> void:
 	_show_xp(gains)
 
 
+## The pilot's gun locker on this server, any loot they just got, and what the server has to say.
+@rpc("authority", "call_remote", "reliable")
+func s_locker(state: Dictionary, found: Dictionary, note: String) -> void:
+	LockerProgress.remember(server_label, state)
+	var clean := {}
+	if not found.is_empty():
+		clean = {"scrap": int(found.get("scrap", 0))}
+		for key: String in ["guns", "melted"]:
+			var list: Variant = found.get(key, [])
+			clean[key] = (list as Array).filter(func(g: Variant) -> bool: return Guns.valid(g)) if list is Array else []
+	_locker_arrived(clean, note)
+
+
 # ---------------------------------------------------------------- shared
 
 func _apply_match(state: Dictionary) -> void:
@@ -2419,6 +2580,8 @@ func _apply_match(state: Dictionary) -> void:
 	scores = state["scores"]
 	result_text = str(state["result"])
 	round_number = int(state.get("round", 0))
+	if phase != Phase.FINISHED:
+		loot_found = {}
 	team_wins = state.get("wins", [0, 0])
 	pilot_stats = state.get("pilot_stats", []) if state.get("pilot_stats") is Array else []
 	var vote_state: Variant = state.get("vote", {})
@@ -2471,6 +2634,11 @@ func _update_hud(delta: float) -> void:
 			message = result_text if career else "%s\nChoose your mech for the next round" % result_text
 		Phase.FINISHED:
 			message = "%s\n%s" % [result_text, "Back to the team garage shortly" if career else "Next match shortly"]
+			# Team matches show loot on the panel between matches; a free-for-all has none.
+			if not _round_mode() and not loot_found.is_empty():
+				for g: Dictionary in loot_found.get("guns", []):
+					message += "\nFound: %s (%s)" % [Guns.gun_name(g), Guns.summary(g)]
+				message += "\n+%d scrap" % int(loot_found.get("scrap", 0))
 	if phase == Phase.ACTIVE and local_mech == null and rules != null and rules.is_round_match():
 		message = "Round in progress\nYou join the next round"
 	if dead and phase != Phase.FINISHED and phase != Phase.ROUND_OVER:

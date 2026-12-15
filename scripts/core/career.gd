@@ -2155,9 +2155,9 @@ static func set_loadout(choice: Dictionary, fitting: Dictionary = {}) -> String:
 	var mech_id := str(_data["mech"])
 	var made := Loadout.complete(choice, mech_id)
 	var slots := {}
-	for slot in ["primary", "secondary"]:
+	for slot in Loadout.SLOTS:
 		var uid := str(fitting.get(slot, gun_in(slot).get("uid", "")))
-		if uid != "" and str(gun(uid).get("type", "?")) == Guns.type_of(made[slot]):
+		if uid != "" and not gun(uid).is_empty() and Guns.fits_slot(gun(uid), slot, made):
 			slots[slot] = uid
 	for slot in Loadout.SLOTS:
 		if slots.has(slot):
@@ -2192,11 +2192,11 @@ static func gun(uid: String) -> Dictionary:
 	return {}
 
 
-## The gun in a slot, or empty for blades or a shield.
+## The found gun, equipment or perk in a slot, or empty for a standard one (or blades or a shield).
 static func gun_in(slot: String) -> Dictionary:
 	_ensure()
 	var g := gun(str((_data.get("gun_slots", {}) as Dictionary).get(slot, "")))
-	return g if not g.is_empty() and str(g["type"]) == Guns.type_of(str(_data.get("loadout", {}).get(slot, ""))) else {}
+	return g if not g.is_empty() and Guns.fits_slot(g, slot, _data.get("loadout", {})) else {}
 
 
 ## The uid of the gun your sponsor gave you ("" without one).
@@ -2207,19 +2207,29 @@ static func sponsor_gun() -> String:
 
 static func gun_choice() -> Dictionary:
 	var choice := {}
-	for slot in ["primary", "secondary"]:
+	for slot in Loadout.SLOTS:
 		if not gun_in(slot).is_empty():
 			choice[slot] = gun_in(slot)
 	return choice
 
 
 static func gun_equipped(uid: String) -> bool:
-	return gun_in("primary").get("uid", "") == uid or gun_in("secondary").get("uid", "") == uid
+	for slot in Loadout.SLOTS:
+		if gun_in(slot).get("uid", "") == uid:
+			return true
+	return false
 
 
 ## Puts a generated gun in a slot. Returns why not ("" when fitted).
 static func fit_gun(uid: String, slot: String) -> String:
 	var g := gun(uid)
+	if Gear.is_gear(g):
+		slot = str(g["type"])
+		if not usable(slot, str(g["base"])):
+			return "Your mech can't use that."
+		var gear_choice: Dictionary = (_data["loadout"] as Dictionary).duplicate()
+		gear_choice[slot] = str(g["base"])
+		return set_loadout(gear_choice, {slot: uid})
 	if g.is_empty() or not ["primary", "secondary"].has(slot):
 		return "You don't own it."
 	var other := "secondary" if slot == "primary" else "primary"
@@ -2265,7 +2275,8 @@ static func _drop_loot(result: Dictionary, won: bool, forfeit: bool, stage: Stri
 	if not _data.has("guns"):
 		_data["guns"] = []
 	for i in int(drops["title" if title else ("win" if won else "loss")]):
-		var g := Guns.roll(str(_data["league"]), rng, str(drops["title_floor"]) if title and i == 0 else "")
+		# The title's first find is always a gun.
+		var g := Guns.roll(str(_data["league"]), rng, str(drops["title_floor"])) if title and i == 0 else Gear.roll_find(str(_data["league"]), rng)
 		(result["loot"] as Array).append(g)
 		if guns().size() < int(Guns.table()["locker"]):
 			(_data["guns"] as Array).append(g)
@@ -2283,12 +2294,12 @@ static func gun_stock() -> Array:
 		var rng := _gun_rng("market " + key)
 		var list: Array = []
 		for i in int(Guns.table()["stock"]):
-			var g := Guns.roll(str(_data["league"]), rng)
+			var g := Gear.roll_find(str(_data["league"]), rng)
 			# No more than two from one maker or of one type, so there's a choice.
 			for attempt in 20:
 				if list.filter(func(e: Dictionary) -> bool: return e["maker"] == g["maker"]).size() < 2 and list.filter(func(e: Dictionary) -> bool: return e["type"] == g["type"]).size() < 2:
 					break
-				g = Guns.roll(str(_data["league"]), rng)
+				g = Gear.roll_find(str(_data["league"]), rng)
 			list.append(g)
 		stock = {"key": key, "guns": list}
 		_data["gun_stock"] = stock

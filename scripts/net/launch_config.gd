@@ -22,7 +22,7 @@ extends RefCounted
 ## the defaults for the rest): --password=TEXT, --mode=teams|ffa, --rules=standard|hardcore|arcade,
 ## --maps=ID,ID,... (the rotation; "all" for every map), --rotation=in_order|shuffle|vote,
 ## --best-of=1|3|5|7|9, --round-time=SECONDS, --bots=on|off, --bot-level=easy|normal|hard,
-## --friendly-fire=on|off, --lives=one|respawn, --teams=auto|choose, --lan=on|off and
+## --friendly-fire=on|off, --lives=one|respawn, --teams=auto|choose, --guns=loot|standard, --lan=on|off and
 ## --idle-kick=SECONDS (0: never). --server-name, --max-players and --map count towards them too.
 
 const SERVER := "server"
@@ -166,7 +166,7 @@ static func _host_arg(arg: String) -> bool:
 			# A server's password (for hosting) or the one to join with: whichever this run is.
 			_host_args["password"] = value
 			join_password = value
-		"mode", "rules", "rotation", "lives", "teams":
+		"mode", "rules", "rotation", "lives", "teams", "guns":
 			_host_args[key] = value
 		"maps":
 			_host_args["maps"] = [] if value.to_lower() == "all" else Array(value.split(",", false)).map(func(id: String) -> String: return id.strip_edges())

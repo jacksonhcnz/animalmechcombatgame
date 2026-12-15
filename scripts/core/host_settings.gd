@@ -30,6 +30,9 @@ const DEFAULTS := {
 	"bots": true,
 	"bot_level": "normal",
 	"friendly_fire": false,
+	## "loot": pilots bring guns from their lockers and find more after each match (LockerStore).
+	## "standard": everyone picks from the same standard guns.
+	"guns": "loot",
 	## Team mode: "one" life per round, or "respawn" (the round then goes to the team with more
 	## kills when time runs out). Free-for-all always respawns.
 	"lives": "one",
@@ -48,6 +51,7 @@ const BEST_OF: Array[int] = [1, 3, 5, 7, 9]
 const ROUND_TIMES: Array[int] = [120, 180, 300, 480, 600, 900]
 const LIVES: Array[String] = ["one", "respawn"]
 const TEAMS: Array[String] = ["auto", "choose"]
+const GUNS: Array[String] = ["loot", "standard"]
 const IDLE_KICKS: Array[int] = [0, 120, 300, 600]
 const BOT_LEVELS: Array[String] = ["easy", "normal", "hard"]
 const MIN_PLAYERS := 2
@@ -101,7 +105,7 @@ static func clean(raw: Variant) -> Dictionary:
 	settings["password"] = str(raw.get("password", "")).strip_edges().left(32)
 	var players: Variant = raw.get("max_players", 6)
 	settings["max_players"] = clampi(int(players) if (players is int or players is float) else 6, MIN_PLAYERS, NetProtocol.MAX_PLAYERS)
-	for pair in [["mode", MODES], ["rules", RULES], ["rotation", ROTATIONS], ["lives", LIVES], ["teams", TEAMS], ["bot_level", BOT_LEVELS]]:
+	for pair in [["mode", MODES], ["rules", RULES], ["rotation", ROTATIONS], ["lives", LIVES], ["teams", TEAMS], ["bot_level", BOT_LEVELS], ["guns", GUNS]]:
 		var value := str(raw.get(pair[0], DEFAULTS[pair[0]]))
 		settings[pair[0]] = value if (pair[1] as Array).has(value) else DEFAULTS[pair[0]]
 	for pair in [["best_of", BEST_OF], ["round_time", ROUND_TIMES], ["idle_kick", IDLE_KICKS]]:

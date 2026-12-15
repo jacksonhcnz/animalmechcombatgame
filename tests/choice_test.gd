@@ -76,17 +76,14 @@ func _run() -> void:
 	_check(scene.hud._debug_label.text.contains("Draws") and scene.hud._debug_label.text.contains("Flyers up"), "F3 shows where the frame time goes")
 	scene.hud.toggle_debug()
 	_check(scene._choice.is_open(), "the choice panel opens between rounds")
-	_check(scene._choice.picked_slot() == -1, "between rounds no loadout starts picked")
-	_check(not scene._choice.can_ready(), "and Ready waits until one is")
+	_check(scene._choice.can_ready(), "between rounds Ready is there at once: each mech has one loadout")
 	var picked: Array = []
-	scene._choice.chosen.connect(func(mech_id: String, load: Dictionary) -> void: picked.append(mech_id))
+	scene._choice.chosen.connect(func(mech_id: String, _load: Dictionary) -> void: picked.append(mech_id))
 	scene._choice._pick_mech("pterodactyl")
-	_check(picked.is_empty() and scene._choice.picked_slot() == -1, "picking a mech alone sends nothing yet")
-	scene._choice._pick_slot(2)
-	_check(picked == ["pterodactyl"] and scene._choice.can_ready(), "picking a loadout sends the choice and allows Ready")
+	_check(picked == ["pterodactyl"] and scene._choice.can_ready(), "picking a mech sends it with its loadout")
 
-	# Pick the raptor with its second loadout (a sniper-style or whatever is stored there).
-	var wanted: Dictionary = LoadoutStore.slots("velociraptor")[1]["loadout"]
+	# Pick the raptor with its loadout.
+	var wanted: Dictionary = LoadoutStore.active_loadout("velociraptor")
 	session.choose("velociraptor", wanted)
 	_check(session.chosen_mech() == "velociraptor", "the chosen mech is remembered")
 	session.choose("not_a_mech", {})

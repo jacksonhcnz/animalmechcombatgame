@@ -159,6 +159,8 @@ func _ask_new_key() -> void:
 		PlayerKey.make_new()
 		XpStore.shared().migrate(PlayerKey.my_hash(), [PlayerKey.hash_of(PlayerKey.old_keys()[0])])
 		XpStore.shared().save()
+		LockerStore.shared().migrate(PlayerKey.my_hash(), [PlayerKey.hash_of(PlayerKey.old_keys()[0])])
+		LockerStore.shared().save()
 		_shown = true
 		_status.text = "New key made. Back it up now."
 		_refresh())

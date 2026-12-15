@@ -80,6 +80,17 @@ static func complete(choice: Variant, mech_id: String = "") -> Dictionary:
 		var upgrades := WeaponUpgrades.clean(choice.get("upgrades"))
 		if not upgrades.is_empty():
 			result["upgrades"] = upgrades
+		# Guns, equipment and perks from the pilot's online locker, by their uid, riding on the standard
+		# gun or item in the slot (the server checks they are the pilot's own: LockerStore.fitted).
+		var uids := {}
+		if choice.get("guns") is Dictionary:
+			for slot in SLOTS:
+				var uid: Variant = choice["guns"].get(slot)
+				var carries: bool = Guns.type_of(result[slot]) != "" if slot == "primary" or slot == "secondary" else Gear.bases(slot).has(result[slot])
+				if uid is String and uid != "" and (uid as String).length() <= 32 and not uids.values().has(uid) and carries:
+					uids[slot] = uid
+		if not uids.is_empty():
+			result["guns"] = uids
 	return result
 
 
@@ -123,10 +134,21 @@ static func sanitize(mech_def: Dictionary, choice: Variant) -> Dictionary:
 	return result
 
 
+## The equipment or perk in a slot: a found piece (Gear) from `found` ({slot: record}) if one is
+## there for the item in the slot, or the standard item.
+static func _gear_item(slot: String, load: Dictionary, found: Dictionary) -> Dictionary:
+	var record: Variant = found.get(slot)
+	if Gear.is_gear(record) and Gear.valid(record) and str(record["base"]) == str(load[slot]) and str(record["type"]) == slot:
+		return Gear.build(record)
+	return item(slot, load[slot])
+
+
 ## The mech definition with the loadout applied: weapons swapped in by slot, gear weight
 ## and ammo scaling recorded for the carry rules, perk and equipment mods applied to stats.
-static func apply(mech_def: Dictionary, choice: Variant) -> Dictionary:
+## `found` holds found pieces of equipment or perks for the slots ({slot: Gear record}).
+static func apply(mech_def: Dictionary, choice: Variant, found: Dictionary = {}) -> Dictionary:
 	var load := sanitize(mech_def, choice)
+	var gear_items := {"equipment": _gear_item("equipment", load, found), "perk": _gear_item("perk", load, found)}
 	var result := mech_def.duplicate(true)
 	var mounts: Array = result.get("mounts", [])
 	for mount in mounts:
@@ -169,13 +191,13 @@ static func apply(mech_def: Dictionary, choice: Variant) -> Dictionary:
 	for slot in ["equipment", "perk"]:
 		gear += float(item(slot, load[slot]).get("weight", 0.0))
 	result["gear_weight"] = gear
-	result["ammo_mult"] = ammo_mult(load)
+	result["ammo_mult"] = float(gear_items["equipment"].get("mods", {}).get("ammo_mult", 1.0)) * float(gear_items["perk"].get("mods", {}).get("ammo_mult", 1.0))
 	var base: Dictionary = result["base"]
 	var mods := {}
 	for key in MOD_KEYS:
 		mods[key] = 1.0
 		for slot in ["equipment", "perk"]:
-			mods[key] *= float(item(slot, load[slot]).get("mods", {}).get(key, 1.0))
+			mods[key] *= float(gear_items[slot].get("mods", {}).get(key, 1.0))
 	base["armor"] = float(base["armor"]) * mods["armor_mult"]
 	base["turn_rate"] = float(base["turn_rate"]) * mods["turn_mult"]
 	for key in ["speed", "jump_speed", "climb_speed"]:
@@ -184,9 +206,9 @@ static func apply(mech_def: Dictionary, choice: Variant) -> Dictionary:
 	result["damage_mult"] = mods["damage_mult"]
 	result["noise_mult"] = mods["noise_mult"]
 	# A targeting computer (equipment with a "targeting" block) draws lead markers and aims shots at them.
-	result["targeting"] = item("equipment", load["equipment"]).get("targeting", {})
+	result["targeting"] = gear_items["equipment"].get("targeting", {})
 	# Flares or smoke (equipment with a "countermeasure" block), used with the Use equipment button.
-	result["countermeasure"] = item("equipment", load["equipment"]).get("countermeasure", {})
+	result["countermeasure"] = gear_items["equipment"].get("countermeasure", {})
 	result["loadout"] = load
 	return result
 

@@ -37,7 +37,10 @@ static func _find(list: Array, id: String) -> Dictionary:
 	return {}
 
 
+## A gun type; found equipment and perks (Gear) count as the types "equipment" and "perk".
 static func type(id: String) -> Dictionary:
+	if Gear.SLOTS.has(id):
+		return {"id": id, "name": "Equipment" if id == "equipment" else "Perk"}
 	return _find(table()["types"], id)
 
 
@@ -114,6 +117,8 @@ static func type_of(weapon_id: String) -> String:
 
 ## The weapon id that stands for a generated gun in a loadout: the first factory gun of its type.
 static func carrier_of(record: Dictionary) -> String:
+	if Gear.is_gear(record):
+		return str(record["base"])
 	for entry: Dictionary in table().get("factory", []):
 		if entry["type"] == record.get("type", ""):
 			return str(entry["id"])
@@ -157,6 +162,12 @@ static func factory_def(id: String) -> Dictionary:
 	made["id"] = id
 	made["description"] = factory(id)["description"]
 	made.erase("frame")
+	made["upgrades"] = _scaled_upgrades(made, frame)
+	return made
+
+
+## A frame's upgrades as they are for a gun built on it.
+static func _scaled_upgrades(made: Dictionary, frame: Dictionary) -> Array:
 	var tree: Array = (frame.get("upgrades", []) as Array).duplicate(true)
 	for level: Array in tree:
 		for option: Dictionary in level:
@@ -171,12 +182,13 @@ static func factory_def(id: String) -> Dictionary:
 				elif change.has("add"):
 					var scale := WeaponUpgrades.stat_value(made, stat) / maxf(0.001, WeaponUpgrades.stat_value(frame, stat))
 					change["add"] = maxi(1, roundi(float(change["add"]) * scale)) if WeaponUpgrades.WHOLE.has(stat) else float(change["add"]) * scale
-	made["upgrades"] = tree
-	return made
+	return tree
 
 
 ## Whether everything a saved record names still exists.
 static func valid(record: Variant) -> bool:
+	if Gear.is_gear(record):
+		return Gear.valid(record)
 	if not record is Dictionary or not record.get("parts") is Dictionary:
 		return false
 	if type(str(record.get("type", ""))).is_empty() or maker(str(record.get("maker", ""))).is_empty() or rarity(str(record.get("rarity", ""))).is_empty():
@@ -197,9 +209,14 @@ static func _pick(list: Array, rng: RandomNumberGenerator) -> Variant:
 	return list[rng.randi() % list.size()]
 
 
+## A league's odds and levels, or online loot's ("online").
+static func _odds(league_id: String) -> Dictionary:
+	return table()["online"] if league_id == "online" else table()["leagues"][league_id]
+
+
 ## A rarity by a league's odds, never below `floor_id`.
 static func roll_rarity(league_id: String, rng: RandomNumberGenerator, floor_id: String = "") -> String:
-	var odds: Dictionary = table()["leagues"][league_id]["rarity"]
+	var odds: Dictionary = _odds(league_id)["rarity"]
 	var total := 0.0
 	for id: String in odds:
 		total += float(odds[id])
@@ -213,10 +230,17 @@ static func roll_rarity(league_id: String, rng: RandomNumberGenerator, floor_id:
 	return floor_id if floor_id != "" and rarity_rank(got) < rarity_rank(floor_id) else got
 
 
-## A random gun from a league. `types` limits what kind of gun it can be (empty: any).
+## A random gun from a league, or of online loot ("online"). `types` limits what kind of gun it can be (empty: any).
 static func roll(league_id: String, rng: RandomNumberGenerator, floor_id: String = "", types: Array = []) -> Dictionary:
+	var made := _roll(league_id, rng, floor_id, types)
+	if league_id == "online":
+		made["online"] = true
+	return made
+
+
+static func _roll(league_id: String, rng: RandomNumberGenerator, floor_id: String, types: Array) -> Dictionary:
 	var grade := roll_rarity(league_id, rng, floor_id)
-	var levels: Array = table()["leagues"][league_id]["levels"]
+	var levels: Array = _odds(league_id)["levels"]
 	var level := rng.randi_range(int(levels[0]), int(levels[1]))
 	# Legendaries all have fixed names; a few rares do too.
 	if grade == "legendary" or (grade == "rare" and rng.randf() < float(table()["unique_chance"])):
@@ -264,6 +288,8 @@ static func _uid(rng: RandomNumberGenerator) -> String:
 ## --- What a gun is ---
 
 static func gun_name(record: Dictionary) -> String:
+	if Gear.is_gear(record):
+		return Gear.gear_name(record)
 	if str(record.get("fixed", "")) != "":
 		return str(fixed(str(record["fixed"]))["name"])
 	var barrel := part(record, "barrel")
@@ -297,7 +323,8 @@ static func build(record: Dictionary) -> Dictionary:
 	_change(made, by["changes"])
 	for slot in PARTS:
 		_change(made, part(record, slot).get("changes", []))
-	var boost := float(rarity(str(record["rarity"]))["damage"]) * (1.0 + float(table()["level_damage"]) * (int(record["level"]) - 1))
+	# Online loot gets nothing for rarity or level: a rare gun is different, not stronger.
+	var boost := 1.0 if is_online(record) else float(rarity(str(record["rarity"]))["damage"]) * (1.0 + float(table()["level_damage"]) * (int(record["level"]) - 1))
 	_change(made, [{"stat": "damage", "mult": boost}, {"stat": "projectile.splash_damage", "mult": boost}])
 	if bool(kind.get("hitscan", false)):
 		made.erase("projectile")
@@ -325,6 +352,8 @@ static func build(record: Dictionary) -> Dictionary:
 	if made.has("he"):
 		made.erase("he")
 		add_blast(made)
+	if is_online(record):
+		_even_out(made, record)
 	# Fire and acid burn for a share of the gun's damage a second, so slow and fast guns are even.
 	var dps := damage_per_second(made)
 	if made.has("burn_time"):
@@ -332,6 +361,57 @@ static func build(record: Dictionary) -> Dictionary:
 	if made.has("acid_time"):
 		made["acid_dps"] = dps * 0.09
 	return made
+
+
+static func is_online(record: Dictionary) -> bool:
+	return bool(record.get("online", false))
+
+
+## Holds an online gun's damage to at most `power_cap` times what a plain gun of the same type,
+## maker and barrel does, so no find (the legendaries' own bonuses included) outguns the rest.
+static func _even_out(made: Dictionary, record: Dictionary) -> void:
+	var over := firepower(made) / maxf(0.001, firepower(build(plain(record)))) / float(table()["online"]["power_cap"])
+	if over > 1.0:
+		_change(made, [{"stat": "damage", "mult": 1.0 / over}, {"stat": "projectile.splash_damage", "mult": 1.0 / over}])
+
+
+## The plain gun a record is measured against: its type, maker and barrel, standard otherwise. (A maker
+## that names its guns by element always has one: fire, which changes no numbers.)
+static func plain(record: Dictionary) -> Dictionary:
+	var element_id := "fire" if bool(maker(str(record["maker"])).get("element_titles", false)) else ""
+	return {"uid": "", "type": record["type"], "maker": record["maker"], "rarity": "common", "level": 1, "element": element_id, "fixed": "",
+		"parts": {"body": "standard", "barrel": record["parts"]["barrel"], "grip": "rubber", "sight": "iron", "stock": "frame", "accessory": ""}}
+
+
+## Damage a second while firing, with a share of the blast (which only ever catches others nearby).
+static func firepower(def: Dictionary) -> float:
+	var cfg: Variant = def.get("projectile")
+	var blast := float(cfg.get("splash_damage", 0.0)) if cfg is Dictionary else 0.0
+	return (float(def["damage"]) * int(def.get("pellets", 1)) + blast * 0.5) / maxf(0.01, float(def["fire_interval"]))
+
+
+## An online gun as the weapon of the standard gun it goes on (`weapon_id`): it earns that gun's
+## weapon XP, and the upgrades picked for it apply.
+static func online_def(record: Dictionary, weapon_id: String, picks: Variant = []) -> Dictionary:
+	var made := build(record)
+	made["id"] = weapon_id
+	made["upgrades"] = _scaled_upgrades(made, GameData.get_entry("weapons", base_of(record)))
+	var levels: Array = made["upgrades"]
+	var clean := WeaponUpgrades.clamp_picks(weapon_id, picks)
+	for i in mini(levels.size(), clean.size()):
+		if int(clean[i]) >= 0 and int(clean[i]) < (levels[i] as Array).size():
+			_change(made, levels[i][int(clean[i])].get("changes", []))
+	return made
+
+
+## The standard gun an online gun goes on: its maker's own of that type, or the first of the type.
+static func online_carrier(record: Dictionary) -> String:
+	if Gear.is_gear(record):
+		return str(record["base"])
+	for entry: Dictionary in table().get("factory", []):
+		if entry["type"] == record["type"] and entry["maker"] == record["maker"]:
+			return str(entry["id"])
+	return carrier_of(record)
 
 
 ## Makes a gun's rounds burst on impact, or burst wider if they already do (the explosive element).
@@ -355,16 +435,44 @@ static func damage_per_second(def: Dictionary) -> float:
 	return float(def["damage"]) * int(def.get("pellets", 1)) / maxf(0.01, float(def["fire_interval"]))
 
 
-## Puts generated guns on a mech: `choice` is {slot: record}. A gun only goes on a mount that
+## An epic or legendary gun's own colours ({"name", "primary", "accent", "dark", "metal"}), or {}.
+static func paint_of(record: Dictionary) -> Dictionary:
+	if Gear.is_gear(record):
+		return {}
+	var paint: Dictionary = table().get("paint", {})
+	var fixed_id := str(record.get("fixed", ""))
+	if str(record.get("rarity", "")) == "legendary" and (paint.get("legendary", {}) as Dictionary).has(fixed_id):
+		return paint["legendary"][fixed_id]
+	var epic: Array = paint.get("epic", [])
+	if str(record.get("rarity", "")) == "epic" and not epic.is_empty():
+		return epic[absi(hash(str(record.get("uid", "")))) % epic.size()]
+	return {}
+
+
+## Whether a found gun or piece of gear can go in a loadout's slot: a gun on a gun slot carrying a gun
+## of its type, a piece of gear on its own slot carrying its item.
+static func fits_slot(record: Dictionary, slot: String, loadout: Dictionary) -> bool:
+	if Gear.is_gear(record):
+		return slot == str(record["type"]) and str(loadout.get(slot, "")) == str(record["base"])
+	return (slot == "primary" or slot == "secondary") and str(record.get("type", "")) == type_of(str(loadout.get(slot, "")))
+
+
+## Puts generated guns on a mech: `choice` is {slot: record}. An online gun keeps the weapon upgrades in
+## the mech's loadout. A gun only goes on a mount that
 ## carries a gun of its type.
 static func apply(def: Dictionary, choice: Dictionary) -> void:
 	for mount: Dictionary in def.get("mounts", []):
 		var record: Variant = choice.get(str(mount.get("slot", "")))
 		if valid(record) and str(record["type"]) == type_of(str(mount.get("weapon", ""))):
-			mount["weapon_def"] = build(record)
+			var weapon_id := str(mount["weapon"])
+			mount["weapon_def"] = online_def(record, weapon_id, def.get("loadout", {}).get("upgrades", {}).get(weapon_id, [])) if is_online(record) else build(record)
+			if not paint_of(record).is_empty():
+				mount["gun_paint"] = paint_of(record)
 
 
 static func price(record: Dictionary) -> int:
+	if Gear.is_gear(record):
+		return Gear.price(record)
 	var p: Dictionary = table()["price"]
 	return int(round(float(p["base"]) * (1.0 + float(p["per_level"]) * (int(record["level"]) - 1)) * float(rarity(str(record["rarity"]))["price"]) / 10.0)) * 10
 
@@ -375,11 +483,17 @@ static func sell_price(record: Dictionary) -> int:
 
 ## "Level 3 Rare SMG by Hornet Works"
 static func summary(record: Dictionary) -> String:
+	if Gear.is_gear(record):
+		return Gear.summary(record)
+	if is_online(record):
+		return "%s %s by %s" % [rarity(str(record["rarity"]))["name"], type(str(record["type"]))["name"], maker(str(record["maker"]))["name"]]
 	return "Level %d %s %s by %s" % [int(record["level"]), rarity(str(record["rarity"]))["name"], type(str(record["type"]))["name"], maker(str(record["maker"]))["name"]]
 
 
 ## What to read on its card: stats, what its maker and element do, and its parts.
 static func details(record: Dictionary) -> Array[String]:
+	if Gear.is_gear(record):
+		return Gear.details(record)
 	var def := build(record)
 	var pellets := int(def.get("pellets", 1))
 	var lines: Array[String] = []
@@ -392,10 +506,14 @@ static func details(record: Dictionary) -> Array[String]:
 		lines.append("%s: %s." % [el["name"], str(el["text"]).to_lower()])
 	if str(record.get("fixed", "")) != "":
 		lines.append("\"%s\"" % fixed(str(record["fixed"]))["text"])
+	if not paint_of(record).is_empty():
+		lines.append("Finish: %s." % paint_of(record)["name"])
 	return lines
 
 
 static func parts_text(record: Dictionary) -> String:
+	if Gear.is_gear(record):
+		return ""
 	var names: Array[String] = []
 	for kind in PARTS:
 		var p := part(record, kind)
@@ -410,9 +528,12 @@ static func _short(value: float) -> String:
 
 ## --- Computer pilots ---
 
-## The generated guns a computer pilot brings in place of its factory ones, by its league's odds.
+## The generated guns (and found equipment and perks) a computer pilot brings in place of its
+## standard ones, by its league's odds.
 static func for_bot(loadout: Dictionary, league_id: String, rng: RandomNumberGenerator) -> Dictionary:
 	var choice := {}
+	if (table()["leagues"] as Dictionary).has(league_id):
+		choice = Gear.for_bot(loadout, league_id, rng, float(table()["leagues"][league_id]["bot_chance"]))
 	if not (table()["leagues"] as Dictionary).has(league_id):
 		return choice
 	for slot in ["primary", "secondary"]:
@@ -443,6 +564,9 @@ static func validate(league_ids: Array) -> Array[String]:
 		for id in t["leagues"][league_id]["rarity"]:
 			if rarity(str(id)).is_empty():
 				p.append("guns.json: league %s has unknown rarity '%s'" % [league_id, id])
+	for id in t["online"]["rarity"]:
+		if rarity(str(id)).is_empty() or not (t["online"]["scrap"] as Dictionary).has(id):
+			p.append("guns.json: online has unknown rarity '%s', or no scrap value for it" % id)
 	for entry: Dictionary in t["types"]:
 		if GameData.get_entry("weapons", str(entry["base"])).is_empty():
 			p.append("guns.json: type %s has unknown base '%s'" % [entry["id"], entry["base"]])
@@ -466,4 +590,5 @@ static func validate(league_ids: Array) -> Array[String]:
 		var made := make_fixed(str(entry["id"]), 1, rng)
 		if not valid(made) or not makes(maker(str(entry["maker"])), str(entry["type"])):
 			p.append("guns.json: fixed gun %s is not a gun its maker could build" % entry["id"])
+	p.append_array(Gear.validate())
 	return p

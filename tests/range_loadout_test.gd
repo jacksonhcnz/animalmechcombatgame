@@ -37,11 +37,10 @@ func _go() -> void:
 	_check(back != null and back.text == "Back to range", "a back button sits in the footer")
 
 	# Edit and save a loadout the way the screen does, then go back.
-	var edited: Dictionary = LoadoutStore.slots("lion")[2]["loadout"].duplicate()
+	var edited: Dictionary = LoadoutStore.slots("lion")[0]["loadout"].duplicate()
 	edited["primary"] = "rocket_pod"
 	edited["secondary"] = "machine_gun"
-	LoadoutStore.save_slot("lion", 2, "Range test", edited)
-	LoadoutStore.set_active("lion", 2)
+	LoadoutStore.save_slot("lion", 0, "Range test", edited)
 	range_scene.close_loadouts()
 	await process_frame
 	_check(range_scene._loadouts == null, "the screen closes")

@@ -79,23 +79,20 @@ func _store_and_menus() -> void:
 	LoadoutStore.path = "user://loadouts_test.json"
 	DirAccess.remove_absolute(LoadoutStore.path)
 	LoadoutStore.reset()
-	check(LoadoutStore.slots("lion").size() == 4, "four boxes per mech")
-	check(LoadoutStore.active_name("lion") == "Loadout 1", "default box name")
-	LoadoutStore.save_slot("lion", 2, "  Sniper nest  ", {"primary": "grenade_launcher", "perk": "hardened"})
-	LoadoutStore.set_active("lion", 2)
+	check(LoadoutStore.slots("lion").size() == 1, "one loadout per mech")
+	LoadoutStore.save_slot("lion", 0, "Loadout", {"primary": "grenade_launcher", "perk": "hardened"})
 	LoadoutStore.reset()
-	check(LoadoutStore.active_index("lion") == 2, "active box is remembered")
-	check(LoadoutStore.active_name("lion") == "Sniper nest", "box name is saved and trimmed")
 	check(LoadoutStore.active_loadout("lion")["primary"] == "grenade_launcher", "active loadout is the saved one")
 	check(LoadoutStore.active_loadout("pterodactyl")["primary"] == "kestrel_rifle", "other mechs are untouched")
 	LoadoutStore.save_slot("pterodactyl", 0, "", {"primary": "ion_cannon", "equipment": "armor_plating"})
 	check(LoadoutStore.active_loadout("pterodactyl") == Loadout.default_loadout(), "a loadout too heavy for the mech is not used")
-	# Loadouts saved under the pterodactyl's old id ("hawk") carry over.
+	# Loadouts saved under the pterodactyl's old id ("hawk") carry over, and of an old save's four
+	# boxes the one in use is kept.
 	var old := FileAccess.open(LoadoutStore.path, FileAccess.WRITE)
-	old.store_string(JSON.stringify({"hawk": {"active": 1, "slots": [{"name": "A", "loadout": {}}, {"name": "Old hawk set", "loadout": {}}]}}))
+	old.store_string(JSON.stringify({"hawk": {"active": 1, "slots": [{"name": "A", "primary": "shotgun"}, {"name": "Old hawk set", "primary": "machine_gun"}]}}))
 	old.close()
 	LoadoutStore.reset()
-	check(LoadoutStore.active_name("pterodactyl") == "Old hawk set", "loadouts saved under the old id \"hawk\" carry over")
+	check(LoadoutStore.active_loadout("pterodactyl")["primary"] == "machine_gun", "the old save's loadout in use is kept, under the old id \"hawk\" too")
 	DirAccess.remove_absolute(LoadoutStore.path)
 	LoadoutStore.reset()
 	for scene in ["res://scenes/main_menu.tscn", "res://scenes/loadout_menu.tscn", "res://scenes/options_menu.tscn"]:

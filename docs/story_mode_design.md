@@ -356,6 +356,7 @@ Most of the match side already exists. Story mode is mainly a new layer of menus
 - Single-player only for now, with AI teammates; co-op may come later.
 - One contract year is 10 matches.
 - Story progress is separate from online play.
+- Every league has the same rarity odds as the Scrap League (60/30/8.5/1.3/0.2); higher leagues give higher-level finds. Equipment and perks drop like guns (Gear), and epic and legendary guns have their own paint.
 - No written story scenes; the story comes from seasons, offers and events.
 - Mech customisation includes painting each part separately, and custom paint stays in story mode.
 - Losing has a safety net: you can't go broke out of your career.

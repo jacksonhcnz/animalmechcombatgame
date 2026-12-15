@@ -1,10 +1,8 @@
 class_name ChoicePanel
 extends CanvasLayer
-## Shown in the break between rounds: pick a mech and one of its four saved loadouts for the next
-## round, then press Ready. Between rounds no loadout starts picked, so the pilot chooses afresh
-## each time (Ready waits for one); before round 1 the loadout from the loadout screen is kept. The
-## choice is sent once a loadout is picked; the server has the last word, and a pilot who picks
-## nothing keeps what they had.
+## Shown in the break between rounds: pick a mech for the next round (each has one loadout, made in
+## Manage mechs), then press Ready. The choice is sent when a mech is picked and with Ready; the
+## server has the last word.
 
 signal chosen(mech_id: String, loadout: Dictionary)
 signal ready_pressed
@@ -17,9 +15,8 @@ var _body: VBoxContainer
 var _mech: String = ""
 var _slot: int = 0
 var _ready_sent: bool = false
-## True between rounds: the pilot must pick a loadout ( _slot is -1 until they do).
-var _must_pick: bool = false
 var _ready_button: Button
+var _locker: LockerView
 
 
 func _ready() -> void:
@@ -44,19 +41,21 @@ func is_open() -> bool:
 	return _root != null and _root.visible
 
 
-## Shows the panel with `mech_id` selected (the mech the pilot is flying now), and with its active
-## loadout picked if `keep_loadout`, or none picked yet if not.
-func open(mech_id: String, keep_loadout: bool = true) -> void:
+## Shows the panel with `mech_id` selected (the mech the pilot is flying now). (Every mech has one
+## loadout, so there's nothing else to pick: `_keep_loadout` is still taken for older callers.)
+func open(mech_id: String, _keep_loadout: bool = true) -> void:
 	if is_open():
 		return
 	_mech = mech_id
-	_must_pick = not keep_loadout
-	_slot = -1 if _must_pick else LoadoutStore.active_index(mech_id)
+	_slot = 0
 	_ready_sent = false
 	_build()
 	_root.visible = true
 	if session != null and not session.match_changed.is_connected(_on_match_changed):
 		session.match_changed.connect(_on_match_changed)
+		session.locker_changed.connect(func() -> void:
+			if is_open():
+				_build())
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -64,6 +63,8 @@ func close() -> void:
 	if not is_open():
 		return
 	_root.visible = false
+	if is_instance_valid(_locker):
+		_locker.queue_free()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -90,47 +91,83 @@ func _build_teams() -> void:
 		row.add_child(button)
 
 
+## What the pilot found at the end of the match, in its rarity's colours.
+func _build_loot() -> void:
+	var found := session.loot_found
+	if found.is_empty():
+		return
+	var guns: Array = found.get("guns", [])
+	var melted: Array = found.get("melted", [])
+	var row := UiKit.hbox(_body, 20)
+	row.name = "Loot"
+	row.add_child(UiKit.mono("Match loot  /  +%d scrap%s" % [int(found.get("scrap", 0)), "" if melted.is_empty() else "  /  locker full: %d scrapped" % melted.size()], UiKit.LIME, 11))
+	for g: Dictionary in guns:
+		var text := UiKit.label("%s  (%s %s)" % [Guns.gun_name(g), Guns.rarity(str(g["rarity"]))["name"], Guns.type(str(g["type"]))["name"]], 14, Guns.rarity_color(g))
+		text.tooltip_text = "\n".join(Guns.details(g))
+		text.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(text)
+
+
+func open_locker() -> void:
+	if is_instance_valid(_locker):
+		return
+	_locker = LockerView.open(get_tree().root, session)
+	_locker.mech_id = _mech
+	_locker.render()
+	_locker.closed.connect(func() -> void:
+		if is_open():
+			_build())
+
+
 func _build() -> void:
 	for child in _body.get_children():
 		child.queue_free()
-	_body.add_child(UiKit.mono("Next round", UiKit.LIME, 11))
-	_body.add_child(UiKit.label("Choose your mech and loadout", 22))
+	if session != null and session.loot:
+		_build_loot()
+	if session == null or session.loot_found.is_empty():
+		_body.add_child(UiKit.mono("Next round", UiKit.LIME, 11))
+	var title_row := UiKit.hbox(_body, 12)
+	var title := UiKit.label("Choose your mech and loadout", 22)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(title)
+	if session != null and session.loot:
+		var locker := UiKit.outline_button("Gun locker (%d)" % (LockerProgress.state(session.locker_source())["guns"] as Array).size(), open_locker)
+		locker.name = "OpenLocker"
+		title_row.add_child(locker)
 	if session != null and session.team_choice:
 		_build_teams()
 	_body.add_child(UiKit.mono("Mech", UiKit.DIM, 10))
 	var mech_row := UiKit.hbox(_body, 8)
 	for id in GameData.ids("mechs"):
-		var text := UiKit.mech_name(id)
+		var load := LoadoutStore.active_loadout(id)
+		var summary := "%s  /  %s" % [_gun_name(load, "primary"), _gun_name(load, "secondary")]
+		if load["primary"] == load["secondary"] and Loadout.is_two_slot(load["primary"]):
+			summary = _weapon_name(load["primary"])
+		var gear := "%s  /  %s" % [_gear_name(load, "equipment"), _gear_name(load, "perk")]
+		var text := "%s\n%s\n%s" % [UiKit.mech_name(id), summary, gear]
 		var button := UiKit.primary_button(text, _pick_mech.bind(id)) if id == _mech else UiKit.outline_button(text, _pick_mech.bind(id))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mech_row.add_child(button)
-	_body.add_child(UiKit.mono("Loadout", UiKit.DIM, 10))
-	var load_row := UiKit.hbox(_body, 8)
-	var mech_def: Dictionary = GameData.get_entry("mechs", _mech)
-	var capacity := Points.carry_capacity(mech_def)
-	var slots := LoadoutStore.slots(_mech)
-	for i in slots.size():
-		var load: Dictionary = slots[i]["loadout"]
-		var weight := Loadout.weight(mech_def, load)
-		var fits := weight <= capacity
-		var summary := "%s  /  %s" % [_weapon_name(load["primary"]), _weapon_name(load["secondary"])]
-		if load["primary"] == load["secondary"]:
-			summary = _weapon_name(load["primary"])
-		var gear := "%s  /  %s" % [_item_name("equipment", load["equipment"]), _item_name("perk", load["perk"])]
-		var text := "%s\n%s\n%s\n%d / %d%s" % [slots[i]["name"], summary, gear, roundi(weight), roundi(capacity), "" if fits else "  too heavy"]
-		var button := UiKit.primary_button(text, _pick_slot.bind(i)) if i == _slot else UiKit.outline_button(text, _pick_slot.bind(i))
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.disabled = not fits
-		load_row.add_child(button)
-	_body.add_child(UiKit.label("Loadouts are made in Manage loadouts on the main menu.", 12, UiKit.DIM))
-	var label := "Waiting for the others" if _ready_sent else ("Ready" if _slot >= 0 else "Pick a loadout")
+	if session == null or not session.loot:
+		_body.add_child(UiKit.label("Each mech's loadout is made in Manage mechs on the main menu.", 12, UiKit.DIM))
+	var label := "Waiting for the others" if _ready_sent else "Ready"
 	_ready_button = UiKit.primary_button(label, _on_ready) if _slot >= 0 else UiKit.outline_button(label, _on_ready)
 	_ready_button.disabled = _ready_sent or _slot < 0
 	_body.add_child(_ready_button)
 
 
-func _item_name(slot: String, id: String) -> String:
-	return str(Loadout.item(slot, id).get("name", id.capitalize()))
+## The equipment or perk a loadout would bring: one from the locker here, or the standard one.
+func _gear_name(load: Dictionary, slot: String) -> String:
+	if session != null and session.loot and LockerProgress.fitted(load, session.locker_source()).has(slot):
+		return LockerProgress.gun_label(load, slot, session.locker_source())
+	return str(Loadout.item(slot, str(load[slot])).get("name", str(load[slot]).capitalize()))
+
+
+## The gun a loadout would bring to this match: one from the locker here, or the standard one.
+func _gun_name(load: Dictionary, slot: String) -> String:
+	if session != null and session.loot and LockerProgress.fitted(load, session.locker_source()).has(slot):
+		return LockerProgress.gun_label(load, slot, session.locker_source())
+	return _weapon_name(load[slot])
 
 
 func _weapon_name(id: String) -> String:
@@ -141,23 +178,12 @@ func _pick_mech(id: String) -> void:
 	if id == _mech:
 		return
 	_mech = id
-	if _must_pick:
-		_slot = -1  # a loadout of the new mech still has to be picked
-	else:
-		_slot = LoadoutStore.active_index(id)
-		_send()
-	_build()
-
-
-func _pick_slot(index: int) -> void:
-	_slot = index
 	_send()
 	_build()
 
 
 func _send() -> void:
-	var load: Dictionary = LoadoutStore.slots(_mech)[_slot]["loadout"]
-	chosen.emit(_mech, load.duplicate())
+	chosen.emit(_mech, LoadoutStore.active_loadout(_mech).duplicate(true))
 
 
 ## The loadout picked, or -1 if none is yet.
