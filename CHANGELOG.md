@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.46.1
+
+- The Multiplayer card now opens with your mechs: the top half shows each mech's loadout, with a big Manage mechs button. Hosting and joining sit below.
+- A Server browser button is there as a placeholder. Browsing public matches is coming soon.
+
+Online play needs 0.46.1 on both sides.
+
 ## 0.46.0
 
 - **Loot comes to online play.** See an online match through and you find things to keep: two finds for a win and one for a loss, or one for a win when only bots were on the other side. A find is a gun, a piece of equipment or a perk.

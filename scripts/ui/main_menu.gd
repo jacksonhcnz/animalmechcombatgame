@@ -244,8 +244,13 @@ func _build_range_card(parent: Control) -> void:
 func _build_multiplayer_card(parent: Control) -> void:
 	var box := _card(parent, 1.0, "03 / Engage", "Multiplayer", "Create a match or find your next opponent.")
 	if OS.has_feature("web"):
+		_add_manage_mechs(box)
 		_build_web_multiplayer(box)
 		return
+	_add_manage_mechs(box)
+	var lower := UiKit.vbox(box, 10)
+	lower.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box = lower
 	UiKit.rule(box)
 	var host_row := UiKit.hbox(box, 10)
 	var host_text := UiKit.vbox(host_row, 2)
@@ -286,25 +291,51 @@ func _build_multiplayer_card(parent: Control) -> void:
 	var scan := UiKit.outline_button("Scan", _on_scan)
 	scan.custom_minimum_size = Vector2(130, 44)
 	lan_row.add_child(scan)
+	UiKit.rule(box)
+	var browse_row := UiKit.hbox(box, 10)
+	var browse_text := UiKit.vbox(browse_row, 2)
+	browse_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	browse_text.add_child(UiKit.label("Server browser", 16))
+	browse_text.add_child(_wrapped("Find public matches online. Coming soon."))
+	var browse := UiKit.outline_button("Browse", func() -> void: _set_status("The server browser is coming soon"))
+	browse.name = "ServerBrowser"
+	browse.tooltip_text = "Coming soon"
+	browse.custom_minimum_size = Vector2(130, 44)
+	browse_row.add_child(browse)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 6)
 	box.add_child(_list)
-	_add_manage_mechs(box)
 
 
-## Loadouts and paint for the test range and online (story mode keeps its own).
+## Loadouts and paint for the test range and online (story mode keeps its own): the top half of the
+## multiplayer card, with each mech's loadout and one big button.
 func _add_manage_mechs(box: VBoxContainer) -> void:
-	UiKit.spacer(box)
-	UiKit.rule(box)
-	var row := UiKit.hbox(box, 10)
-	var text := UiKit.vbox(row, 2)
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_child(UiKit.label("Your mechs", 16))
-	text.add_child(_wrapped("Loadouts and paint for the test range and online."))
+	var top := UiKit.vbox(box, 8)
+	top.name = "YourMechs"
+	top.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	UiKit.rule(top)
+	top.add_child(UiKit.label("Your mechs", 18))
+	top.add_child(_wrapped("One loadout and paint scheme per mech, used online and on the test range."))
+	var tiles := UiKit.hbox(top, 8)
+	tiles.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for id in GameData.ids("mechs"):
+		var load := LoadoutStore.active_loadout(id)
+		var tile := UiKit.panel(UiKit.INNER, UiKit.BORDER, 10)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		tiles.add_child(tile)
+		var lines := UiKit.vbox(tile, 2)
+		lines.add_child(UiKit.label(UiKit.mech_name(id), 15))
+		for slot in Loadout.SLOTS:
+			var item := UiKit.label(LockerProgress.gun_label(load, slot), 11, UiKit.DIM)
+			item.clip_text = true
+			item.custom_minimum_size = Vector2(60, 0)
+			lines.add_child(item)
 	var manage := UiKit.primary_button("Manage mechs", func() -> void: get_tree().change_scene_to_file("res://scenes/loadout_menu.tscn"))
 	manage.name = "ManageMechs"
-	manage.custom_minimum_size = Vector2(170, 44)
-	row.add_child(manage)
+	manage.custom_minimum_size = Vector2(0, 52)
+	manage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(manage)
 
 
 ## In a web browser the game came from a game server, so joining it is one button. A browser
@@ -353,7 +384,6 @@ func _build_web_multiplayer(box: VBoxContainer) -> void:
 	_ruleset_pick.set_item_metadata(0, "standard_match")
 	_list = VBoxContainer.new()
 	box.add_child(_list)
-	_add_manage_mechs(box)
 
 
 ## In a web browser: the game server this page was loaded from, as "address:port", or "" outside
