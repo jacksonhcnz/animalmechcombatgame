@@ -1,6 +1,6 @@
 class_name AccountPanel
 extends VBoxContainer
-## Options > Account: the pilot's recovery code (PlayerKey), which their weapon XP is kept under.
+## Options > Account: the pilot's recovery code (PlayerKey), which their online inventory is kept under.
 ## Show it, copy it, save it to a file, restore a code from another device, or make a new key if
 ## the code may have got out. These act at once (there is nothing to Apply).
 
@@ -28,7 +28,7 @@ func _ready() -> void:
 	code_box.add_child(_code_label)
 	_show_button = _button("Show", _toggle_show, "ShowCode")
 	code_box.add_child(_show_button)
-	_row("Recovery code", "Your weapon XP is kept under this code. Hidden until you show it.", code_box)
+	_row("Recovery code", "Your online inventory, scrap and mechs are kept under this code. Hidden until you show it.", code_box)
 
 	var backup_box := _hb()
 	backup_box.add_child(_button("Copy", _copy, "CopyCode"))
@@ -45,9 +45,9 @@ func _ready() -> void:
 	restore_box.add_child(_button("Restore", _ask_restore, "RestoreCode"))
 	if not OS.has_feature("web"):
 		restore_box.add_child(_button("Load key file", _open_file, "LoadKeyFile"))
-	_row("Restore", "Use a code from another computer or browser: its weapon XP comes here.", restore_box)
+	_row("Restore", "Use a code from another computer or browser: its inventory comes here.", restore_box)
 
-	_row("Make new key", "If someone else may have your code: your XP moves to a new code and the old one stops working.", _button("Make new key", _ask_new_key, "MakeNewKey"))
+	_row("Make new key", "If someone else may have your code: your inventory moves to a new code and the old one stops working.", _button("Make new key", _ask_new_key, "MakeNewKey"))
 
 	UiKit.rule(self)
 	_backup_label = UiKit.label("", 13, UiKit.DIM)
@@ -96,7 +96,7 @@ func _row(title: String, desc: String, control: Control) -> void:
 func _refresh() -> void:
 	_code_label.text = PlayerKey.code() if _shown else "AMC-••••-••••-••••-••••-••••"
 	_show_button.text = "Hide" if _shown else "Show"
-	_backup_label.text = "Backed up." if PlayerKey.backed_up() else "Not backed up yet: copy the code or save the key file so you can't lose your weapon XP."
+	_backup_label.text = "Backed up." if PlayerKey.backed_up() else "Not backed up yet: copy the code or save the key file so you can't lose your inventory."
 
 
 func _toggle_show() -> void:
@@ -143,22 +143,20 @@ func _ask_restore() -> void:
 	if PlayerKey.parse(_restore_edit.text) == PlayerKey.key():
 		_status.text = "That is already this device's code."
 		return
-	_ask("Restore this recovery code?\n\nThis device will use the restored code's weapon XP from now on. The XP on this device's current code is not moved: if you want to keep it, save the current code first (%s)." % PlayerKey.code(), _restore)
+	_ask("Restore this recovery code?\n\nThis device will use the restored code's inventory from now on. The inventory on this device's current code is not moved: if you want to keep it, save the current code first (%s)." % PlayerKey.code(), _restore)
 
 
 func _restore() -> void:
 	if PlayerKey.restore(_restore_edit.text):
 		_restore_edit.text = ""
 		_shown = false
-		_status.text = "Code restored. Its weapon XP shows the next time you join a server (and here for this device)."
+		_status.text = "Code restored. Its inventory shows the next time you join a server (and here for this device)."
 	_refresh()
 
 
 func _ask_new_key() -> void:
-	_ask("Make a new key?\n\nYour weapon XP moves to the new code on each server the next time you join it, and the old code stops working there. Back up the new code afterwards.", func() -> void:
+	_ask("Make a new key?\n\nYour inventory moves to the new code on each server the next time you join it, and the old code stops working there. Back up the new code afterwards.", func() -> void:
 		PlayerKey.make_new()
-		XpStore.shared().migrate(PlayerKey.my_hash(), [PlayerKey.hash_of(PlayerKey.old_keys()[0])])
-		XpStore.shared().save()
 		LockerStore.shared().migrate(PlayerKey.my_hash(), [PlayerKey.hash_of(PlayerKey.old_keys()[0])])
 		LockerStore.shared().save()
 		_shown = true

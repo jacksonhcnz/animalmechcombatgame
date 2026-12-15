@@ -14,8 +14,8 @@ extends RefCounted
 ## --max-players=N, --server-name=TEXT, --practice=1|2|3 (play offline against computer pilots, that many a side) and --bot-level=easy|normal|hard, --map=ID (a server's or a practice match's map in place of its ruleset's own: mesa_basin,
 ## crater_town or cliff_falls), and for a dedicated server's web page --web-port=N,
 ## --web-bind=ADDRESS, --web-root=FOLDER (the game to play in a browser; play/ next to the server unless set), --browser-port=N (the TCP port browsers join on; the game port unless set), --admin-password=TEXT,
-## --data-dir=FOLDER (where a dedicated server keeps weapon XP; data/ next to it unless set) and
-## --weapon-upgrades=on|off (off: everyone fights with plain weapons, XP still counts), and --primary=ID --secondary=ID --equipment=ID --perk=ID.
+## --data-dir=FOLDER (where a dedicated server keeps inventories; data/ next to it unless set) and
+## --mech-upgrades=on|off (off: everyone fights with stock mechs), and --primary=ID --secondary=ID --equipment=ID --perk=ID.
 ## A joining game takes --password=TEXT.
 ##
 ## Hosting settings (HostSettings; a server given any of these runs with the host settings, with
@@ -59,10 +59,10 @@ static var admin_password: String = ""
 static var web_root: String = ""
 ## The TCP port the game in a web browser joins on (WebSocket): 0 for the same number as `port`.
 static var browser_port: int = 0
-## Where a dedicated server keeps its weapon XP ("" for data/ next to the server), and whether the
-## weapon upgrades pilots have earned are used in its matches (XP is earned either way).
+## Where a dedicated server keeps pilots' inventories ("" for data/ next to the server), and whether
+## the mech upgrades pilots have bought with scrap are used in its matches.
 static var data_dir: String = ""
-static var weapon_upgrades: bool = true
+static var mech_upgrades: bool = true
 ## The password typed to join a game ("" for none).
 static var join_password: String = ""
 ## The host's settings for a server or a hosted match (HostSettings), or {} to run without them.
@@ -137,8 +137,8 @@ static func from_args(args: PackedStringArray) -> bool:
 			web_root = arg.trim_prefix("--web-root=")
 		elif arg.begins_with("--data-dir="):
 			data_dir = arg.trim_prefix("--data-dir=")
-		elif arg.begins_with("--weapon-upgrades="):
-			weapon_upgrades = not ["off", "0", "false", "no"].has(arg.trim_prefix("--weapon-upgrades=").to_lower())
+		elif arg.begins_with("--mech-upgrades="):
+			mech_upgrades = not ["off", "0", "false", "no"].has(arg.trim_prefix("--mech-upgrades=").to_lower())
 		elif arg.begins_with("--admin-password="):
 			admin_password = arg.trim_prefix("--admin-password=")
 	if admin_password == "":

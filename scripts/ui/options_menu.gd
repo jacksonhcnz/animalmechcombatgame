@@ -455,7 +455,7 @@ func _show_tab(tab: String, keep_listening: bool = false) -> void:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var head := UiKit.hbox(box, 0)
-	var captions := {"Visuals": ["Display & performance", "Current value"], "Controls": ["Keyboard & mouse", "Binding / value"], "Audio": ["Volume & output", "Level / value"], "Gameplay": ["HUD & play preferences", "Current value"], "HOTAS": ["Flight stick & throttle", "Binding / value"], "VR": ["Virtual reality", "Current value"], "Account": ["Weapon XP key", "Acts at once"]}
+	var captions := {"Visuals": ["Display & performance", "Current value"], "Controls": ["Keyboard & mouse", "Binding / value"], "Audio": ["Volume & output", "Level / value"], "Gameplay": ["HUD & play preferences", "Current value"], "HOTAS": ["Flight stick & throttle", "Binding / value"], "VR": ["Virtual reality", "Current value"], "Account": ["Your key", "Acts at once"]}
 	var caption := UiKit.mono(captions[tab][0])
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(caption)
@@ -753,10 +753,10 @@ func _build_side() -> void:
 			box.add_child(UiKit.label("You sit in the mech's cockpit, life size.", 13, UiKit.DIM))
 			_side_tip(box, "Motion controllers", "Left stick drives, right stick turns.", "Left trigger: primary. Right trigger: secondary. Right grip: melee. Left grip: sprint. A: jump. B: equipment. X: bomb. Y: re-centre the view. Menu: pause. In menus, point and pull the trigger to click; the stick scrolls.", "Cockpit levers: squeeze the grip on a handle to hold it. The throttle stays where you leave it; the joystick springs back.")
 		"Account":
-			box.add_child(UiKit.mono("Your weapon XP"))
+			box.add_child(UiKit.mono("Your inventory"))
 			box.add_child(UiKit.heading("One code, every device.", 38))
-			box.add_child(UiKit.label("Guns earn XP on the server you play on, filed under this code.", 13, UiKit.DIM))
-			_side_tip(box, "Keep it safe", "It works like a password.", "Restore the code on another computer or in a browser to bring your weapon XP with you. Anyone with the code can use your XP, so don't share it.", "Lost your code? Without a backup, weapon XP cannot be recovered.")
+			box.add_child(UiKit.label("Each server keeps your guns, scrap, mechs and upgrades under this code.", 13, UiKit.DIM))
+			_side_tip(box, "Keep it safe", "It works like a password.", "Restore the code on another computer or in a browser to bring your inventory with you. Anyone with the code can use your inventory, so don't share it.", "Lost your code? Without a backup, your inventory cannot be recovered.")
 		_:
 			box.add_child(UiKit.mono("Pilot preferences"))
 			box.add_child(UiKit.heading("Your comfort. Your call.", 38))

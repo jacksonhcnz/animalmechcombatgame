@@ -134,7 +134,7 @@
     <span class="note" id="admin-note"></span>
     <input type="password" id="password" placeholder="Admin password" autocomplete="current-password">
     <button id="login">Unlock</button>
-    <button id="xp-backup" disabled>Download XP backup</button>
+    <button id="xp-backup" disabled>Download inventory backup</button>
     <button class="danger" id="restart" disabled>Restart match</button>
   </div>
 </div>
@@ -316,15 +316,15 @@ $("restart").addEventListener("click", async () => {
 
 $("xp-backup").addEventListener("click", async () => {
   try {
-    const response = await fetch("/api/xp-backup", { method: "POST", headers: { "X-Admin-Password": password } });
+    const response = await fetch("/api/inventory-backup", { method: "POST", headers: { "X-Admin-Password": password } });
     if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || response.statusText); }
     const blob = await response.blob();
     const name = (response.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/);
-    const link = el("a", { href: URL.createObjectURL(blob), download: name ? name[1] : "animalmech-xp.json" });
+    const link = el("a", { href: URL.createObjectURL(blob), download: name ? name[1] : "animalmech-inventory.json" });
     document.body.append(link);
     link.click();
     link.remove();
-    toast("Weapon XP backup downloaded");
+    toast("Inventory backup downloaded");
   } catch (e) { toast(e.message); }
 });
 

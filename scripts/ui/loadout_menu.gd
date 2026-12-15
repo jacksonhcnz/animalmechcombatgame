@@ -128,7 +128,9 @@ func _build_side(parent: Control) -> void:
 	change.name = "ChangeLoadout"
 	box.add_child(change)
 	var row := UiKit.hbox(box, 8)
-	var upgrades := UiKit.outline_button("Mech upgrades", func() -> void: _open_upgrades(str(LoadoutStore.active_loadout(_key())["primary"])))
+	var upgrades := UiKit.outline_button("Mech upgrades", func() -> void:
+		LaunchConfig.mech_id = _mech_id()
+		LockerView.open(get_tree().root, null, false, true).closed.connect(_refresh))
 	upgrades.name = "MechUpgradesButton"
 	upgrades.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(upgrades)
@@ -253,6 +255,16 @@ func _refresh() -> void:
 		var weight := UiKit.label("Weight %d of %d" % [roundi(Loadout.weight(mech_def, load)), roundi(Points.carry_capacity(mech_def))], 13, UiKit.DIM)
 		weight.name = "WeightLine"
 		_side.add_child(weight)
+		var levels := LockerProgress.upgrade_levels(LockerProgress.sources()[0], key)
+		var tuned: Array[String] = []
+		for entry: Dictionary in PartUpgrades.tracks():
+			if int(levels.get(entry["id"], 0)) > 0:
+				tuned.append("%s %d" % [entry["name"], int(levels[entry["id"]])])
+		var upgrade_line := UiKit.label("Upgrades: " + (", ".join(tuned) if not tuned.is_empty() else "stock parts"), 13, UiKit.DIM)
+		upgrade_line.name = "UpgradeLine"
+		upgrade_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		upgrade_line.custom_minimum_size = Vector2(200, 0)
+		_side.add_child(upgrade_line)
 	# The loadout page, made again for another mech.
 	if _page == null or _page.online_key != key:
 		if _page != null:
@@ -266,22 +278,15 @@ func _refresh() -> void:
 	_footer_left.text = "%s / one loadout, used online and in practice" % LoadoutStore.name_of(key)
 
 
-func _open_upgrades(weapon: String) -> void:
-	if not WeaponUpgrades.has_tree(weapon):
-		weapon = WeaponUpgrades.weapon_ids()[0]
-	var panel := UpgradesPanel.open(get_tree().root, weapon, XpProgress.sources()[0])
-	panel.closed.connect(_refresh)
-
-
-## Once a weapon has a level, asks (once a run) for the key to be backed up until it has been.
+## Once there is something in the inventory, asks (once a run) for the key to be backed up until it has been.
 func _remind_backup() -> void:
-	if _reminded or PlayerKey.backed_up() or not (XpProgress.any_level() or LockerProgress.any_gun()):
+	if _reminded or PlayerKey.backed_up() or not LockerProgress.any_gun():
 		return
 	_reminded = true
 	var ask := ConfirmationDialog.new()
 	ask.name = "BackupReminder"
 	ask.title = "Back up your key"
-	ask.dialog_text = "Back up your key so you don't lose your weapon XP and what's in your inventory: it is the only way to get them back on a new computer or browser.\n\nYou can also copy the code in Options > Account."
+	ask.dialog_text = "Back up your key so you don't lose what's in your inventory: it is the only way to get them back on a new computer or browser.\n\nYou can also copy the code in Options > Account."
 	ask.dialog_autowrap = true
 	ask.min_size = Vector2i(520, 0)
 	ask.ok_button_text = "Save key file"

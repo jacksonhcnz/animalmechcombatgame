@@ -2,6 +2,18 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.49.0
+
+- **Mech upgrades online.** Weapon XP and weapon upgrades are gone. Instead, spend scrap on mech upgrades: the same Armour, Actuators, Servos, Reactor and Fire control upgrades as story mode, at half the strength. Each mech in your hangar has its own, so a second Lion can be built differently from the first. Open them with **Mech upgrades** in Manage mechs, or the new Mech upgrades tab in your Inventory. They count from your next spawn.
+- Upgrade levels cost 500, 1,000, 2,000, 4,000 and 8,000 scrap. Like your scrap, each server keeps its own.
+- The mech card in Manage mechs shows the upgrades that mech has.
+- The online loadout screen no longer has the spinning mech in the middle, so the slots have more room.
+- Dedicated servers can turn mech upgrades off (server setting `MECH_UPGRADES`, or `--mech-upgrades=off`). It replaces the old weapon upgrades switch.
+- The server status page's backup button now downloads everyone's inventory.
+- Options > Account now talks about your inventory rather than weapon XP.
+
+Online play needs 0.49.0 on both sides.
+
 ## 0.48.0
 
 - Manage mechs now uses the same loadout screen as story mode: your mech with its four slots, and your inventory below as cards. Drag a card onto a slot, or double-click it, to fit it. Changes save straight away, so there's no Save button any more.

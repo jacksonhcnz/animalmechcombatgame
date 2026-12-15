@@ -109,7 +109,7 @@ var remote_grounded: bool = true
 ## Whoever last damaged this mech, so a server can credit the kill, and with which weapon.
 var last_attacker: Mech
 var last_weapon: String = ""
-## Recent hits from other mechs, for weapon XP assists: [{attacker, weapon, amount, at (msec)}].
+## Recent hits from other mechs, for assists: [{attacker, weapon, amount, at (msec)}].
 var hit_log: Array = []
 ## The shot being fired now (see `begin_shot`), and the recent shots that have already hit.
 var current_shot: int = 0
@@ -306,12 +306,12 @@ func toggle_view() -> void:
 
 
 ## Applies damage to a part. Returns the result of DamageModel.apply_damage. `weapon_id` is the
-## weapon that did it, for weapon XP.
+## weapon that did it.
 func take_hit(part_id: String, amount: float, attacker: Mech = null, weapon_id: String = "") -> Dictionary:
 	if attacker != null and attacker != self and attacker.team == team and not rules.friendly_fire:
 		return {"part": part_id, "applied": 0.0, "disabled": false, "destroyed": false}
 	# Noted before the damage goes in: a hit that destroys the mech reports it at once, and the
-	# kill (and the weapon's XP) belongs to whoever landed this hit.
+	# kill belongs to whoever landed this hit.
 	var entry := {}
 	var before_attacker := last_attacker
 	var before_weapon := last_weapon

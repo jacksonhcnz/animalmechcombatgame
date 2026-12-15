@@ -248,10 +248,12 @@ static func active_loadout(mech_id: String) -> Dictionary:
 	return Loadout.sanitize(GameData.get_entry("mechs", kind_of(mech_id)), entry["slots"][entry["active"]]["loadout"])
 
 
-## What goes to a match when a mech is picked: its loadout, with its own paint.
+## What goes to a match when a mech is picked: its loadout, with its own paint and which hangar
+## mech it is (the server gives it the upgrades bought for it).
 static func choice_for(mech_id: String) -> Dictionary:
 	var choice := active_loadout(mech_id).duplicate(true)
 	choice["paint"] = paint(resolve(mech_id))
+	choice["hangar"] = resolve(mech_id)
 	return choice
 
 

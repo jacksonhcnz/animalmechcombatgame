@@ -2,7 +2,7 @@ class_name SaveDir
 extends RefCounted
 ## Where the player's own files are kept: user://, the game's folder. A test or tool run with
 ## `--script` gets a folder of its own inside it instead, so it can never read, change or delete the
-## real careers, loadouts, XP or settings, whatever it does.
+## real careers, loadouts, inventories or settings, whatever it does.
 
 const CHILD := "AMC_SCRIPT_RUN"
 

@@ -1,7 +1,7 @@
 class_name LockerStore
 extends RefCounted
-## Online loot: every pilot's gun locker, kept by whoever runs the match, next to the weapon XP
-## (XpStore): data/locker.json for a dedicated server, user://locker.json for a game that hosts.
+## Online loot: every pilot's inventory (guns, gear, scrap, extra mechs and their upgrades), kept by
+## whoever runs the match: data/locker.json for a dedicated server, user://locker.json for a game that hosts.
 ## The server rolls the guns and does the sums, so a changed game can't give itself anything.
 ## Pilots are filed under a hash of their key (PlayerKey), never the key itself.
 ##
@@ -12,7 +12,7 @@ extends RefCounted
 
 const BACKUP_DAYS := 14
 ## What a pilot can do in their locker.
-const ACTIONS: Array[String] = ["scrap", "favourite", "reroll", "buy", "mech"]
+const ACTIONS: Array[String] = ["scrap", "favourite", "reroll", "buy", "mech", "upgrade"]
 
 var path: String = ""
 var _data: Dictionary = {}
@@ -23,8 +23,18 @@ static var _shared: LockerStore
 
 static func shared() -> LockerStore:
 	if _shared == null:
-		_shared = LockerStore.new(XpStore.default_path().get_base_dir().path_join("locker.json"))
+		_shared = LockerStore.new(default_path())
 	return _shared
+
+
+## Where the lockers are kept: next to a dedicated server (data/, or --data-dir), or in the
+## game's own folder for a game that hosts.
+static func default_path() -> String:
+	if LaunchConfig.data_dir != "":
+		return LaunchConfig.data_dir.path_join("locker.json")
+	if OS.has_feature("dedicated_server") or (LaunchConfig.mode == LaunchConfig.SERVER and not OS.has_feature("editor")):
+		return OS.get_executable_path().get_base_dir().path_join("data").path_join("locker.json")
+	return SaveDir.file("locker.json")
 
 
 ## Uses another file from now on (tests).
@@ -115,7 +125,49 @@ func _player(key_hash: String) -> Dictionary:
 		entry["shop"] = {}
 	entry["scrap"] = maxi(0, int(entry.get("scrap", 0)))
 	entry["mechs"] = clean_mechs(entry.get("mechs"))
+	entry["upgrades"] = clean_upgrades(entry.get("upgrades"))
 	return entry
+
+
+## Whether a hangar key ("lion", "lion#2") could be one of a pilot's mechs.
+static func hangar_key_ok(key: String) -> bool:
+	var kind := key.get_slice("#", 0)
+	if not GameData.ids("mechs").has(kind):
+		return false
+	if not "#" in key:
+		return true
+	var n := key.get_slice("#", 1)
+	return n.is_valid_int() and int(n) >= 2 and int(n) <= int(table()["mechs"]["most"]) + 1
+
+
+## Mech upgrade levels bought, {hangar key: {track: level}}, as they should be.
+static func clean_upgrades(raw: Variant) -> Dictionary:
+	var out := {}
+	if raw is Dictionary:
+		for key: Variant in raw:
+			if not hangar_key_ok(str(key)) or not raw[key] is Dictionary:
+				continue
+			var levels := {}
+			for track: Variant in raw[key]:
+				var level := int(raw[key][track]) if raw[key][track] is int or raw[key][track] is float else 0
+				if not PartUpgrades.track(str(track)).is_empty() and level > 0:
+					levels[str(track)] = mini(level, PartUpgrades.max_level(str(track)))
+			if not levels.is_empty():
+				out[str(key)] = levels
+	return out
+
+
+## The scrap price of a mech upgrade's next level (-1 at the top).
+static func upgrade_price(level_now: int) -> int:
+	var prices: Array = table()["mech_upgrades"]["prices"]
+	return int(prices[level_now]) if level_now < prices.size() else -1
+
+
+## A hangar mech's upgrade levels here ({track: level}).
+func upgrade_levels(key_hash: String, hangar_key: String) -> Dictionary:
+	if key_hash == "" or not _data["players"].has(key_hash):
+		return {}
+	return (_player(key_hash)["upgrades"].get(hangar_key, {}) as Dictionary).duplicate()
 
 
 ## Extra mechs bought, {kind: how many}, as they should be whatever was saved or sent.
@@ -171,9 +223,10 @@ func scrap(key_hash: String) -> int:
 ## Everything a pilot's game shows: their guns, their scrap and today's shop.
 func state(key_hash: String) -> Dictionary:
 	if key_hash == "":
-		return {"guns": [], "scrap": 0, "shop": [], "mechs": {}}
+		return {"guns": [], "scrap": 0, "shop": [], "mechs": {}, "upgrades": {}}
 	var mechs: Dictionary = _player(key_hash)["mechs"] if _data["players"].has(key_hash) else {}
-	return {"guns": guns(key_hash).duplicate(true), "scrap": scrap(key_hash), "shop": shop(key_hash).duplicate(true), "mechs": mechs.duplicate()}
+	var upgrades: Dictionary = _player(key_hash)["upgrades"] if _data["players"].has(key_hash) else {}
+	return {"guns": guns(key_hash).duplicate(true), "scrap": scrap(key_hash), "shop": shop(key_hash).duplicate(true), "mechs": mechs.duplicate(), "upgrades": upgrades.duplicate(true)}
 
 
 # ------------------------------------------------------------------ loot
@@ -271,6 +324,22 @@ func act(key_hash: String, action: String, uid: String, extra: String = "") -> D
 		entry["scrap"] = int(entry["scrap"]) - mech_price()
 		entry["mechs"][kind] = int(entry["mechs"].get(kind, 0)) + 1
 		return {"ok": true, "text": "Bought another %s. Find it in Manage mechs." % str(GameData.get_entry("mechs", kind).get("name", kind))}
+	if action == "upgrade":
+		# `uid` is the hangar mech, `extra` the track.
+		var track := PartUpgrades.track(extra)
+		if not hangar_key_ok(uid) or track.is_empty():
+			return {"ok": false, "text": "There's no such upgrade."}
+		var levels: Dictionary = entry["upgrades"].get(uid, {})
+		var now := int(levels.get(extra, 0))
+		var price := upgrade_price(now)
+		if now >= PartUpgrades.max_level(extra) or price < 0:
+			return {"ok": false, "text": "%s is as good as it gets." % track["name"]}
+		if int(entry["scrap"]) < price:
+			return {"ok": false, "text": "Not enough scrap: the next level costs %s." % thousands(price)}
+		entry["scrap"] = int(entry["scrap"]) - price
+		levels[extra] = now + 1
+		entry["upgrades"][uid] = levels
+		return {"ok": true, "text": "%s is now level %d." % [track["name"], now + 1]}
 	if action == "buy":
 		for g: Dictionary in shop(key_hash):
 			if str(g["uid"]) != uid:
@@ -325,6 +394,11 @@ func migrate(key_hash: String, old_hashes: Array) -> bool:
 		for kind: String in from["mechs"]:
 			to["mechs"][kind] = int(to["mechs"].get(kind, 0)) + int(from["mechs"][kind])
 		to["mechs"] = clean_mechs(to["mechs"])
+		for key: String in from["upgrades"]:
+			var mine: Dictionary = to["upgrades"].get(key, {})
+			for track: String in from["upgrades"][key]:
+				mine[track] = maxi(int(mine.get(track, 0)), int(from["upgrades"][key][track]))
+			to["upgrades"][key] = mine
 		if not to.has("name"):
 			to["name"] = from.get("name", "")
 		_data["players"].erase(old_hash)

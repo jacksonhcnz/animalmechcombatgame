@@ -24,7 +24,7 @@ var shooter: Mech
 
 ## The shooter's shot this belongs to (Mech.begin_shot), so a hit counts for accuracy.
 var shot_serial: int = 0
-## The weapon that fired it, so a kill earns that weapon its XP.
+## The weapon that fired it, so a kill is put down to it.
 var weapon_id: String = ""
 var authoritative: bool = false
 ## Set for an airburst: the shell bursts when it reaches this point.

@@ -1,7 +1,7 @@
 class_name Career
 extends RefCounted
 ## Story mode: your career as a pilot on a three-pilot team, kept on this PC in
-## user://career.json and separate from online play (no weapon XP, online stats or loadouts cross
+## user://career.json and separate from online play (no inventory, online stats or loadouts cross
 ## over either way). The leagues, teams, starters and the rookie contract are in data/career.json.
 ##
 ## A career is a run of seasons of `season_matches` matches each. Every match is a 3v3 against

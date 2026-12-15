@@ -53,8 +53,11 @@ class Slot extends RefCounted:
 	var is_local: bool = false
 	## Story mode: the wear this pilot's mech starts every round with ({part: 0..1}).
 	var condition: Dictionary = {}
-	## Story mode: the mech's part upgrade levels ({"armour": 2, ...}; PartUpgrades).
+	## Story mode: the mech's part upgrade levels ({"armour": 2, ...}; PartUpgrades). Online: the
+	## upgrades bought for the hangar mech flown, as PartUpgrades.online makes them.
 	var upgrades: Dictionary = {}
+	## Online: which of the pilot's hangar mechs this is ("lion", "lion#2"...).
+	var hangar: String = ""
 	## Online loot: the locker guns on the mech ({slot: Guns record}), and how long this match the pilot
 	## has been in the fight (loot is for those there for at least half of it).
 	var loot: Dictionary = {}
@@ -66,7 +69,7 @@ class Slot extends RefCounted:
 	var ready: bool = false
 	## When they last called something from the voice menu (milliseconds).
 	var voice_at: int = -100000
-	## The hash of the pilot's key (PlayerKey), which their weapon XP is filed under; "" for none
+	## The hash of the pilot's key (PlayerKey), which their inventory is filed under; "" for none
 	## (computer pilots, or a key that was replaced by a newer one).
 	var key_hash: String = ""
 	## The pilot's stats as their game sent them on joining, plus what has happened since (shown to
@@ -134,10 +137,10 @@ var _loadout_choice: Dictionary = {}
 var _shots: Dictionary = {}
 ## Tests only: pretend to have a different balance version.
 var test_balance: int = -1
-## Whether the weapon upgrades pilots have earned are used in this server's matches (XP is earned
-## either way). A dedicated server takes it from --weapon-upgrades.
-var upgrades_enabled: bool = true
-## Clients: the server joined, as the weapon XP it sends is remembered under (XpProgress).
+## Whether the mech upgrades pilots have bought with scrap are used here. A dedicated server takes
+## it from --mech-upgrades.
+var mech_upgrades: bool = true
+## Clients: the server joined, as its inventory is remembered under (LockerProgress).
 var server_label: String = ""
 ## Whether this match is played with guns from the pilots' lockers, and gives loot (HostSettings "guns").
 var loot: bool = false
@@ -146,8 +149,6 @@ var loot_found: Dictionary = {}
 ## What the server said about the last thing done in the locker.
 var locker_note: String = ""
 var _fight_clock: float = 0.0
-## Weapon XP gained this session by the local pilot, for tests and the HUD: [[weapon, xp, kind], ...].
-var xp_events: Array = []
 
 
 # ---------------------------------------------------------------- starting
@@ -220,7 +221,7 @@ func start_server(port: int, ruleset_id: String, name_text: String, players: int
 		my_id = 1
 		var slot := _add_slot(1, str(local_player["name"]), str(local_player["mech"]))
 		slot.key_hash = PlayerKey.my_hash()
-		_set_loadout(slot, XpProgress.with_upgrades(_as_dict(local_player.get("loadout", {}))))
+		_set_loadout(slot, _as_dict(local_player.get("loadout", {})))
 		slot.paint = str(local_player.get("paint", ""))
 		slot.paints = _clean_paints(local_player.get("paints", {}))
 		slot.is_local = true
@@ -251,7 +252,7 @@ func _use_host_settings(settings: Dictionary, pilot_name: String) -> void:
 ## how many fly on each side (the player is on team 1), `level` how sharp the computer pilots are.
 ## A `roster` makes it a story-mode (Career) match: those pilots instead of random ones,
 ## [{"name", "mech", "team", "level", "loadout"}, ...], and nothing earned or counted crosses over
-## to online play (no weapon XP or upgrades, no player stats).
+## to online play (no inventory or upgrades, no player stats).
 func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int, level: String = "", map_id: String = "", roster: Array = []) -> int:
 	is_server = true
 	career = not roster.is_empty()
@@ -275,7 +276,7 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 	var me := _add_slot(1, str(local_player["name"]), str(local_player["mech"]))
 	me.key_hash = PlayerKey.my_hash()
 	var loadout := _as_dict(local_player.get("loadout", {}))
-	_set_loadout(me, loadout if career else XpProgress.with_upgrades(loadout))
+	_set_loadout(me, loadout)
 	me.paint = str(local_player.get("paint", ""))
 	me.paints = _clean_paints(local_player.get("paints", {}))
 	me.is_local = true
@@ -334,7 +335,7 @@ func start_client(address: String, port: int, pilot_name: String, mech_id: Strin
 	is_server = false
 	_pilot_name = pilot_name
 	_mech_choice = mech_id
-	_loadout_choice = XpProgress.with_upgrades(loadout)
+	_loadout_choice = loadout
 	server_label = label_for(address)
 	var peer: MultiplayerPeer
 	var error: Error
@@ -502,10 +503,10 @@ func chosen_mech() -> String:
 ## at once; a client asks the server, which checks it.
 func choose(mech_id: String, loadout: Dictionary) -> void:
 	if is_server:
-		_apply_choice(_slots.get(my_id), mech_id, XpProgress.with_upgrades(loadout))
+		_apply_choice(_slots.get(my_id), mech_id, loadout)
 	else:
 		_mech_choice = mech_id
-		_loadout_choice = XpProgress.with_upgrades(loadout)
+		_loadout_choice = loadout
 		c_choose.rpc_id(1, mech_id, _loadout_choice)
 
 
@@ -1610,7 +1611,6 @@ func _on_mech_destroyed(slot: Slot, dead: Mech) -> void:
 					_stat(other, {"kills": 1})
 					if _round_mode() and (other.team == 1 or other.team == 2):
 						round_kills[other.team - 1] += 1
-		_award_xp(slot, dead)
 		_broadcast_match()
 	if slot.is_local:
 		_refresh_local_controller()
@@ -1789,12 +1789,22 @@ func _locker_act(slot: Slot, action: String, uid: String, extra: String) -> void
 
 ## A gun on the mech was changed or scrapped: the next spawn has it as it is now.
 func _refit(slot: Slot) -> void:
+	_apply_mech_upgrades(slot)
 	var asked := slot.loadout.duplicate()
 	var uids := {}
 	for key: String in slot.loot:
 		uids[key] = slot.loot[key]["uid"]
 	asked["guns"] = uids
 	slot.loot = LockerStore.shared().fitted(slot.key_hash, asked)
+
+
+## Online: the upgrades this server's inventory has for the pilot's hangar mech (none for computer
+## pilots, or with mech upgrades turned off). They count from the next spawn.
+func _apply_mech_upgrades(slot: Slot) -> void:
+	if career:
+		return
+	var levels := LockerStore.shared().upgrade_levels(slot.key_hash, slot.hangar) if mech_upgrades and slot.pilot == null and slot.key_hash != "" else {}
+	slot.upgrades = PartUpgrades.online(levels)
 
 
 func _team_table() -> Dictionary:
@@ -1931,7 +1941,7 @@ func _check_bounds(delta: float) -> void:
 		mech.out_of_bounds += delta
 		if mech.out_of_bounds >= OUT_OF_BOUNDS_TIME:
 			mech.removed_out_of_bounds = true
-			# Nobody shot it: no kill, and no weapon XP, for whoever hit it last.
+			# Nobody shot it: no kill for whoever hit it last.
 			mech.last_attacker = null
 			mech.last_weapon = ""
 			mech.hit_log.clear()
@@ -1939,13 +1949,13 @@ func _check_bounds(delta: float) -> void:
 			mech.take_kill(null)
 
 
-# ---- weapon XP
+# ---- pilots' keys
 
 static func _as_dict(value: Variant) -> Dictionary:
 	return value if value is Dictionary else {}
 
 
-## What a server is remembered as for weapon XP: its address without the port or web parts.
+## What a server is remembered as for inventories: its address without the port or web parts.
 static func label_for(address: String) -> String:
 	var text := address.strip_edges()
 	for scheme in ["wss://", "ws://"]:
@@ -1958,13 +1968,12 @@ static func label_for(address: String) -> String:
 	return text if text != "" else "server"
 
 
-## Who a joining pilot is, from their key: their XP moves over from any older keys they had.
+## Who a joining pilot is, from their key: their inventory moves over from any older keys they had.
 func _identify(slot: Slot, info: Dictionary) -> void:
 	var raw := PlayerKey.normalize(str(info.get("key", "")))
 	if raw == "":
 		return
 	var key_hash := PlayerKey.hash_of(raw)
-	var store := XpStore.shared()
 	var old_hashes: Array = []
 	var old_list: Variant = info.get("old_keys", [])
 	if old_list is Array:
@@ -1972,33 +1981,22 @@ func _identify(slot: Slot, info: Dictionary) -> void:
 			var cleaned := PlayerKey.normalize(str(old))
 			if cleaned != "":
 				old_hashes.append(PlayerKey.hash_of(cleaned))
-	if store.migrate(key_hash, old_hashes):
-		_save_xp(store)
-		log_event("%s's weapon XP moved to their new key" % slot.pilot_name)
 	if LockerStore.shared().migrate(key_hash, old_hashes):
 		_save_lockers(LockerStore.shared())
-	if store.retired(key_hash) or LockerStore.shared().retired(key_hash):
-		log_event("%s joined with a recovery code that was replaced: no weapon XP for them" % slot.pilot_name)
-		slot.set_meta("retired_key", true)
+		log_event("%s's inventory moved to their new key" % slot.pilot_name)
+	if LockerStore.shared().retired(key_hash):
+		log_event("%s joined with a recovery code that was replaced: no inventory for them" % slot.pilot_name)
 		return
 	slot.key_hash = key_hash
 
 
-## Sets a pilot's loadout, keeping only the upgrades their weapons have earned on this server.
+## Sets a pilot's loadout, and online the upgrades bought here for the hangar mech it's on.
 func _set_loadout(slot: Slot, loadout: Variant) -> void:
+	if not career:
+		var hangar := str(loadout.get("hangar", "")) if loadout is Dictionary else ""
+		slot.hangar = hangar if LockerStore.hangar_key_ok(hangar) and hangar.get_slice("#", 0) == slot.mech_id else slot.mech_id
+		_apply_mech_upgrades(slot)
 	var clean := Loadout.sanitize(GameData.get_entry("mechs", slot.mech_id), loadout)
-	var upgrades: Dictionary = clean.get("upgrades", {})
-	var allowed := {}
-	if upgrades_enabled and slot.key_hash != "":
-		var store := XpStore.shared()
-		for weapon_id in upgrades:
-			var picks := WeaponUpgrades.clamp_picks(str(weapon_id), upgrades[weapon_id], store.level(slot.key_hash, str(weapon_id)))
-			if picks.has(0) or picks.has(1):
-				allowed[weapon_id] = picks
-	if allowed.is_empty():
-		clean.erase("upgrades")
-	else:
-		clean["upgrades"] = allowed
 	# Guns from the locker here, and only ones that are really in it.
 	slot.loot = LockerStore.shared().fitted(slot.key_hash, clean) if loot and slot.key_hash != "" else {}
 	clean.erase("guns")
@@ -2012,94 +2010,6 @@ func _slot_of(mech: Mech) -> Slot:
 		if other.mech == mech:
 			return other
 	return null
-
-
-## Gives weapon XP for a kill: the weapon that landed the killing hit gets the kill, and every other
-## weapon that did enough of the damage in the last few seconds gets an assist. Kills on computer
-## pilots count for less. Only people earn XP, and only from enemies.
-func _award_xp(victim: Slot, dead: Mech) -> void:
-	var table := WeaponUpgrades.table()
-	var mult := float(table.get("bot_mult", 0.5)) if victim.pilot != null else 1.0
-	var window := int(float(table.get("assist_window", 10.0)) * 1000.0)
-	var now := Time.get_ticks_msec()
-	var by_mech := {}
-	var total := 0.0
-	for entry: Dictionary in dead.hit_log:
-		if now - int(entry["at"]) > window or not is_instance_valid(entry["attacker"]):
-			continue
-		var attacker: Mech = entry["attacker"]
-		var weapons: Dictionary = by_mech.get(attacker, {})
-		weapons[entry["weapon"]] = float(weapons.get(entry["weapon"], 0.0)) + float(entry["amount"])
-		by_mech[attacker] = weapons
-		total += float(entry["amount"])
-	var gains := {}
-	var killer := _slot_of(dead.last_attacker)
-	if killer != null and _earns_from(killer, victim) and WeaponUpgrades.has_tree(dead.last_weapon):
-		gains[killer] = [[dead.last_weapon, int(round(float(table.get("kill", 100)) * mult)), "kill"]]
-	for attacker: Mech in by_mech:
-		var slot := _slot_of(attacker)
-		if slot == null or not _earns_from(slot, victim):
-			continue
-		for weapon_id: String in by_mech[attacker]:
-			if slot == killer and weapon_id == dead.last_weapon:
-				continue
-			if not WeaponUpgrades.has_tree(weapon_id) or float(by_mech[attacker][weapon_id]) < float(table.get("assist_share", 0.2)) * total:
-				continue
-			var list: Array = gains.get(slot, [])
-			list.append([weapon_id, int(round(float(table.get("assist", 40)) * mult)), "assist"])
-			gains[slot] = list
-	if gains.is_empty():
-		return
-	var store := XpStore.shared()
-	for slot: Slot in gains:
-		var results: Array = []
-		for gain: Array in gains[slot]:
-			var result := store.add(slot.key_hash, gain[0], int(gain[1]), slot.pilot_name)
-			results.append([gain[0], gain[1], gain[2], result["xp"], result["levelled_up"]])
-			if result["levelled_up"]:
-				log_event("%s's %s reached weapon level %d" % [slot.pilot_name, str(GameData.get_entry("weapons", gain[0]).get("name", gain[0])), int(result["level"])])
-		_send_xp(slot, results)
-	_save_xp(store)
-
-
-func _earns_from(slot: Slot, victim: Slot) -> bool:
-	return not career and slot != victim and slot.pilot == null and slot.key_hash != "" and (slot.team != victim.team or not _round_mode())
-
-
-var _xp_save_warned := false
-
-
-func _save_xp(store: XpStore) -> void:
-	if not store.save() and not _xp_save_warned:
-		_xp_save_warned = true
-		log_event("Could not save weapon XP to %s: check the server may write to that folder" % store.path)
-
-
-## Tells a pilot about XP they earned (and their totals here).
-func _send_xp(slot: Slot, gains: Array) -> void:
-	if slot.is_local:
-		_show_xp(gains)
-	elif slot.pilot == null and multiplayer.get_peers().has(slot.peer):
-		s_xp.rpc_id(slot.peer, gains, XpStore.shared().weapons(slot.key_hash) if slot.key_hash != "" else {}, slot.has_meta("retired_key"))
-
-
-## Shows earned XP on the local pilot's HUD, with a level-up message and sound.
-func _show_xp(gains: Array) -> void:
-	for gain: Variant in gains:
-		if not (gain is Array and (gain as Array).size() >= 5):
-			continue
-		var weapon_id := str(gain[0])
-		var name := str(GameData.get_entry("weapons", weapon_id).get("name", weapon_id))
-		xp_events.append([weapon_id, int(gain[1]), str(gain[2])])
-		if hud == null:
-			continue
-		hud.xp_popup("+%d XP  %s%s" % [int(gain[1]), name, "  (assist)" if str(gain[2]) == "assist" else ""])
-		if bool(gain[4]):
-			var level := WeaponUpgrades.level_for(int(gain[3]))
-			var text := "%s reached level %d\nPick an upgrade in Manage mechs" % [name, level]
-			if not PlayerKey.backed_up():
-				text += "\nBack up your key: Options > Account"
-			hud.level_up(text)
 
 
 # ---- remote calls, client to server
@@ -2143,7 +2053,6 @@ func c_hello(info: Dictionary) -> void:
 	slot.paint = PaintScheme.clean(str(info.get("paint", "")))
 	slot.paints = _clean_paints(info.get("paints", {}))
 	log_event("%s joined in a %s from %s (%d of %d players)" % [slot.pilot_name, slot.mech_id, _address_of(peer), _slots.size(), max_players])
-	_send_xp(slot, [])
 	_send_locker(slot)
 	# A computer pilot gives up its seat (at once in a free-for-all or while waiting; at the next
 	# round in a round match, so nobody vanishes from a fight).
@@ -2554,16 +2463,6 @@ func s_self(ammo: Dictionary) -> void:
 		var peer := int(lock[0])
 		local_mech.lock_target = _display_mechs.get(peer) if peer != 0 and _display_mechs.has(peer) and is_instance_valid(_display_mechs[peer]) else null
 		local_mech.lock_ratio = float(lock[1]) if local_mech.lock_target != null else 0.0
-
-
-## Weapon XP for the local pilot: what was just earned ([[weapon, xp, kind, total, levelled_up], ...])
-## and the totals for every weapon on this server.
-@rpc("authority", "call_remote", "reliable")
-func s_xp(gains: Array, totals: Dictionary, retired: bool) -> void:
-	XpProgress.remember(server_label, totals)
-	if retired and hud != null:
-		hud.flash("This recovery code was replaced by a newer one.\nWeapon XP is not saved here: restore your newest code in Options > Account.", 6.0)
-	_show_xp(gains)
 
 
 ## The pilot's gun locker on this server, any loot they just got, and what the server has to say.

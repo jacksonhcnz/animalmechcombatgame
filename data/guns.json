@@ -1,5 +1,5 @@
 {
-	"notes": "Generated guns (scripts/core/guns.gd): gun = type + maker + rarity + level + parts + element; name = prefix + title. `factory` are the ready-made common guns everyone can pick outside story mode; `replaces` names the old standard weapons each one took over from (saved loadouts and weapon XP move over).",
+	"notes": "Generated guns (scripts/core/guns.gd): gun = type + maker + rarity + level + parts + element; name = prefix + title. `factory` are the ready-made common guns everyone can pick outside story mode; `replaces` names the old standard weapons each one took over from (saved loadouts move over).",
 	"max_level": 20,
 	"level_damage": 0.01,
 	"price": {
@@ -86,7 +86,8 @@
 		"reroll": { "common": 10, "uncommon": 20, "rare": 50, "epic": 120 },
 		"shop": { "stock": 4, "floor": "uncommon", "price_mult": 5 },
 		"bot_chance": { "easy": 0.25, "normal": 0.5, "hard": 0.8 },
-		"mechs": { "notes": "Extra mechs bought with scrap (on top of one of each kind): the price of each, and the most extra mechs a pilot can own.", "price": 10000, "most": 6 }
+		"mechs": { "notes": "Extra mechs bought with scrap (on top of one of each kind): the price of each, and the most extra mechs a pilot can own.", "price": 10000, "most": 6 },
+		"mech_upgrades": { "notes": "Story mode's part upgrades (career.json part_upgrades) bought online with scrap, for each mech in the hangar: the price of each level, and how strong they are online (0.5: half of story mode's change).", "prices": [500, 1000, 2000, 4000, 8000], "strength": 0.5 }
 	},
 	"paint": {
 		"notes": "Epic and legendary guns come in their own colours, whoever carries them: each epic in one of the `epic` schemes (picked by the gun), each legendary in its own. Tones as in a weapon's visual.",

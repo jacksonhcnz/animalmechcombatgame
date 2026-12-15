@@ -4,7 +4,7 @@ extends RefCounted
 ## LockerStore) and the last state each server joined sent, kept in user://locker_progress.json.
 ## It's only a copy to look at and pick from: a server goes by its own.
 
-const THIS_DEVICE := XpProgress.THIS_DEVICE
+const THIS_DEVICE := "This device"
 
 static var path: String = SaveDir.file("locker_progress.json")
 static var _data: Dictionary = {}
@@ -32,7 +32,7 @@ static func _ensure() -> void:
 
 ## A locker as it should be, whatever was sent or saved.
 static func clean(raw: Variant) -> Dictionary:
-	var out := {"guns": [], "scrap": 0, "shop": [], "mechs": {}}
+	var out := {"guns": [], "scrap": 0, "shop": [], "mechs": {}, "upgrades": {}}
 	if raw is Dictionary:
 		for key: String in ["guns", "shop"]:
 			if raw.get(key) is Array:
@@ -40,7 +40,14 @@ static func clean(raw: Variant) -> Dictionary:
 		if raw.get("scrap") is int or raw.get("scrap") is float:
 			out["scrap"] = maxi(0, int(raw["scrap"]))
 		out["mechs"] = LockerStore.clean_mechs(raw.get("mechs"))
+		out["upgrades"] = LockerStore.clean_upgrades(raw.get("upgrades"))
 	return out
+
+
+## A hangar mech's upgrade levels in one inventory ({track: level}).
+static func upgrade_levels(source: String, hangar_key: String) -> Dictionary:
+	var upgrades: Variant = state(source).get("upgrades", {})
+	return ((upgrades as Dictionary).get(hangar_key, {}) as Dictionary).duplicate() if upgrades is Dictionary else {}
 
 
 ## How many extra mechs of a kind the pilot has bought: the most in any one locker, so a mech
@@ -91,7 +98,7 @@ static func state(source: String) -> Dictionary:
 	_ensure()
 	if source == THIS_DEVICE:
 		return LockerStore.shared().state(PlayerKey.my_hash())
-	return _data["servers"].get(source, {"guns": [], "scrap": 0, "shop": [], "mechs": {}})
+	return _data["servers"].get(source, {"guns": [], "scrap": 0, "shop": [], "mechs": {}, "upgrades": {}})
 
 
 static func gun(source: String, uid: String) -> Dictionary:

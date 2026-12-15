@@ -142,6 +142,8 @@ func _match() -> void:
 	var outside_z := radius + 25.0
 	for i in 60 * 3:
 		mech.global_position = Vector3(0.0, Canyon.grid_for(Canyon.load_map("cliff_falls")).height_at(0.0, outside_z) + 3.0, outside_z)
+		# Held in place, so falling back onto the ground every frame never adds up to fall damage.
+		mech.velocity = Vector3.ZERO
 		await physics_frame
 	await process_frame
 	_check(mech.out_of_bounds > 2.5 and not mech.is_dead(), "outside, the clock runs (%.1f s)" % mech.out_of_bounds)
@@ -154,6 +156,8 @@ func _match() -> void:
 		if mech.is_dead():
 			break
 		mech.global_position = Vector3(0.0, Canyon.grid_for(Canyon.load_map("cliff_falls")).height_at(0.0, outside_z) + 3.0, outside_z)
+		# Held in place, so falling back onto the ground every frame never adds up to fall damage.
+		mech.velocity = Vector3.ZERO
 		await physics_frame
 	_check(mech.is_dead() and mech.removed_out_of_bounds, "10 seconds outside takes the pilot out of the round")
 	await process_frame

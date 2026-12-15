@@ -1,15 +1,15 @@
 class_name PlayerKey
 extends RefCounted
-## The pilot's secret key: who they are to a server, for weapon XP. It is made the first time the
+## The pilot's secret key: who they are to a server, for their online inventory. It is made the first time the
 ## game needs it and kept in user://player_key.json. A server never stores the key itself, only a
-## hash of it (see XpStore), so its files do not give anyone's key away.
+## hash of it (see LockerStore), so its files do not give anyone's key away.
 ##
 ## Players see it as a recovery code, "AMC-7F3K-QX92-M4TD-8BWE-R1PZ": 19 random characters and a
 ## check character, so a mistyped code is caught. Restoring the code on another device (or in the
-## browser) brings the same weapon XP there.
+## browser) brings the same inventory there.
 ##
 ## "Make new key" keeps the old key in a list; the next time the game joins a server it tells the
-## server both, the server moves the XP to the new key, and the old code stops working there.
+## server both, the server moves the inventory to the new key, and the old code stops working there.
 
 const ALPHABET := "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 const DATA_LENGTH := 19
@@ -63,7 +63,7 @@ static func key() -> String:
 	return _key
 
 
-## Keys this device used before "Make new key", for the server to move their XP over.
+## Keys this device used before "Make new key", for the server to move their inventory over.
 static func old_keys() -> Array[String]:
 	_ensure()
 	return _old.duplicate()
@@ -74,7 +74,7 @@ static func code() -> String:
 	return format(key())
 
 
-## The hash a server files the key's XP under.
+## The hash a server files the key's inventory under.
 static func hash_of(raw_key: String) -> String:
 	return ("amc-player-key:" + raw_key).sha256_text()
 
@@ -147,7 +147,7 @@ static func normalize(raw_key: String) -> String:
 	return cleaned
 
 
-## Uses the key in a recovery code from now on (its XP replaces this device's). Returns false for
+## Uses the key in a recovery code from now on (its inventory replaces this device's). Returns false for
 ## a code that is not valid.
 static func restore(text: String) -> bool:
 	var restored := parse(text)
@@ -164,7 +164,7 @@ static func restore(text: String) -> bool:
 
 
 ## Makes a new key for a code that may have got out. The old key is remembered so servers move its
-## XP to the new one the next time the game joins them.
+## inventory to the new one the next time the game joins them.
 static func make_new() -> String:
 	_ensure()
 	_old.push_front(_key)
@@ -178,7 +178,7 @@ static func make_new() -> String:
 
 ## What a key file says: the code and how to use it.
 static func file_text() -> String:
-	return "Animal Mech Combat - weapon XP recovery code\n\n%s\n\nKeep this safe: anyone with this code can use your weapon XP.\nTo use it on another computer or in a browser: Options > Account > Restore.\n" % code()
+	return "Animal Mech Combat - recovery code\n\n%s\n\nKeep this safe: anyone with this code can use your online inventory.\nTo use it on another computer or in a browser: Options > Account > Restore.\n" % code()
 
 
 ## The code inside a key file's text (or any text with a code in it), or "".

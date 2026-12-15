@@ -336,7 +336,7 @@ func test() -> void:
 	LaunchConfig.map = reopen
 	if LaunchConfig.player_name == "":
 		LaunchConfig.player_name = "Pilot"
-	LaunchConfig.loadout = LoadoutStore.active_loadout(LaunchConfig.mech_id)
+	LaunchConfig.loadout = LoadoutStore.choice_for(LaunchConfig.mech_id)
 	get_tree().change_scene_to_file("res://scenes/match.tscn")
 
 

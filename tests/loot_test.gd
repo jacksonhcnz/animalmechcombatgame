@@ -37,9 +37,6 @@ func _clear() -> void:
 			dir.remove(name)
 	PlayerKey.path = DIR + "/key.json"
 	PlayerKey.reset()
-	XpProgress.path = DIR + "/progress.json"
-	XpProgress.reset()
-	XpStore.use_path(DIR + "/xp.json")
 	LockerStore.use_path(DIR + "/locker.json")
 	LockerProgress.path = DIR + "/locker_progress.json"
 	LockerProgress.reset()
@@ -216,6 +213,33 @@ func _hangar() -> void:
 	for i in 10:
 		store.act(me, "mech", "", "pterodactyl")
 	_check(LockerStore.mech_count(store.state(me)["mechs"]) == int(LockerStore.table()["mechs"]["most"]), "the hangar has a limit")
+	# Mech upgrades, bought with scrap for one hangar mech.
+	store._player(me)["scrap"] = 600
+	var price := LockerStore.upgrade_price(0)
+	var bought_up := store.act(me, "upgrade", "lion#2", "armour")
+	_check(bought_up["ok"] and store.scrap(me) == 600 - price and store.upgrade_levels(me, "lion#2") == {"armour": 1}, "an upgrade is bought for one mech: %s" % bought_up)
+	_check(store.upgrade_levels(me, "lion").is_empty(), "the other lion has none")
+	_check(not store.act(me, "upgrade", "lion#2", "armour")["ok"], "the next level needs more scrap")
+	_check(not store.act(me, "upgrade", "dragon", "armour")["ok"] and not store.act(me, "upgrade", "lion", "wings")["ok"], "only real mechs and upgrades")
+	store._player(me)["scrap"] = 999999
+	for i in 10:
+		store.act(me, "upgrade", "lion#2", "armour")
+	_check(int(store.upgrade_levels(me, "lion#2")["armour"]) == PartUpgrades.max_level("armour"), "levels stop at the top")
+	var tuning: Dictionary = PartUpgrades.online(store.upgrade_levels(me, "lion#2")).get("tuning", {})
+	var story := float(PartUpgrades.track("armour")["per_level"]["armor_mult"]) * PartUpgrades.max_level("armour")
+	_check(is_equal_approx(float(tuning.get("armor_mult", 0.0)), story * 0.5), "online they're half as strong (%s)" % [tuning])
+	var session := NetSession.new()
+	var slot := NetSession.Slot.new()
+	slot.mech_id = "lion"
+	slot.key_hash = me
+	session._set_loadout(slot, LoadoutStore.choice_for("lion#2"))
+	_check(slot.hangar == "lion#2" and slot.upgrades.has("tuning"), "the server gives the hangar mech its upgrades")
+	session._set_loadout(slot, {"hangar": "pterodactyl#2"})
+	_check(slot.hangar == "lion" and slot.upgrades.is_empty(), "and not another kind's")
+	session.mech_upgrades = false
+	session._set_loadout(slot, LoadoutStore.choice_for("lion#2"))
+	_check(slot.upgrades.is_empty(), "with mech upgrades off, none")
+	session.free()
 
 
 func _loadouts() -> void:
@@ -239,12 +263,9 @@ func _loadouts() -> void:
 	_check(store.fitted(me, {"primary": "hornet_launcher", "guns": {"primary": uid}}).is_empty(), "but not on a gun of another type")
 	_check(store.fitted("someone else", {"primary": load["primary"], "guns": {"primary": uid}}).is_empty(), "or for anyone else")
 	_check(store.fitted(me, {"primary": load["primary"], "guns": {"primary": {"uid": uid}}}).is_empty() and Loadout.complete({"guns": "x"}).get("guns", {}).is_empty(), "nonsense is ignored")
-	# Weapon XP and upgrades carry over.
 	var carrier := str(load["primary"])
 	var plain := Guns.online_def(g, carrier)
-	var tuned := Guns.online_def(g, carrier, [0, -1, -1, -1, -1])
-	_check(plain["id"] == carrier and int(tuned["magazine"]) > int(plain["magazine"]), "it earns the standard gun's XP and takes its upgrades (clip %d to %d)" % [plain["magazine"], tuned["magazine"]])
-	_check(Guns.factory_def("kestrel_rifle")["upgrades"].size() == 5, "standard guns still have theirs")
+	_check(plain["id"] == carrier and not plain.has("upgrades"), "it rides on the standard gun of its type")
 
 
 func _hosted() -> void:

@@ -82,7 +82,7 @@ func _ready() -> void:
 				local = {"name": LaunchConfig.player_name, "mech": LaunchConfig.mech_id, "loadout": LaunchConfig.loadout, "paint": LoadoutStore.paint_for(LaunchConfig.mech_id), "paints": LoadoutStore.paints()}
 			session.browser_port = LaunchConfig.browser_game_port()
 			if LaunchConfig.mode == LaunchConfig.SERVER:
-				session.upgrades_enabled = LaunchConfig.weapon_upgrades
+				session.mech_upgrades = LaunchConfig.mech_upgrades
 			var error := session.start_server(LaunchConfig.port, LaunchConfig.ruleset_id, LaunchConfig.server_name, LaunchConfig.max_players, local, LaunchConfig.map, LaunchConfig.host)
 			if error == ERR_DOES_NOT_EXIST:
 				_leave("Could not start the server: unknown ruleset '%s' or map '%s'" % [LaunchConfig.ruleset_id, LaunchConfig.map])
@@ -91,10 +91,10 @@ func _ready() -> void:
 			else:
 				session.log_event("Server '%s' (version %s) running on UDP port %d: %s, map %s, up to %d players%s" % [session.server_name, ProjectSettings.get_setting("application/config/version", "?"), LaunchConfig.port, session.rules.display_name, session.rules.map, session.max_players, "" if session.rotation.size() <= 1 else ", rotating %s (%s)" % [", ".join(session.rotation), session.host.get("rotation", "")]])
 				if LaunchConfig.mode == LaunchConfig.SERVER:
-					var store := XpStore.shared()
-					session.log_event("Weapon XP for %d pilots kept in %s (weapon upgrades %s)" % [store.player_count(), ProjectSettings.globalize_path(store.path), "on" if session.upgrades_enabled else "off: everyone uses plain weapons"])
+					var store := LockerStore.shared()
+					session.log_event("Inventories kept in %s (mech upgrades %s)" % [ProjectSettings.globalize_path(store.path), "on" if session.mech_upgrades else "off: everyone uses stock mechs"])
 					if not store.save():
-						session.log_event("WARNING: could not write weapon XP to %s, so nobody's XP will be saved. Let the server write to that folder (see Weapon XP in README.md)." % ProjectSettings.globalize_path(store.path.get_base_dir()))
+						session.log_event("WARNING: could not write inventories to %s, so nobody's loot will be saved. Let the server write to that folder (see Inventories in README.md)." % ProjectSettings.globalize_path(store.path.get_base_dir()))
 				if LaunchConfig.mode == LaunchConfig.SERVER and LaunchConfig.web_port > 0:
 					var web := WebAdmin.new()
 					web.session = session

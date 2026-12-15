@@ -6,7 +6,7 @@ extends SceneTree
 
 func _initialize() -> void:
 	var bad: Array[String] = []
-	for path: String in [Career.path, Career.pilot_dir, ChatLog.dir, GameSettings.PATH, HostSettings.path, LoadoutStore.path, LoadoutStore.paint_path, LoadoutStore.old_paint_path, MapStore.DIR, PlayerKey.path, Settings.path, StatsStore.path, XpProgress.path, XpStore.default_path()]:
+	for path: String in [Career.path, Career.pilot_dir, ChatLog.dir, GameSettings.PATH, HostSettings.path, LoadoutStore.path, LoadoutStore.paint_path, LoadoutStore.old_paint_path, MapStore.DIR, PlayerKey.path, Settings.path, StatsStore.path, LockerStore.default_path()]:
 		if not path.begins_with("user://script_runs/"):
 			bad.append(path)
 	Career.restore_pilot()

@@ -3,7 +3,8 @@ extends RefCounted
 ## Story mode's part upgrades: five tracks (armour, actuators, servos, reactor, fire control), each
 ## with a few levels bought in the garage. The tracks are set out in data/career.json
 ## ("part_upgrades"); a mech's levels ({"armour": 2, ...}) change its stats when it's built
-## (Mech.setup), on top of its loadout. Online play never sends levels, so it's unchanged.
+## (Mech.setup), on top of its loadout. Online, pilots buy the same levels with scrap (LockerStore),
+## and they count for less there (online()).
 
 ## The stat multipliers a track can change, and what each does to the mech's data:
 ## armor_mult (base armour: every hit does less damage), speed_mult (walk, sprint, jump, climb
@@ -52,6 +53,25 @@ static func mults(levels: Dictionary) -> Dictionary:
 	return result
 
 
+## Online levels as the server builds a mech with them: each track's change times its level, times
+## the online strength (guns.json online.mech_upgrades), as tuning.
+static func online(levels: Dictionary) -> Dictionary:
+	var strength := float(Guns.table()["online"]["mech_upgrades"]["strength"])
+	var tuning := {}
+	for entry: Dictionary in tracks():
+		var level := clampi(int(levels.get(entry["id"], 0)), 0, max_level(entry["id"]))
+		for key: String in entry.get("per_level", {}):
+			tuning[key] = float(tuning.get(key, 0.0)) + float(entry["per_level"][key]) * level * strength
+	return {} if tuning.is_empty() or level_total(levels) == 0 else {"tuning": tuning}
+
+
+static func level_total(levels: Dictionary) -> int:
+	var total := 0
+	for entry: Dictionary in tracks():
+		total += clampi(int(levels.get(entry["id"], 0)), 0, max_level(entry["id"]))
+	return total
+
+
 ## A mech's data with its upgrade levels applied (a copy; with no levels, the same data back).
 static func apply(def: Dictionary, levels: Dictionary) -> Dictionary:
 	if levels.is_empty():
@@ -91,7 +111,7 @@ static func league_level(league_id: String) -> int:
 
 
 ## One line on what a track's level does, e.g. "+16% armour" ("Stock" at level 0).
-static func describe(id: String, level: int) -> String:
+static func describe(id: String, level: int, strength: float = 1.0) -> String:
 	var entry := track(id)
 	if level <= 0:
 		return "Stock"
@@ -99,7 +119,7 @@ static func describe(id: String, level: int) -> String:
 	var names := {"armor_mult": "armour", "speed_mult": "speed", "turn_mult": "turning", "aim_mult": "aim speed",
 			"energy_mult": "boost", "recharge_mult": "recharge", "spread_mult": "spread", "lock_mult": "lock-on time"}
 	for key: String in entry.get("per_level", {}):
-		var change := roundi(float(entry["per_level"][key]) * level * 100.0)
+		var change := roundi(float(entry["per_level"][key]) * level * strength * 100.0)
 		bits.append("%s%d%% %s" % ["+" if change > 0 else "", change, names.get(key, key)])
 	return ", ".join(bits)
 

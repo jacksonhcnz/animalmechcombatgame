@@ -46,14 +46,14 @@ Edit `server.cfg`:
 | `WEB_PORT` | The TCP port of the web site: the browser game and the status page (0 turns it off) | 7878 |
 | `WEB_BIND` | Which network the web page listens on: `*` for all, `127.0.0.1` for this machine only | * |
 | `ADMIN_PASSWORD` | Password for the web page's admin controls (empty turns them off) | (empty) |
-| `WEAPON_UPGRADES` | `on`: pilots fight with the weapon upgrades they've earned on this server. `off`: everyone uses plain weapons (XP still counts) | on |
-| `DATA_DIR` | Where the weapon XP is kept (empty: the `data` folder next to `run_server.sh`) | (empty) |
+| `MECH_UPGRADES` | `on`: pilots' mechs have the upgrades they've bought with scrap on this server (at half story mode's strength). `off`: everyone uses stock mechs | on |
+| `DATA_DIR` | Where pilots' inventories are kept (empty: the `data` folder next to `run_server.sh`) | (empty) |
 
 `official.cfg` holds the settings the official server runs with: copy it over `server.cfg` to run the same.
 
 An older `server.cfg` with `MAP` and `RULESET` (and none of the settings above) still works as before: one map, that ruleset.
 
-You can also give any of these as options, which win over `server.cfg`: `./run_server.sh --port=7800 --maps=mesa_basin`. The server program takes the same options on its own too (`--server-name=`, `--port=`, `--max-players=`, `--mode=`, `--rules=`, `--maps=`, `--rotation=`, `--best-of=`, `--round-time=`, `--lives=`, `--teams=`, `--friendly-fire=`, `--guns=loot|standard`, `--bots=`, `--bot-level=`, `--lan=`, `--idle-kick=`, the older `--map=` and `--ruleset=`, `--web-port=`, `--web-bind=`, `--browser-port=`, `--weapon-upgrades=on|off`, `--data-dir=`, and `--web-root=` for a browser game kept somewhere other than `play/`; the admin password comes from the `AMC_ADMIN_PASSWORD` environment variable and the game password from `AMC_GAME_PASSWORD`, which `run_server.sh` sets, so they never show in the process list).
+You can also give any of these as options, which win over `server.cfg`: `./run_server.sh --port=7800 --maps=mesa_basin`. The server program takes the same options on its own too (`--server-name=`, `--port=`, `--max-players=`, `--mode=`, `--rules=`, `--maps=`, `--rotation=`, `--best-of=`, `--round-time=`, `--lives=`, `--teams=`, `--friendly-fire=`, `--guns=loot|standard`, `--bots=`, `--bot-level=`, `--lan=`, `--idle-kick=`, the older `--map=` and `--ruleset=`, `--web-port=`, `--web-bind=`, `--browser-port=`, `--mech-upgrades=on|off`, `--data-dir=`, and `--web-root=` for a browser game kept somewhere other than `play/`; the admin password comes from the `AMC_ADMIN_PASSWORD` environment variable and the game password from `AMC_GAME_PASSWORD`, which `run_server.sh` sets, so they never show in the process list).
 
 ## Play in a web browser
 
@@ -87,7 +87,7 @@ Open `http://<server address>:7878/admin` in any browser, on a computer or a pho
 - who's playing: their mech, team, kills, deaths, health, ping and address (and whether they're in a browser)
 - team round wins, and the server log as it happens
 
-Set `ADMIN_PASSWORD` in `server.cfg` to turn on the admin controls. Type the password into the page to unlock them: then you can **kick** a player (with a reason they see; they can rejoin) and **restart the match** (scores reset and everyone goes back to waiting). An address that gets the password wrong 5 times is locked out for a minute. **Download XP backup** saves a copy of everyone's weapon XP.
+Set `ADMIN_PASSWORD` in `server.cfg` to turn on the admin controls. Type the password into the page to unlock them: then you can **kick** a player (with a reason they see; they can rejoin) and **restart the match** (scores reset and everyone goes back to waiting). An address that gets the password wrong 5 times is locked out for a minute. **Download inventory backup** saves a copy of everyone's inventory.
 
 The page is plain HTTP, so the admin password crosses the network unencrypted. On a home network that's usually fine. On a VPS, either open the web port only to your own address, or keep it private and reach it through an SSH tunnel:
 
@@ -136,17 +136,17 @@ Then:
 
 To update, stop the service, copy the new version's files over `/opt/animalmech` (keep your `server.cfg` and the `data` folder), and start it again. `run_server.sh` uses the newest `AnimalMechCombat-server-*.x86_64` in the folder.
 
-## Weapon XP
+## Inventories
 
-Guns earn XP on the server for kills and assists, and each level lets a pilot pick an upgrade. The server keeps everyone's XP in `data/xp.json` (or `DATA_DIR`), filed under a hash of each player's key, never the key itself. The first save each day also puts a copy in `data/backups/xp-<date>.json`; copies older than 14 days are deleted. The status page's **Download XP backup** button gives you the current file at any time.
+The server keeps every pilot's inventory (guns, scrap, extra mechs and mech upgrades) in `data/locker.json` (or `DATA_DIR`), filed under a hash of each player's key, never the key itself. The first save each day also puts a copy in `data/backups/locker-<date>.json`; copies older than 14 days are deleted. The status page's **Download inventory backup** button gives you the current file at any time.
 
-The server must be able to write to that folder. If the log says **"Could not save weapon XP"**, give the service's user the folder: `sudo mkdir -p /opt/animalmech/data && sudo chown -R animalmech /opt/animalmech/data` (use your own user name if you run it yourself in `screen`).
+The server must be able to write to that folder. If the log says **"Could not save gun lockers"**, give the service's user the folder: `sudo mkdir -p /opt/animalmech/data && sudo chown -R animalmech /opt/animalmech/data` (use your own user name if you run it yourself in `screen`).
 
-To restore a backup, stop the server, copy the backup over `data/xp.json`, and start it again.
+To restore a backup, stop the server, copy the backup over `data/locker.json`, and start it again.
 
 ## Gun lockers
 
-With `GUNS=loot` (the default), pilots find guns after each match and keep them in a locker on this server. `GUNS=standard` turns that off: everyone picks from the same guns. The lockers are in `data/locker.json` (or `DATA_DIR`) with a copy in `data/backups/locker-<date>.json` each day, kept for 14 days. Back it up and restore it the same way as `xp.json`.
+With `GUNS=loot` (the default), pilots find guns after each match and keep them in a locker on this server. `GUNS=standard` turns that off: everyone picks from the same guns. The lockers are in `data/locker.json` (or `DATA_DIR`) with a copy in `data/backups/locker-<date>.json` each day, kept for 14 days. Back it up and restore it as above.
 
 ## Troubleshooting
 

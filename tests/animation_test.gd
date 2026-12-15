@@ -228,6 +228,8 @@ func _run() -> void:
 	GameSettings.set_head_bob(0.4)
 
 	# Crippled leg: weaker swing than a healthy one.
+	# A big hit here breaks just the one part: without this the rest spills into the body (0.44.0).
+	player.damage._rules.damage_spill = 0.0
 	player.take_hit("knee_l", 9999.0)
 	await _frames(40)
 	player.controls.throttle = 1.0
@@ -269,6 +271,8 @@ func _run() -> void:
 	_check(pterodactyl.rotation.x > 0.05, "the pterodactyl pitches up as it climbs (pitch %.2f)" % pterodactyl.rotation.x)
 	_check(pterodactyl.pivots["neck_a"].rotation.x < -0.02, "the neck turns against the pitch to keep the head level")
 	pterodactyl.controls.vertical = 0.0
+	# A big hit here breaks just the one part: without this the rest spills into the body (0.44.0).
+	pterodactyl.damage._rules.damage_spill = 0.0
 	pterodactyl.take_hit("wing_l", 9999.0)
 	await _frames(120)
 	var drooped: float = pterodactyl.pivots["wing_l"].rotation.z + pterodactyl.pivots["wing_mid_l"].rotation.z + pterodactyl.pivots["wing_tip_l"].rotation.z
@@ -383,6 +387,8 @@ func _run() -> void:
 	lion.aim_yaw = 0.5
 	_check(is_equal_approx(lion.pivots["crossbar"].rotation.x, 0.2), "gimbal bar tilts with the aim")
 	_check(lion.damage.mount_online("gun_l") and lion.damage.mount_online("gun_r"), "both guns work while the mast is intact")
+	# A big hit here breaks just the one part: without this the rest spills into the body (0.44.0).
+	lion.damage._rules.damage_spill = 0.0
 	lion.take_hit("mast", 9999.0)
 	_check(not lion.damage.mount_online("gun_l") and not lion.damage.mount_online("gun_r"), "destroying the mast knocks out both guns")
 	_check(lion.damage.mount_online("claw"), "the claw still works without the mast")

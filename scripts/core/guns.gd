@@ -12,7 +12,7 @@ extends RefCounted
 ## sound and weight; a frame can't be carried as it is.
 ##
 ## `factory` in the data is a range of ready-made common guns with ids of their own. Everywhere a
-## weapon id is used (loadouts online and in practice, the computer teams' guns, weapon XP) these are
+## weapon id is used (loadouts online and in practice, the computer teams' guns) these are
 ## weapons like any other. In story mode a slot names the factory gun of the right type, and the
 ## generated gun itself goes on top of it.
 ##
@@ -125,7 +125,7 @@ static func carrier_of(record: Dictionary) -> String:
 	return ""
 
 
-## What an old standard gun's id became (a loadout or XP saved before they went); other ids as they are.
+## What an old standard gun's id became (a loadout saved before they went); other ids as they are.
 static func current_id(id: String) -> String:
 	if (GameData.test_entries.get("weapons", {}) as Dictionary).has(id):
 		return id
@@ -135,54 +135,19 @@ static func current_id(id: String) -> String:
 	return id
 
 
-## Weapon XP or upgrade picks kept by weapon id, with the old guns' moved to the guns that replaced
-## them (the most XP wins where two became one).
-static func moved(by_id: Dictionary) -> Dictionary:
-	var out := {}
-	for id in by_id:
-		var now := current_id(str(id))
-		var value: Variant = by_id[id]
-		if not out.has(now) or (value is float or value is int) and float(value) > float(out[now]):
-			out[now] = value
-	return out
-
-
 static func factory_record(id: String) -> Dictionary:
 	var entry := factory(id)
 	return {"uid": id, "type": entry["type"], "maker": entry["maker"], "rarity": "common", "level": 1, "element": entry["element"], "parts": (entry["parts"] as Dictionary).duplicate(), "fixed": ""}
 
 
-## A factory gun as weapon data, with its frame's upgrades (they earn weapon XP). An upgrade that
-## adds rounds or the like adds in proportion to the gun; one for a part the gun doesn't have (a
-## laser has no shot speed) gives a little damage instead.
+## A factory gun as weapon data.
 static func factory_def(id: String) -> Dictionary:
 	var record := factory_record(id)
 	var made := build(record)
-	var frame := GameData.get_entry("weapons", base_of(record))
 	made["id"] = id
 	made["description"] = factory(id)["description"]
 	made.erase("frame")
-	made["upgrades"] = _scaled_upgrades(made, frame)
 	return made
-
-
-## A frame's upgrades as they are for a gun built on it.
-static func _scaled_upgrades(made: Dictionary, frame: Dictionary) -> Array:
-	var tree: Array = (frame.get("upgrades", []) as Array).duplicate(true)
-	for level: Array in tree:
-		for option: Dictionary in level:
-			for change: Dictionary in option["changes"]:
-				var stat := str(change["stat"])
-				if "." in stat and not made.get(stat.get_slice(".", 0)) is Dictionary:
-					option["name"] = "Bright lens"
-					option["id"] = "bright_lens"
-					change.clear()
-					change["stat"] = "damage"
-					change["mult"] = 1.08
-				elif change.has("add"):
-					var scale := WeaponUpgrades.stat_value(made, stat) / maxf(0.001, WeaponUpgrades.stat_value(frame, stat))
-					change["add"] = maxi(1, roundi(float(change["add"]) * scale)) if WeaponUpgrades.WHOLE.has(stat) else float(change["add"]) * scale
-	return tree
 
 
 ## Whether everything a saved record names still exists.
@@ -390,17 +355,10 @@ static func firepower(def: Dictionary) -> float:
 	return (float(def["damage"]) * int(def.get("pellets", 1)) + blast * 0.5) / maxf(0.01, float(def["fire_interval"]))
 
 
-## An online gun as the weapon of the standard gun it goes on (`weapon_id`): it earns that gun's
-## weapon XP, and the upgrades picked for it apply.
-static func online_def(record: Dictionary, weapon_id: String, picks: Variant = []) -> Dictionary:
+## An online gun as the weapon of the standard gun it goes on (`weapon_id`).
+static func online_def(record: Dictionary, weapon_id: String) -> Dictionary:
 	var made := build(record)
 	made["id"] = weapon_id
-	made["upgrades"] = _scaled_upgrades(made, GameData.get_entry("weapons", base_of(record)))
-	var levels: Array = made["upgrades"]
-	var clean := WeaponUpgrades.clamp_picks(weapon_id, picks)
-	for i in mini(levels.size(), clean.size()):
-		if int(clean[i]) >= 0 and int(clean[i]) < (levels[i] as Array).size():
-			_change(made, levels[i][int(clean[i])].get("changes", []))
 	return made
 
 
@@ -428,7 +386,7 @@ static func add_blast(weapon_def: Dictionary) -> void:
 
 static func _change(def: Dictionary, changes: Array) -> void:
 	for change: Dictionary in changes:
-		WeaponUpgrades._apply_change(def, change)
+		StatChange.apply(def, change)
 
 
 static func damage_per_second(def: Dictionary) -> float:
@@ -457,15 +415,14 @@ static func fits_slot(record: Dictionary, slot: String, loadout: Dictionary) -> 
 	return (slot == "primary" or slot == "secondary") and str(record.get("type", "")) == type_of(str(loadout.get(slot, "")))
 
 
-## Puts generated guns on a mech: `choice` is {slot: record}. An online gun keeps the weapon upgrades in
-## the mech's loadout. A gun only goes on a mount that
+## Puts generated guns on a mech: `choice` is {slot: record}. A gun only goes on a mount that
 ## carries a gun of its type.
 static func apply(def: Dictionary, choice: Dictionary) -> void:
 	for mount: Dictionary in def.get("mounts", []):
 		var record: Variant = choice.get(str(mount.get("slot", "")))
 		if valid(record) and str(record["type"]) == type_of(str(mount.get("weapon", ""))):
 			var weapon_id := str(mount["weapon"])
-			mount["weapon_def"] = online_def(record, weapon_id, def.get("loadout", {}).get("upgrades", {}).get(weapon_id, [])) if is_online(record) else build(record)
+			mount["weapon_def"] = online_def(record, weapon_id) if is_online(record) else build(record)
 			if not paint_of(record).is_empty():
 				mount["gun_paint"] = paint_of(record)
 

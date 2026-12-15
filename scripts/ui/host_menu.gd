@@ -328,5 +328,5 @@ func start_hosting() -> void:
 	LaunchConfig.max_players = int(settings["max_players"])
 	LaunchConfig.map = HostSettings.rotation_maps(settings)[0]
 	LaunchConfig.port = NetProtocol.DEFAULT_PORT
-	LaunchConfig.loadout = LoadoutStore.active_loadout(LaunchConfig.mech_id)
+	LaunchConfig.loadout = LoadoutStore.choice_for(LaunchConfig.mech_id)
 	get_tree().change_scene_to_file("res://scenes/match.tscn")

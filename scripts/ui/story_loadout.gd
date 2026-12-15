@@ -86,13 +86,15 @@ func _build_stage() -> void:
 	var stage := UiKit.hbox(self, 12)
 	for slot: String in ["primary", "secondary"]:
 		_add_slot(stage, slot)
-	var stand := UiKit.panel(UiKit.INNER, UiKit.BORDER, 4)
-	stand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stage.add_child(stand)
-	_preview = MechPreview.new()
-	_preview.name = "MechPreview"
-	_preview.custom_minimum_size = Vector2(200, 200)
-	stand.add_child(_preview)
+	# Online, the mech is already shown on the card beside the page.
+	if online_key == "":
+		var stand := UiKit.panel(UiKit.INNER, UiKit.BORDER, 4)
+		stand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stage.add_child(stand)
+		_preview = MechPreview.new()
+		_preview.name = "MechPreview"
+		_preview.custom_minimum_size = Vector2(200, 200)
+		stand.add_child(_preview)
 	for slot: String in ["equipment", "perk"]:
 		_add_slot(stage, slot)
 
@@ -100,6 +102,8 @@ func _build_stage() -> void:
 func _add_slot(parent: Control, slot: String) -> void:
 	var socket := Slot.new(self, slot)
 	socket.name = "Slot_" + slot
+	if online_key != "":
+		socket.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(socket)
 	_slots[slot] = socket
 
@@ -173,9 +177,7 @@ func refresh() -> void:
 	var mech := GameData.get_entry("mechs", mech_id)
 	var loadout := loadout()
 	_notice_label.text = notice
-	if online_key != "":
-		_preview.show_mech(mech_id, loadout, LoadoutStore.paint(online_key), {"guns": _fitted()})
-	else:
+	if online_key == "":
 		_preview.show_mech(mech_id, loadout, LoadoutStore.paint(mech_id), Career.mech_upgrades())
 	var weight := Loadout.weight(mech, loadout)
 	var limit := Points.carry_capacity(mech)

@@ -2,7 +2,7 @@ extends SceneTree
 ## Story mode (Career): the data file, starting a career (Mk I starter, rookie contract), the
 ## season's fixtures, prize money split by the contract, the league table with the other teams'
 ## matches, saving and loading, finishing seasons and renewing, retiring; a career match kept apart
-## from online play (its own pilots, no stats or weapon XP, no next match); playing one through the
+## from online play (its own pilots, no stats or inventory, no next match); playing one through the
 ## match scene to its payout and back to the hub, and forfeiting; and the hub screens. Run with:
 ##   godot --headless --path . --script tests/career_test.gd
 
@@ -1113,9 +1113,8 @@ func _session() -> void:
 	_check(s._paint_for(s._slots[-1]) == roster[0]["paint"], "on its mechs")
 	var me = s._slots[s.my_id]
 	_check(not s._keeps_stats(me) and me.stats.is_empty(), "no online player stats are counted")
-	_check(not me.loadout.has("upgrades"), "online weapon upgrades don't come along")
+	_check(not me.loadout.has("upgrades") and not me.loadout.has("hangar"), "online upgrades don't come along")
 	var bot = s._slots[-3]
-	_check(not s._earns_from(me, bot), "and no weapon XP is earned")
 	_check(bot.pilot.careful, "the computer pilots look after their mechs")
 	s._end_round(1)
 	s._end_round(1)

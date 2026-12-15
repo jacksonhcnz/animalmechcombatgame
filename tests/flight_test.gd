@@ -99,6 +99,8 @@ func _run() -> void:
 	_check(not pterodactyl.stalled, "the dive builds speed and the stall ends (%.0f m/s)" % pterodactyl.air_speed)
 	# A mech with both wings gone cannot hold the air.
 	var broken := await _fly(pterodactyl, 0.0, 0.0, 0.0, false, 5)
+	# The big hits break just the wings: without this the rest spills into the body (0.44.0).
+	broken.damage._rules.damage_spill = 0.0
 	broken.take_hit("wing_l", 9999.0)
 	broken.take_hit("wing_r", 9999.0)
 	await _frames(40)

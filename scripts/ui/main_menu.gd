@@ -440,7 +440,7 @@ class TargetGraphic:
 func _read_choices() -> void:
 	var cleaned := _name_edit.text.strip_edges()
 	LaunchConfig.player_name = cleaned if cleaned != "" else "Pilot"
-	LaunchConfig.loadout = LoadoutStore.active_loadout(LaunchConfig.mech_id)
+	LaunchConfig.loadout = LoadoutStore.choice_for(LaunchConfig.mech_id)
 	LaunchConfig.join_password = _password_edit.text.strip_edges() if _password_edit != null else ""
 
 
