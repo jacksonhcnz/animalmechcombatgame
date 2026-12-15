@@ -754,9 +754,9 @@ func _build_side() -> void:
 			_side_tip(box, "Motion controllers", "Left stick drives, right stick turns.", "Left trigger: primary. Right trigger: secondary. Right grip: melee. Left grip: sprint. A: jump. B: equipment. X: bomb. Y: re-centre the view. Menu: pause. In menus, point and pull the trigger to click; the stick scrolls.", "Cockpit levers: squeeze the grip on a handle to hold it. The throttle stays where you leave it; the joystick springs back.")
 		"Account":
 			box.add_child(UiKit.mono("Your inventory"))
-			box.add_child(UiKit.heading("One code, every device.", 38))
-			box.add_child(UiKit.label("Each server keeps your guns, scrap, mechs and upgrades under this code.", 13, UiKit.DIM))
-			_side_tip(box, "Keep it safe", "It works like a password.", "Restore the code on another computer or in a browser to bring your inventory with you. Anyone with the code can use your inventory, so don't share it.", "Lost your code? Without a backup, your inventory cannot be recovered.")
+			box.add_child(UiKit.heading("Yours, on every server.", 38))
+			box.add_child(UiKit.label("Your guns, scrap, mechs and upgrades are kept on this PC under this code, and come with you to every server you join.", 13, UiKit.DIM))
+			_side_tip(box, "Keep it safe", "It works like a password.", "Don't share the code.", "Lost your code? Restore it here to get this PC's inventory back.")
 		_:
 			box.add_child(UiKit.mono("Pilot preferences"))
 			box.add_child(UiKit.heading("Your comfort. Your call.", 38))

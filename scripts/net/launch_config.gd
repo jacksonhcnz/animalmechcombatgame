@@ -14,7 +14,7 @@ extends RefCounted
 ## --max-players=N, --server-name=TEXT, --practice=1|2|3 (play offline against computer pilots, that many a side) and --bot-level=easy|normal|hard, --map=ID (a server's or a practice match's map in place of its ruleset's own: mesa_basin,
 ## crater_town or cliff_falls), and for a dedicated server's web page --web-port=N,
 ## --web-bind=ADDRESS, --web-root=FOLDER (the game to play in a browser; play/ next to the server unless set), --browser-port=N (the TCP port browsers join on; the game port unless set), --admin-password=TEXT,
-## --data-dir=FOLDER (where a dedicated server keeps inventories; data/ next to it unless set) and
+## --data-dir=FOLDER (no longer used) and
 ## --mech-upgrades=on|off (off: everyone fights with stock mechs), and --primary=ID --secondary=ID --equipment=ID --perk=ID.
 ## A joining game takes --password=TEXT.
 ##

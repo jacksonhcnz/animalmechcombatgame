@@ -2,6 +2,19 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.50.0
+
+- **One inventory, yours everywhere.** Your guns, equipment, perks, scrap, extra mechs and mech upgrades are now kept on your own PC and come with you to every server you join. No more separate inventory for each server, and no more "Games you host" picker in the Inventory.
+- You can scrap, buy, swap parts, buy mechs and upgrade them any time, from the menus or in a match.
+- Loot you find at the end of a match goes straight into your inventory, whichever server you played on.
+- Servers no longer keep anyone's inventory, so the status page's inventory backup button is gone.
+- **Only what you find.** In multiplayer and practice, your mechs no longer get every weapon, equipment and perk for free. Each mech starts with the standard loadout (a rifle and a launcher, no equipment or perk), and anything you swap in has to come from your inventory. Taking a found gun off puts the standard one back.
+- Practice against computer pilots now uses your multiplayer mechs, inventory guns and mech upgrades. It gives no loot or scrap.
+- The Multiplayer card on the main menu has one big **Manage mechs** button in place of the mech list.
+- Story mode keeps its own separate inventory, as before.
+
+Online play needs 0.50.0 on both sides.
+
 ## 0.49.0
 
 - **Mech upgrades online.** Weapon XP and weapon upgrades are gone. Instead, spend scrap on mech upgrades: the same Armour, Actuators, Servos, Reactor and Fire control upgrades as story mode, at half the strength. Each mech in your hangar has its own, so a second Lion can be built differently from the first. Open them with **Mech upgrades** in Manage mechs, or the new Mech upgrades tab in your Inventory. They count from your next spawn.

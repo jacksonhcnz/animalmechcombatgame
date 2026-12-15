@@ -308,36 +308,18 @@ func _build_multiplayer_card(parent: Control) -> void:
 
 
 ## Loadouts and paint for the test range and online (story mode keeps its own): the top half of the
-## multiplayer card, with each mech's loadout and one big button.
+## multiplayer card is one big button to Manage mechs.
 func _add_manage_mechs(box: VBoxContainer) -> void:
 	var top := UiKit.vbox(box, 8)
 	top.name = "YourMechs"
 	top.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	UiKit.rule(top)
-	top.add_child(UiKit.label("Your mechs", 18))
-	top.add_child(_wrapped("One loadout and paint scheme per mech, used online and on the test range. Buy more mechs with scrap."))
-	var tiles := UiKit.hbox(top, 8)
-	tiles.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for id in GameData.ids("mechs"):
-		var load := LoadoutStore.active_loadout(id)
-		var tile := UiKit.panel(UiKit.INNER, UiKit.BORDER, 10)
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		tiles.add_child(tile)
-		var lines := UiKit.vbox(tile, 2)
-		var title := UiKit.label(LoadoutStore.name_of(LoadoutStore.selected(id)), 15)
-		title.clip_text = true
-		title.custom_minimum_size = Vector2(60, 0)
-		lines.add_child(title)
-		for slot in Loadout.SLOTS:
-			var item := UiKit.label(LockerProgress.gun_label(load, slot), 11, UiKit.DIM)
-			item.clip_text = true
-			item.custom_minimum_size = Vector2(60, 0)
-			lines.add_child(item)
 	var manage := UiKit.primary_button("Manage mechs", func() -> void: get_tree().change_scene_to_file("res://scenes/loadout_menu.tscn"))
 	manage.name = "ManageMechs"
 	manage.custom_minimum_size = Vector2(0, 52)
 	manage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	manage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	manage.add_theme_font_size_override("font_size", 24)
 	top.add_child(manage)
 
 

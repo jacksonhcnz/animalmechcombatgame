@@ -1,9 +1,9 @@
 class_name LockerStore
 extends RefCounted
-## Online loot: every pilot's inventory (guns, gear, scrap, extra mechs and their upgrades), kept by
-## whoever runs the match: data/locker.json for a dedicated server, user://locker.json for a game that hosts.
-## The server rolls the guns and does the sums, so a changed game can't give itself anything.
-## Pilots are filed under a hash of their key (PlayerKey), never the key itself.
+## Online loot: the pilot's inventory (guns, gear, scrap, extra mechs and their upgrades), kept on
+## their own PC in user://locker.json and taken to every server they join (LockerProgress). A server
+## rolls the loot at the end of a match and sends it; the pilot's game puts it away (grant). It's
+## filed under a hash of the pilot's key (PlayerKey).
 ##
 ## {"players": {hash: {"name", "guns": [Guns record, + "fav"], "scrap": 0,
 ##   "shop": {"day": "2026-01-31", "guns": [...]}, "updated": unix}}, "moved": {old hash: new hash}}
@@ -27,13 +27,8 @@ static func shared() -> LockerStore:
 	return _shared
 
 
-## Where the lockers are kept: next to a dedicated server (data/, or --data-dir), or in the
-## game's own folder for a game that hosts.
+## Where the inventory is kept: the game's own folder.
 static func default_path() -> String:
-	if LaunchConfig.data_dir != "":
-		return LaunchConfig.data_dir.path_join("locker.json")
-	if OS.has_feature("dedicated_server") or (LaunchConfig.mode == LaunchConfig.SERVER and not OS.has_feature("editor")):
-		return OS.get_executable_path().get_base_dir().path_join("data").path_join("locker.json")
 	return SaveDir.file("locker.json")
 
 
@@ -231,29 +226,69 @@ func state(key_hash: String) -> Dictionary:
 
 # ------------------------------------------------------------------ loot
 
-## The loot for a finished match. `against_people`: at least one person was on the other side.
-## Returns {"guns": [new guns], "melted": [guns there was no room for], "scrap": scrap gained}.
-## Call save() afterwards.
-func reward(key_hash: String, won: bool, against_people: bool, pilot_name: String = "") -> Dictionary:
-	var out := {"guns": [], "melted": [], "scrap": 0}
-	if key_hash == "" or retired(key_hash):
-		return out
+## The loot a server rolls for a finished match: {"guns": [...], "scrap": n}. `against_people`: at
+## least one person was on the other side.
+static func roll_reward(won: bool, against_people: bool, rng: RandomNumberGenerator) -> Dictionary:
 	var t := table()
-	var entry := _player(key_hash)
 	var count := int(t["drops"][("win" if won else "loss") if against_people else ("bots_win" if won else "bots_loss")])
-	out["scrap"] = int(t["match_scrap"])
+	var out := {"guns": [], "scrap": int(t["match_scrap"])}
 	for i in count:
-		var g := Gear.roll_find("online", _rng)
-		if (entry["guns"] as Array).size() >= int(t["locker"]):
-			out["melted"].append(g)
-			out["scrap"] += scrap_value(g)
+		out["guns"].append(Gear.roll_find("online", rng))
+	return out
+
+
+## Puts loot a server sent into the inventory. Returns {"guns": [kept], "melted": [no room for them,
+## so scrapped], "scrap": scrap gained}. Call save() afterwards.
+func grant(key_hash: String, found: Dictionary) -> Dictionary:
+	var out := {"guns": [], "melted": [], "scrap": 0}
+	if key_hash == "":
+		return out
+	var entry := _player(key_hash)
+	var scrap_found: Variant = found.get("scrap", 0)
+	out["scrap"] = clampi(int(scrap_found) if scrap_found is int or scrap_found is float else 0, 0, 100000)
+	var list: Variant = found.get("guns", [])
+	var limit := mini((list as Array).size(), 20) if list is Array else 0
+	for i in limit:
+		var g: Variant = list[i]
+		if not Guns.valid(g) or not g.get("uid") is String or not gun(key_hash, str(g["uid"])).is_empty():
+			continue
+		var fresh: Dictionary = (g as Dictionary).duplicate(true)
+		fresh.erase("fav")
+		if (entry["guns"] as Array).size() >= int(table()["locker"]):
+			out["melted"].append(fresh)
+			out["scrap"] += scrap_value(fresh)
 		else:
-			entry["guns"].append(g)
-			out["guns"].append(g)
+			entry["guns"].append(fresh)
+			out["guns"].append(fresh)
 	entry["scrap"] = int(entry["scrap"]) + int(out["scrap"])
-	if pilot_name != "":
-		entry["name"] = pilot_name
 	entry["updated"] = int(Time.get_unix_time_from_system())
+	return out
+
+
+## A match's loot, rolled and put away at once (tests, and games playing on their own).
+func reward(key_hash: String, won: bool, against_people: bool) -> Dictionary:
+	return grant(key_hash, roll_reward(won, against_people, _rng))
+
+
+## The inventory guns, equipment and perks a pilot brought to a match ({slot: Guns record}, as
+## LockerProgress.fitted makes them): the ones that are real, each once, on a slot carrying a gun of
+## its type or its own item.
+static func clean_loot(loadout: Dictionary, raw: Variant) -> Dictionary:
+	var out := {}
+	if not raw is Dictionary:
+		return out
+	var used: Array[String] = []
+	for slot: String in Loadout.SLOTS:
+		var g: Variant = raw.get(slot)
+		if not Guns.valid(g) or not g.get("uid") is String:
+			continue
+		var uid := str(g["uid"]).left(32)
+		if used.has(uid) or not Guns.fits_slot(g, slot, loadout):
+			continue
+		var copy: Dictionary = (g as Dictionary).duplicate(true)
+		copy.erase("fav")
+		out[slot] = copy
+		used.append(uid)
 	return out
 
 

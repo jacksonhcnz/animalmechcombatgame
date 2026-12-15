@@ -130,8 +130,8 @@ func _build() -> void:
 	var title := UiKit.label("Choose your mech and loadout", 22)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title)
-	if session != null and session.loot:
-		var locker := UiKit.outline_button("Inventory (%d)" % (LockerProgress.state(session.locker_source())["guns"] as Array).size(), open_locker)
+	if session != null and session.inventory:
+		var locker := UiKit.outline_button("Inventory (%d)" % (LockerProgress.state()["guns"] as Array).size(), open_locker)
 		locker.name = "OpenLocker"
 		title_row.add_child(locker)
 	if session != null and session.team_choice:
@@ -144,7 +144,7 @@ func _build() -> void:
 	mech_row.add_theme_constant_override("v_separation", 8)
 	_body.add_child(mech_row)
 	for id in LoadoutStore.owned():
-		var load := LoadoutStore.active_loadout(id)
+		var load := LoadoutStore.online_loadout(id)
 		var summary := "%s  /  %s" % [_gun_name(load, "primary"), _gun_name(load, "secondary")]
 		if load["primary"] == load["secondary"] and Loadout.is_two_slot(load["primary"]):
 			summary = _weapon_name(load["primary"])
@@ -157,7 +157,7 @@ func _build() -> void:
 		button.name = "Mech_" + id.replace("#", "_")
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mech_row.add_child(button)
-	if session == null or not session.loot:
+	if session == null or not session.inventory:
 		_body.add_child(UiKit.label("Each mech's loadout is made in Manage mechs on the main menu.", 12, UiKit.DIM))
 	var label := "Waiting for the others" if _ready_sent else "Ready"
 	_ready_button = UiKit.primary_button(label, _on_ready) if _slot >= 0 else UiKit.outline_button(label, _on_ready)
@@ -167,15 +167,15 @@ func _build() -> void:
 
 ## The equipment or perk a loadout would bring: one from the locker here, or the standard one.
 func _gear_name(load: Dictionary, slot: String) -> String:
-	if session != null and session.loot and LockerProgress.fitted(load, session.locker_source()).has(slot):
-		return LockerProgress.gun_label(load, slot, session.locker_source())
+	if session != null and session.inventory and LockerProgress.fitted(load).has(slot):
+		return LockerProgress.gun_label(load, slot)
 	return str(Loadout.item(slot, str(load[slot])).get("name", str(load[slot]).capitalize()))
 
 
 ## The gun a loadout would bring to this match: one from the locker here, or the standard one.
 func _gun_name(load: Dictionary, slot: String) -> String:
-	if session != null and session.loot and LockerProgress.fitted(load, session.locker_source()).has(slot):
-		return LockerProgress.gun_label(load, slot, session.locker_source())
+	if session != null and session.inventory and LockerProgress.fitted(load).has(slot):
+		return LockerProgress.gun_label(load, slot)
 	return _weapon_name(load[slot])
 
 

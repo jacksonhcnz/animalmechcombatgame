@@ -16,7 +16,6 @@ extends Node
 ##   GET  /api/status       the server, the match and the players (JSON)
 ##   GET  /api/log?after=N  log lines numbered above N (JSON)
 ##   POST /api/login        checks the password (header X-Admin-Password)
-##   POST /api/inventory-backup    downloads everyone's inventory file (needs the password)
 ##   POST /api/kick         {"id": player id, "reason": text}, with X-Admin-Password
 ##   POST /api/restart      restarts the match, with X-Admin-Password
 
@@ -148,14 +147,6 @@ func _answer(request: Dictionary, from: String) -> PackedByteArray:
 				if int(line["n"]) > after:
 					lines.append(line)
 			return _json(200, {"lines": lines})
-		["POST", "/api/inventory-backup"]:
-			var refused_backup := _check_password(request, from)
-			if refused_backup != "":
-				return _json(403, {"error": refused_backup})
-			var stamp := Time.get_date_string_from_system()
-			session.log_event("Inventory backup downloaded from %s" % from)
-			return _reply(200, "application/json", LockerStore.shared().export_text().to_utf8_buffer(),
-				"Cache-Control: no-store\r\nContent-Disposition: attachment; filename=\"animalmech-inventory-%s.json\"\r\n" % stamp)
 		["POST", "/api/login"], ["POST", "/api/kick"], ["POST", "/api/restart"]:
 			var refused := _check_password(request, from)
 			if refused != "":

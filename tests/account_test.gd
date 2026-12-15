@@ -1,6 +1,5 @@
 extends SceneTree
-## The pilot's key and account: the recovery code, joining a server with a new key, Options >
-## Account, and the admin page's inventory backup. Run with:
+## The pilot's key and account: the recovery code, and Options > Account. Run with:
 ##   godot --headless --path . --script tests/account_test.gd
 
 const DIR := "user://account_test"
@@ -32,8 +31,6 @@ func _clear() -> void:
 	PlayerKey.path = DIR + "/key.json"
 	PlayerKey.reset()
 	LockerStore.use_path(DIR + "/locker.json")
-	LockerProgress.path = DIR + "/locker_progress.json"
-	LockerProgress.reset()
 	LoadoutStore.path = DIR + "/loadouts.json"
 	LoadoutStore.reset()
 
@@ -41,9 +38,7 @@ func _clear() -> void:
 func _run() -> void:
 	_clear()
 	_key()
-	_identify()
 	await _account()
-	_admin()
 	print("account_test: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -70,27 +65,6 @@ func _key() -> void:
 	var fresh := PlayerKey.make_new()
 	_check(fresh != PlayerKey.format(before) and PlayerKey.old_keys()[0] == before and not PlayerKey.backed_up(), "a new key remembers the old one to move its inventory")
 	_check(PlayerKey.hash_of(before) != PlayerKey.my_hash() and PlayerKey.hash_of(before) == PlayerKey.hash_of(before) and PlayerKey.my_hash().length() == 64, "keys are stored as SHA-256 hashes")
-
-
-func _identify() -> void:
-	_check(NetSession.label_for("wss://mech.tpcd.xyz/ws") == "mech.tpcd.xyz", "a server is remembered by its name")
-	_check(NetSession.label_for("192.168.1.20:19001") == "192.168.1.20" and NetSession.label_for("ws://10.0.0.5:19002") == "10.0.0.5", "without the port")
-	var session := NetSession.new()
-	var store := LockerStore.shared()
-	var old_key := PlayerKey.generate()
-	var new_key := PlayerKey.generate()
-	store._player(PlayerKey.hash_of(old_key))["scrap"] = 250
-	var slot := NetSession.Slot.new()
-	slot.pilot_name = "Pilot"
-	session._identify(slot, {"key": new_key, "old_keys": [old_key]})
-	_check(slot.key_hash == PlayerKey.hash_of(new_key) and store.scrap(slot.key_hash) == 250, "joining with a new key brings the old key's inventory")
-	var thief := NetSession.Slot.new()
-	session._identify(thief, {"key": old_key})
-	_check(thief.key_hash == "", "the replaced code gets nothing on that server")
-	var nobody := NetSession.Slot.new()
-	session._identify(nobody, {"key": "not a key"})
-	_check(nobody.key_hash == "", "a bad key gets nothing")
-	session.free()
 
 
 func _account() -> void:
@@ -127,18 +101,3 @@ func _account() -> void:
 	_check(PlayerKey.code() != other and LockerStore.shared().scrap(PlayerKey.my_hash()) == 500, "a new key keeps this device's inventory")
 	options.queue_free()
 	await process_frame
-
-
-func _admin() -> void:
-	var session := NetSession.new()
-	var web := WebAdmin.new()
-	web.session = session
-	web.password = "secret"
-	var request := {"method": "POST", "path": "/api/inventory-backup", "query": {}, "headers": {}, "body": ""}
-	var refused := web._answer(request, "1.2.3.4").get_string_from_utf8()
-	_check(refused.begins_with("HTTP/1.1 403"), "the inventory backup needs the admin password")
-	request["headers"] = {"x-admin-password": "secret"}
-	var answer := web._answer(request, "1.2.3.4").get_string_from_utf8()
-	_check(answer.begins_with("HTTP/1.1 200") and "attachment; filename=\"animalmech-inventory-" in answer and "\"players\"" in answer, "with it, the admin page downloads the inventory file")
-	web.free()
-	session.free()

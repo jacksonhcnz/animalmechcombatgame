@@ -91,10 +91,7 @@ func _ready() -> void:
 			else:
 				session.log_event("Server '%s' (version %s) running on UDP port %d: %s, map %s, up to %d players%s" % [session.server_name, ProjectSettings.get_setting("application/config/version", "?"), LaunchConfig.port, session.rules.display_name, session.rules.map, session.max_players, "" if session.rotation.size() <= 1 else ", rotating %s (%s)" % [", ".join(session.rotation), session.host.get("rotation", "")]])
 				if LaunchConfig.mode == LaunchConfig.SERVER:
-					var store := LockerStore.shared()
-					session.log_event("Inventories kept in %s (mech upgrades %s)" % [ProjectSettings.globalize_path(store.path), "on" if session.mech_upgrades else "off: everyone uses stock mechs"])
-					if not store.save():
-						session.log_event("WARNING: could not write inventories to %s, so nobody's loot will be saved. Let the server write to that folder (see Inventories in README.md)." % ProjectSettings.globalize_path(store.path.get_base_dir()))
+					session.log_event("Mech upgrades %s" % ("on" if session.mech_upgrades else "off: everyone uses stock mechs"))
 				if LaunchConfig.mode == LaunchConfig.SERVER and LaunchConfig.web_port > 0:
 					var web := WebAdmin.new()
 					web.session = session
@@ -157,7 +154,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
-			_pause.show_locker(session != null and session.loot and session.has_local_pilot())
+			_pause.show_locker(session != null and session.inventory and session.has_local_pilot())
 			if _stats_board.is_open():
 				_stats_board.close()  # back to the pause menu
 			else:

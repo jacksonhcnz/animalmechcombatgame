@@ -248,12 +248,21 @@ static func active_loadout(mech_id: String) -> Dictionary:
 	return Loadout.sanitize(GameData.get_entry("mechs", kind_of(mech_id)), entry["slots"][entry["active"]]["loadout"])
 
 
+## A mech's multiplayer loadout: only what the pilot has found, the default everywhere else.
+static func online_loadout(mech_id: String) -> Dictionary:
+	var load := active_loadout(mech_id)
+	return Loadout.found_only(load, LockerProgress.fitted(load))
+
+
 ## What goes to a match when a mech is picked: its loadout, with its own paint and which hangar
-## mech it is (the server gives it the upgrades bought for it).
+## mech it is, with the inventory guns it carries and its upgrades.
 static func choice_for(mech_id: String) -> Dictionary:
-	var choice := active_loadout(mech_id).duplicate(true)
+	var choice := online_loadout(mech_id)
 	choice["paint"] = paint(resolve(mech_id))
 	choice["hangar"] = resolve(mech_id)
+	# The pilot's own inventory goes along: the guns on this mech and its upgrades.
+	choice["loot"] = LockerProgress.fitted(choice)
+	choice["mech_upgrades"] = LockerProgress.upgrade_levels(choice["hangar"])
 	return choice
 
 

@@ -58,20 +58,18 @@ class Slot extends RefCounted:
 	var upgrades: Dictionary = {}
 	## Online: which of the pilot's hangar mechs this is ("lion", "lion#2"...).
 	var hangar: String = ""
-	## Online loot: the locker guns on the mech ({slot: Guns record}), and how long this match the pilot
-	## has been in the fight (loot is for those there for at least half of it).
+	## Online loot: the inventory guns on the mech ({slot: Guns record}), and how long this match the
+	## pilot has been in the fight (loot is for those there for at least half of it).
 	var loot: Dictionary = {}
 	var fought: float = 0.0
-	var locker_at: int = -100000
+	## When the pilot last sent their inventory mid-match (milliseconds).
+	var inventory_at: int = -100000
 	## A computer pilot; null for a person.
 	var pilot: AiPilot
 	## Pressed Ready in the break between rounds.
 	var ready: bool = false
 	## When they last called something from the voice menu (milliseconds).
 	var voice_at: int = -100000
-	## The hash of the pilot's key (PlayerKey), which their inventory is filed under; "" for none
-	## (computer pilots, or a key that was replaced by a newer one).
-	var key_hash: String = ""
 	## The pilot's stats as their game sent them on joining, plus what has happened since (shown to
 	## everyone here; kept only while they're connected), and the changes not yet sent to them.
 	var stats: Dictionary = {}
@@ -140,14 +138,13 @@ var test_balance: int = -1
 ## Whether the mech upgrades pilots have bought with scrap are used here. A dedicated server takes
 ## it from --mech-upgrades.
 var mech_upgrades: bool = true
-## Clients: the server joined, as its inventory is remembered under (LockerProgress).
-var server_label: String = ""
 ## Whether this match is played with guns from the pilots' lockers, and gives loot (HostSettings "guns").
 var loot: bool = false
-## What the pilot here got at the end of the last match (LockerStore.reward), {} once the next starts.
+## Whether pilots fight with the guns, equipment and perks in their own inventory: with loot, and in
+## practice (which gives no loot).
+var inventory: bool = false
+## What the pilot here got at the end of the last match (LockerStore.grant), {} once the next starts.
 var loot_found: Dictionary = {}
-## What the server said about the last thing done in the locker.
-var locker_note: String = ""
 var _fight_clock: float = 0.0
 
 
@@ -220,7 +217,6 @@ func start_server(port: int, ruleset_id: String, name_text: String, players: int
 	if not local_player.is_empty():
 		my_id = 1
 		var slot := _add_slot(1, str(local_player["name"]), str(local_player["mech"]))
-		slot.key_hash = PlayerKey.my_hash()
 		_set_loadout(slot, _as_dict(local_player.get("loadout", {})))
 		slot.paint = str(local_player.get("paint", ""))
 		slot.paints = _clean_paints(local_player.get("paints", {}))
@@ -246,6 +242,7 @@ func _use_host_settings(settings: Dictionary, pilot_name: String) -> void:
 	rules.map = rotation[0] if not rotation.is_empty() else "field"
 	team_choice = host["mode"] == "teams" and host["teams"] == "choose"
 	loot = host["guns"] == "loot"
+	inventory = loot
 
 
 ## Starts an offline match against computer pilots: no network, just this machine. `team_size` is
@@ -256,6 +253,7 @@ func _use_host_settings(settings: Dictionary, pilot_name: String) -> void:
 func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int, level: String = "", map_id: String = "", roster: Array = []) -> int:
 	is_server = true
 	career = not roster.is_empty()
+	inventory = not career
 	server_name = "Practice"
 	team_size = clampi(team_size, 1, 3)
 	max_players = team_size * 2
@@ -274,7 +272,6 @@ func start_offline(ruleset_id: String, local_player: Dictionary, team_size: int,
 		grid = Canyon.grid_for(Canyon.load_map(map_id))
 	my_id = 1
 	var me := _add_slot(1, str(local_player["name"]), str(local_player["mech"]))
-	me.key_hash = PlayerKey.my_hash()
 	var loadout := _as_dict(local_player.get("loadout", {}))
 	_set_loadout(me, loadout)
 	me.paint = str(local_player.get("paint", ""))
@@ -336,7 +333,6 @@ func start_client(address: String, port: int, pilot_name: String, mech_id: Strin
 	_pilot_name = pilot_name
 	_mech_choice = mech_id
 	_loadout_choice = loadout
-	server_label = label_for(address)
 	var peer: MultiplayerPeer
 	var error: Error
 	# A web browser cannot use UDP, so the game in a browser joins over WebSocket (TCP, same port).
@@ -1708,102 +1704,75 @@ func _fought_enough(slot: Slot) -> bool:
 
 
 ## The end of a match with loot: guns and scrap for every person who was there for at least half the
-## fighting, more for winning and for having people on the other side (LockerStore.reward).
+## fighting, more for winning and for having people on the other side (LockerStore.roll_reward).
+## Each pilot's game puts its loot in their own inventory.
 func _give_loot(winners: Array[Slot]) -> void:
 	if not loot or career:
 		return
-	var store := LockerStore.shared()
-	var given := {}
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
 	for slot: Slot in _slots.values():
-		if slot.key_hash == "" or not _fought_enough(slot):
+		if not _fought_enough(slot):
 			continue
 		var people := false
 		for other: Slot in _slots.values():
 			if other != slot and _fought_enough(other) and (other.team != slot.team or not _round_mode()):
 				people = true
-		given[slot] = store.reward(slot.key_hash, winners.has(slot), people, slot.pilot_name)
-	if given.is_empty():
-		return
-	_save_lockers(store)
-	for slot: Slot in given:
-		for g: Dictionary in given[slot]["guns"]:
+		var found := LockerStore.roll_reward(winners.has(slot), people, rng)
+		for g: Dictionary in found["guns"]:
 			log_event("%s found %s (%s)" % [slot.pilot_name, Guns.gun_name(g), Guns.summary(g)])
-		_send_locker(slot, given[slot])
+		if slot.is_local:
+			_loot_arrived(found)
+		elif multiplayer.get_peers().has(slot.peer):
+			s_loot.rpc_id(slot.peer, found)
 
 
-var _locker_save_warned := false
-
-
-func _save_lockers(store: LockerStore) -> void:
-	if not store.save() and not _locker_save_warned:
-		_locker_save_warned = true
-		log_event("Could not save gun lockers to %s: check the server may write to that folder" % store.path)
-
-
-## Sends a pilot their locker, with any loot they just got and what to tell them.
-func _send_locker(slot: Slot, found: Dictionary = {}, note: String = "") -> void:
-	if not loot or slot.pilot != null:
-		return
-	if slot.is_local:
-		_locker_arrived(found, note)
-	elif multiplayer.get_peers().has(slot.peer):
-		s_locker.rpc_id(slot.peer, LockerStore.shared().state(slot.key_hash), found, note)
-
-
-func _locker_arrived(found: Dictionary, note: String) -> void:
-	if not found.is_empty():
-		loot_found = found
-	locker_note = note
+## Loot for the pilot here: into their inventory, and on the screen.
+func _loot_arrived(found: Dictionary) -> void:
+	loot_found = LockerProgress.take(found)
 	locker_changed.emit()
 
 
-## The locker of the pilot here on this server, as LockerProgress files it ("" if nobody is playing here).
-func locker_source() -> String:
-	return LockerProgress.THIS_DEVICE if is_server else server_label
-
-
-## Scraps, favourites, buys or changes a gun in the locker here (LockerStore.act).
-func locker_action(action: String, uid: String, extra: String = "") -> void:
+## The pilot here changed their inventory in a match: the server gets the guns on their mech and its
+## upgrades as they are now, for the next spawn.
+func send_inventory() -> void:
+	locker_changed.emit()
+	if not connected or career:
+		return
+	var key := str(_loadout_choice.get("hangar", _mech_choice))
+	var slot: Slot = _slots.get(my_id)
+	if is_server and slot != null:
+		key = slot.hangar
+	var choice := LoadoutStore.choice_for(key)
 	if is_server:
-		_locker_act(_slots.get(my_id), action, uid, extra)
+		_take_inventory(slot, choice)
 	else:
-		c_locker.rpc_id(1, action, uid, extra)
+		c_inventory.rpc_id(1, {"loot": choice["loot"], "mech_upgrades": choice["mech_upgrades"]})
 
 
-func _locker_act(slot: Slot, action: String, uid: String, extra: String) -> void:
-	if slot == null or not loot or slot.pilot != null:
+func _take_inventory(slot: Slot, choice: Dictionary) -> void:
+	if slot == null or slot.pilot != null:
 		return
-	# A pause between requests, so nobody can keep the server busy writing files.
+	# A pause between updates, so nobody can keep the server busy.
 	var now := Time.get_ticks_msec()
-	if now - slot.locker_at < 100:
-		_send_locker(slot, {}, "One at a time, please.")
+	if now - slot.inventory_at < 100:
 		return
-	slot.locker_at = now
-	var store := LockerStore.shared()
-	var result := store.act(slot.key_hash, action, uid, extra)
-	if result["ok"]:
-		_save_lockers(store)
-		_refit(slot)
-	_send_locker(slot, {}, str(result["text"]))
+	slot.inventory_at = now
+	slot.loot = LockerStore.clean_loot(slot.loadout, choice.get("loot")) if inventory else {}
+	if inventory:
+		slot.loadout = Loadout.found_only(slot.loadout, slot.loot)
+		slot.loadout.erase("guns")
+	_apply_mech_upgrades(slot, choice.get("mech_upgrades"))
 
 
-## A gun on the mech was changed or scrapped: the next spawn has it as it is now.
-func _refit(slot: Slot) -> void:
-	_apply_mech_upgrades(slot)
-	var asked := slot.loadout.duplicate()
-	var uids := {}
-	for key: String in slot.loot:
-		uids[key] = slot.loot[key]["uid"]
-	asked["guns"] = uids
-	slot.loot = LockerStore.shared().fitted(slot.key_hash, asked)
-
-
-## Online: the upgrades this server's inventory has for the pilot's hangar mech (none for computer
-## pilots, or with mech upgrades turned off). They count from the next spawn.
-func _apply_mech_upgrades(slot: Slot) -> void:
+## Online: the upgrades a pilot brought for their mech ({track: level}; none for computer pilots, or
+## with mech upgrades turned off). They count from the next spawn.
+func _apply_mech_upgrades(slot: Slot, raw: Variant) -> void:
 	if career:
 		return
-	var levels := LockerStore.shared().upgrade_levels(slot.key_hash, slot.hangar) if mech_upgrades and slot.pilot == null and slot.key_hash != "" else {}
+	var levels := {}
+	if mech_upgrades and slot.pilot == null and raw is Dictionary:
+		levels = LockerStore.clean_upgrades({slot.hangar: raw}).get(slot.hangar, {})
 	slot.upgrades = PartUpgrades.online(levels)
 
 
@@ -1949,56 +1918,22 @@ func _check_bounds(delta: float) -> void:
 			mech.take_kill(null)
 
 
-# ---- pilots' keys
-
 static func _as_dict(value: Variant) -> Dictionary:
 	return value if value is Dictionary else {}
 
 
-## What a server is remembered as for inventories: its address without the port or web parts.
-static func label_for(address: String) -> String:
-	var text := address.strip_edges()
-	for scheme in ["wss://", "ws://"]:
-		text = text.trim_prefix(scheme)
-	text = text.get_slice("/", 0)
-	if text.begins_with("["):
-		return text.get_slice("]", 0).trim_prefix("[")
-	if text.count(":") == 1:
-		text = text.get_slice(":", 0)
-	return text if text != "" else "server"
-
-
-## Who a joining pilot is, from their key: their inventory moves over from any older keys they had.
-func _identify(slot: Slot, info: Dictionary) -> void:
-	var raw := PlayerKey.normalize(str(info.get("key", "")))
-	if raw == "":
-		return
-	var key_hash := PlayerKey.hash_of(raw)
-	var old_hashes: Array = []
-	var old_list: Variant = info.get("old_keys", [])
-	if old_list is Array:
-		for old in (old_list as Array).slice(0, PlayerKey.KEEP_OLD):
-			var cleaned := PlayerKey.normalize(str(old))
-			if cleaned != "":
-				old_hashes.append(PlayerKey.hash_of(cleaned))
-	if LockerStore.shared().migrate(key_hash, old_hashes):
-		_save_lockers(LockerStore.shared())
-		log_event("%s's inventory moved to their new key" % slot.pilot_name)
-	if LockerStore.shared().retired(key_hash):
-		log_event("%s joined with a recovery code that was replaced: no inventory for them" % slot.pilot_name)
-		return
-	slot.key_hash = key_hash
-
-
-## Sets a pilot's loadout, and online the upgrades bought here for the hangar mech it's on.
+## Sets a pilot's loadout, and online the inventory guns and upgrades they brought for it.
 func _set_loadout(slot: Slot, loadout: Variant) -> void:
 	if not career:
 		var hangar := str(loadout.get("hangar", "")) if loadout is Dictionary else ""
 		slot.hangar = hangar if LockerStore.hangar_key_ok(hangar) and hangar.get_slice("#", 0) == slot.mech_id else slot.mech_id
-		_apply_mech_upgrades(slot)
+		_apply_mech_upgrades(slot, loadout.get("mech_upgrades") if loadout is Dictionary else null)
 	var clean := Loadout.sanitize(GameData.get_entry("mechs", slot.mech_id), loadout)
-	# Guns from the locker here, and only ones that are really in it.
-	slot.loot = LockerStore.shared().fitted(slot.key_hash, clean) if loot and slot.key_hash != "" else {}
+	# Guns from the pilot's own inventory.
+	slot.loot = LockerStore.clean_loot(clean, loadout.get("loot") if loadout is Dictionary else null) if inventory and not career else {}
+	# With inventories, only what the pilot has found: the default in every other slot.
+	if inventory and not career and slot.pilot == null:
+		clean = Loadout.found_only(clean, slot.loot)
 	clean.erase("guns")
 	slot.loadout = clean
 
@@ -2048,12 +1983,10 @@ func c_hello(info: Dictionary) -> void:
 	})
 	var slot := _add_slot(peer, _clean_name(str(info["name"])), str(info["mech"]))
 	slot.stats = StatsStore.clean_record(info.get("stats", {}))
-	_identify(slot, info)
 	_set_loadout(slot, info.get("loadout", {}))
 	slot.paint = PaintScheme.clean(str(info.get("paint", "")))
 	slot.paints = _clean_paints(info.get("paints", {}))
 	log_event("%s joined in a %s from %s (%d of %d players)" % [slot.pilot_name, slot.mech_id, _address_of(peer), _slots.size(), max_players])
-	_send_locker(slot)
 	# A computer pilot gives up its seat (at once in a free-for-all or while waiting; at the next
 	# round in a round match, so nobody vanishes from a fight).
 	if not _round_mode() or phase == Phase.WAITING or phase == Phase.FINISHED:
@@ -2107,11 +2040,11 @@ func c_voice(id: String) -> void:
 		_voice(_slots.get(multiplayer.get_remote_sender_id()), id)
 
 
-## Something a pilot does in their gun locker.
+## A pilot's inventory guns and upgrades changed mid-match (send_inventory).
 @rpc("any_peer", "call_remote", "reliable")
-func c_locker(action: String, uid: String, extra: String) -> void:
+func c_inventory(choice: Dictionary) -> void:
 	if is_server:
-		_locker_act(_slots.get(multiplayer.get_remote_sender_id()), action.left(16), uid.left(32), extra.left(16))
+		_take_inventory(_slots.get(multiplayer.get_remote_sender_id()), choice)
 
 
 ## A pilot is ready for the next round.
@@ -2148,8 +2081,6 @@ func _on_connected() -> void:
 ## What this game tells a server on joining: who it is, the versions, the pilot and their stats.
 func hello_info() -> Dictionary:
 	return {
-		"key": PlayerKey.key(),
-		"old_keys": PlayerKey.old_keys(),
 		"version": str(ProjectSettings.get_setting("application/config/version", "")),
 		"protocol": NetProtocol.VERSION,
 		"balance": test_balance if test_balance >= 0 else GameData.balance_version(),
@@ -2287,6 +2218,7 @@ func s_welcome(info: Dictionary) -> void:
 	server_name = str(info["server_name"])
 	team_choice = bool(info.get("team_choice", false))
 	loot = bool(info.get("loot", false))
+	inventory = loot
 	world_ready.emit(rules)
 	_apply_match(info["match"])
 	for mech_info: Dictionary in info["mechs"]:
@@ -2465,17 +2397,10 @@ func s_self(ammo: Dictionary) -> void:
 		local_mech.lock_ratio = float(lock[1]) if local_mech.lock_target != null else 0.0
 
 
-## The pilot's gun locker on this server, any loot they just got, and what the server has to say.
+## Loot from the end of the match, for the pilot's own inventory.
 @rpc("authority", "call_remote", "reliable")
-func s_locker(state: Dictionary, found: Dictionary, note: String) -> void:
-	LockerProgress.remember(server_label, state)
-	var clean := {}
-	if not found.is_empty():
-		clean = {"scrap": int(found.get("scrap", 0))}
-		for key: String in ["guns", "melted"]:
-			var list: Variant = found.get(key, [])
-			clean[key] = (list as Array).filter(func(g: Variant) -> bool: return Guns.valid(g)) if list is Array else []
-	_locker_arrived(clean, note)
+func s_loot(found: Dictionary) -> void:
+	_loot_arrived(found)
 
 
 # ---------------------------------------------------------------- shared

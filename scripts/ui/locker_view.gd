@@ -1,10 +1,8 @@
 class_name LockerView
 extends CanvasLayer
-## The online gun locker, over whatever is on screen: the guns you've found on a server (or in games
-## hosted here), how each compares with what you carry, and what your scrap buys (a swapped part, or a
-## gun from the day's shop). A joined server's locker can only be changed while you're on it, so from
-## the menus its guns can be looked at and fitted but not scrapped. The Mechs tab buys more mechs
-## for the hangar (LoadoutStore), each with its own name, loadout and paint.
+## The pilot's inventory, over whatever is on screen: the guns found online (one inventory, taken to
+## every server), how each compares with what you carry, and what your scrap buys (a swapped part, a
+## gun from the day's shop, more mechs for the hangar, and mech upgrades).
 
 signal closed
 
@@ -15,7 +13,6 @@ const STATS := [["Damage", "damage", false], ["Shots a second", "rate", false], 
 ## The match being played, or null from the menus.
 var session: NetSession
 var mech_id: String = ""
-var source: String = ""
 var selected: String = ""
 var shop_open: bool = false
 ## The Mechs tab: more mechs for the hangar, bought with scrap.
@@ -46,7 +43,6 @@ func _ready() -> void:
 	name = "LockerView"
 	layer = 30
 	mech_id = session.chosen_mech() if session != null else LaunchConfig.mech_id
-	source = session.locker_source() if session != null else LockerProgress.best_source()
 	var back := ColorRect.new()
 	back.color = UiKit.BG
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -100,17 +96,11 @@ func close_view() -> void:
 
 
 func _on_changed() -> void:
-	_note_text = session.locker_note
 	render()
 
 
-## Whether this locker can be changed from here: the server being played on, or this device's own.
-func can_change() -> bool:
-	return session != null or source == LockerProgress.THIS_DEVICE
-
-
 func shown() -> Array:
-	var list: Array = (LockerProgress.state(source)["shop" if shop_open else "guns"] as Array).filter(func(g: Dictionary) -> bool: return _type == "" or g["type"] == _type)
+	var list: Array = (LockerProgress.state()["shop" if shop_open else "guns"] as Array).filter(func(g: Dictionary) -> bool: return _type == "" or g["type"] == _type)
 	# The rarest first, and the newest first among equals.
 	var order := {}
 	for i in list.size():
@@ -120,7 +110,7 @@ func shown() -> Array:
 
 
 func render() -> void:
-	var state := LockerProgress.state(source)
+	var state := LockerProgress.state()
 	_sub.text = "%d of %d  /  %d scrap.  Guns, equipment and perks. Rarer guns have better parts and stranger tricks, but no extra damage." % [(state["guns"] as Array).size(), int(LockerStore.table()["locker"]), int(state["scrap"])]
 	_render_tabs()
 	for child in _grid.get_children():
@@ -188,22 +178,6 @@ func _render_tabs() -> void:
 		render.call_deferred())
 	kind.visible = not mechs_open and not upgrades_open
 	_tabs.add_child(kind)
-	if session == null:
-		var from := OptionButton.new()
-		from.name = "LockerSource"
-		UiKit.style_input(from)
-		from.custom_minimum_size = Vector2(230, 40)
-		from.tooltip_text = "Each server keeps its own inventory."
-		for server in LockerProgress.sources():
-			from.add_item("Games you host" if server == LockerProgress.THIS_DEVICE else server)
-			from.set_item_metadata(from.item_count - 1, server)
-			if server == source:
-				from.select(from.item_count - 1)
-		from.item_selected.connect(func(i: int) -> void:
-			source = str(from.get_item_metadata(i))
-			_note_text = ""
-			render.call_deferred())
-		_tabs.add_child(from)
 	_note = UiKit.label(_note_text, 14, UiKit.LIME)
 	_note.name = "LockerNote"
 	_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -281,7 +255,7 @@ func _render_detail() -> void:
 		_detail.remove_child(child)
 		child.queue_free()
 	var g := {}
-	for other: Dictionary in LockerProgress.state(source)["shop" if shop_open else "guns"]:
+	for other: Dictionary in LockerProgress.state()["shop" if shop_open else "guns"]:
 		if str(other["uid"]) == selected:
 			g = other
 	if g.is_empty():
@@ -355,14 +329,13 @@ static func _stat(def: Dictionary, stat: String) -> float:
 
 func _buy_row(g: Dictionary) -> void:
 	var price := LockerStore.shop_price(g)
-	var have := int(LockerProgress.state(source)["scrap"])
+	var have := int(LockerProgress.state()["scrap"])
 	var buy := UiKit.primary_button("Buy for %d scrap" % price, _act.bind("buy", str(g["uid"])))
 	buy.name = "BuyGun"
 	if have < price:
 		buy.text = "%d scrap  /  you need %d more" % [price, price - have]
 		buy.disabled = true
 	_detail.add_child(buy)
-	_need_server(buy)
 	_detail.add_child(_wrapped("New guns every day, for you alone. The day turns over at midnight, UTC."))
 
 
@@ -398,8 +371,6 @@ func _own_rows(g: Dictionary) -> void:
 	scrap.tooltip_text = "Favourites can't be scrapped" if fav else ""
 	scrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(scrap)
-	_need_server(star)
-	_need_server(scrap)
 	var price := LockerStore.reroll_price(g)
 	if price < 0:
 		_detail.add_child(_wrapped("Equipment and perks have no parts to swap." if Gear.is_gear(g) else "A named gun: its parts can't be swapped."))
@@ -417,19 +388,9 @@ func _own_rows(g: Dictionary) -> void:
 			swap.name = "Reroll_" + kind
 			swap.custom_minimum_size = Vector2(160, 0)
 			swap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			swap.disabled = int(LockerProgress.state(source)["scrap"]) < price
+			swap.disabled = int(LockerProgress.state()["scrap"]) < price
 			swap.tooltip_text = "Swap the %s for another one, picked at random" % kind
 			parts.add_child(swap)
-			_need_server(swap)
-	if not can_change():
-		_detail.add_child(_wrapped("Join %s to scrap or change this gun: the server keeps your inventory." % source, UiKit.LIME))
-
-
-## A joined server's locker is only changed while playing there.
-func _need_server(button: Button) -> void:
-	if not can_change():
-		button.disabled = true
-		button.tooltip_text = "Join %s first: the server keeps your inventory" % source
 
 
 ## How likely each rarity is.
@@ -458,7 +419,7 @@ func _render_mechs(state: Dictionary) -> void:
 		box.add_child(UiKit.label("%s scrap" % LockerStore.thousands(price), 14, UiKit.LIME))
 		var buy := UiKit.primary_button("Buy another", _act.bind("mech", "", kind))
 		buy.name = "Buy_" + kind
-		buy.disabled = not can_change() or full or int(state["scrap"]) < price
+		buy.disabled = full or int(state["scrap"]) < price
 		box.add_child(buy)
 		_grid.add_child(card)
 	for child in _detail.get_children():
@@ -469,8 +430,6 @@ func _render_mechs(state: Dictionary) -> void:
 		"You start with one of each mech. Buy more with scrap and each one gets its own name, loadout and paint: two Lions set up for different jobs, say.",
 		"A mech costs %s scrap, and you can own up to %d extra. Find new ones in Manage mechs on the main menu." % [LockerStore.thousands(price), most],
 	]
-	if not can_change():
-		lines.append("This server's scrap can only be spent while you're playing there. Pick \"Games you host\" to spend the scrap from games you host.")
 	for line: String in lines:
 		var label := UiKit.label(line, 14, UiKit.DIM)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -487,7 +446,7 @@ func _render_mechs(state: Dictionary) -> void:
 ## its level here and a Buy button for the next.
 func _render_upgrades(state: Dictionary) -> void:
 	var key := LoadoutStore.selected(mech_id)
-	var levels := LockerProgress.upgrade_levels(source, key)
+	var levels := LockerProgress.upgrade_levels(key)
 	var strength := float(LockerStore.table()["mech_upgrades"]["strength"])
 	for entry: Dictionary in PartUpgrades.tracks():
 		var id := str(entry["id"])
@@ -509,7 +468,7 @@ func _render_upgrades(state: Dictionary) -> void:
 			box.add_child(UiKit.label("Next: %s" % PartUpgrades.describe(id, level + 1, strength), 13, UiKit.DIM))
 			var buy := UiKit.primary_button("Buy for %s scrap" % LockerStore.thousands(price), _act.bind("upgrade", key, id))
 			buy.name = "BuyUpgrade_" + id
-			buy.disabled = not can_change() or int(state["scrap"]) < price
+			buy.disabled = int(state["scrap"]) < price
 			box.add_child(buy)
 		else:
 			box.add_child(UiKit.label("Fully upgraded", 13, UiKit.LIME))
@@ -521,10 +480,8 @@ func _render_upgrades(state: Dictionary) -> void:
 	_detail.add_child(UiKit.heading(LoadoutStore.name_of(key), 24))
 	var lines := [
 		"Upgrades for this mech only: a second Lion has its own. Online they're half as strong as in story mode, and a server can turn them off.",
-		"Each server keeps its own upgrades, like your scrap. They count from your next spawn.",
+		"They're yours on every server, like the rest of your inventory. They count from your next spawn.",
 	]
-	if not can_change():
-		lines.append("This server's scrap can only be spent while you're playing there. Pick \"Games you host\" to spend the scrap from games you host.")
 	for line: String in lines:
 		var label := UiKit.label(line, 14, UiKit.DIM)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -538,16 +495,10 @@ func _render_upgrades(state: Dictionary) -> void:
 
 
 func _act(action: String, uid: String, extra: String = "") -> void:
-	if not can_change():
-		return
-	if session != null:
-		session.locker_action(action, uid, extra)
-		return
-	var store := LockerStore.shared()
-	var result := store.act(PlayerKey.my_hash(), action, uid, extra)
-	if result["ok"] and not store.save():
-		result["text"] = "Could not save your inventory on this device."
+	var result := LockerProgress.act(action, uid, extra)
 	_note_text = str(result["text"])
+	if result["ok"] and session != null:
+		session.send_inventory()
 	render.call_deferred()
 
 

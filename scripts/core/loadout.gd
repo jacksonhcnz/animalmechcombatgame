@@ -8,6 +8,22 @@ const SLOTS: Array[String] = ["primary", "secondary", "equipment", "perk"]
 const MOD_KEYS: Array[String] = ["armor_mult", "speed_mult", "turn_mult", "damage_mult", "ammo_mult", "noise_mult"]
 const DEFAULT := {"primary": "kestrel_rifle", "secondary": "hornet_launcher", "equipment": "none", "perk": "none"}
 
+## Multiplayer: a loadout with only what the pilot has found. A slot without one of their inventory
+## items (`loot`, {slot: Guns record}) goes back to the default; a two-slot gun keeps both slots.
+static func found_only(loadout: Dictionary, loot: Dictionary) -> Dictionary:
+	var out := loadout.duplicate(true)
+	var uids := {}
+	for slot: String in SLOTS:
+		if loot.has(slot):
+			uids[slot] = str(loot[slot]["uid"])
+		elif slot == "secondary" and loot.has("primary") and is_two_slot(str(out.get("primary", ""))):
+			out[slot] = out["primary"]
+		else:
+			out[slot] = DEFAULT[slot]
+	out["guns"] = uids
+	return out
+
+
 
 static func default_loadout() -> Dictionary:
 	return DEFAULT.duplicate()

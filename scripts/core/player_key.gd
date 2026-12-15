@@ -1,15 +1,12 @@
 class_name PlayerKey
 extends RefCounted
-## The pilot's secret key: who they are to a server, for their online inventory. It is made the first time the
-## game needs it and kept in user://player_key.json. A server never stores the key itself, only a
-## hash of it (see LockerStore), so its files do not give anyone's key away.
+## The pilot's secret key, which their inventory on this PC is filed under (a hash of it; see
+## LockerStore). It is made the first time the game needs it and kept in user://player_key.json.
 ##
 ## Players see it as a recovery code, "AMC-7F3K-QX92-M4TD-8BWE-R1PZ": 19 random characters and a
-## check character, so a mistyped code is caught. Restoring the code on another device (or in the
-## browser) brings the same inventory there.
+## check character, so a mistyped code is caught.
 ##
-## "Make new key" keeps the old key in a list; the next time the game joins a server it tells the
-## server both, the server moves the inventory to the new key, and the old code stops working there.
+## "Make new key" keeps the old key in a list and moves the inventory to the new one.
 
 const ALPHABET := "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 const DATA_LENGTH := 19
@@ -63,7 +60,7 @@ static func key() -> String:
 	return _key
 
 
-## Keys this device used before "Make new key", for the server to move their inventory over.
+## Keys this device used before "Make new key".
 static func old_keys() -> Array[String]:
 	_ensure()
 	return _old.duplicate()
@@ -74,7 +71,7 @@ static func code() -> String:
 	return format(key())
 
 
-## The hash a server files the key's inventory under.
+## The hash the key's inventory is filed under.
 static func hash_of(raw_key: String) -> String:
 	return ("amc-player-key:" + raw_key).sha256_text()
 
@@ -163,8 +160,7 @@ static func restore(text: String) -> bool:
 	return true
 
 
-## Makes a new key for a code that may have got out. The old key is remembered so servers move its
-## inventory to the new one the next time the game joins them.
+## Makes a new key for a code that may have got out. The old key is remembered.
 static func make_new() -> String:
 	_ensure()
 	_old.push_front(_key)

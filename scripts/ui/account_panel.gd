@@ -150,12 +150,12 @@ func _restore() -> void:
 	if PlayerKey.restore(_restore_edit.text):
 		_restore_edit.text = ""
 		_shown = false
-		_status.text = "Code restored. Its inventory shows the next time you join a server (and here for this device)."
+		_status.text = "Code restored. This PC now shows that code's inventory."
 	_refresh()
 
 
 func _ask_new_key() -> void:
-	_ask("Make a new key?\n\nYour inventory moves to the new code on each server the next time you join it, and the old code stops working there. Back up the new code afterwards.", func() -> void:
+	_ask("Make a new key?\n\nYour inventory moves to the new code. Back up the new code afterwards.", func() -> void:
 		PlayerKey.make_new()
 		LockerStore.shared().migrate(PlayerKey.my_hash(), [PlayerKey.hash_of(PlayerKey.old_keys()[0])])
 		LockerStore.shared().save()

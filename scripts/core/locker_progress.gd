@@ -1,137 +1,69 @@
 class_name LockerProgress
 extends RefCounted
-## What this device knows about the pilot's online gun lockers: "This device" (games hosted here,
-## LockerStore) and the last state each server joined sent, kept in user://locker_progress.json.
-## It's only a copy to look at and pick from: a server goes by its own.
-
-const THIS_DEVICE := "This device"
-
-static var path: String = SaveDir.file("locker_progress.json")
-static var _data: Dictionary = {}
-static var _loaded: bool = false
+## The pilot's inventory: one, kept on this PC (LockerStore, under the pilot's key), and taken to
+## every server they join (LoadoutStore.choice_for sends the guns on the mech and its upgrades).
 
 
-static func reset() -> void:
-	_data = {}
-	_loaded = false
+static func _key() -> String:
+	return PlayerKey.my_hash()
 
 
-static func _ensure() -> void:
-	if _loaded:
-		return
-	_loaded = true
-	_data = {"servers": {}, "last": ""}
-	if FileAccess.file_exists(path):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-		if parsed is Dictionary:
-			if parsed.get("servers") is Dictionary:
-				for server: Variant in parsed["servers"]:
-					_data["servers"][str(server)] = clean(parsed["servers"][server])
-			_data["last"] = str(parsed.get("last", ""))
+## Everything in it: {"guns", "scrap", "shop", "mechs", "upgrades"}.
+static func state() -> Dictionary:
+	return LockerStore.shared().state(_key())
 
 
-## A locker as it should be, whatever was sent or saved.
-static func clean(raw: Variant) -> Dictionary:
-	var out := {"guns": [], "scrap": 0, "shop": [], "mechs": {}, "upgrades": {}}
-	if raw is Dictionary:
-		for key: String in ["guns", "shop"]:
-			if raw.get(key) is Array:
-				out[key] = (raw[key] as Array).filter(func(g: Variant) -> bool: return Guns.valid(g) and g.get("uid") is String)
-		if raw.get("scrap") is int or raw.get("scrap") is float:
-			out["scrap"] = maxi(0, int(raw["scrap"]))
-		out["mechs"] = LockerStore.clean_mechs(raw.get("mechs"))
-		out["upgrades"] = LockerStore.clean_upgrades(raw.get("upgrades"))
-	return out
+## Does something in the inventory (LockerStore.act) and saves it. Returns {"ok", "text"}.
+static func act(action: String, uid: String, extra: String = "") -> Dictionary:
+	var store := LockerStore.shared()
+	var result := store.act(_key(), action, uid, extra)
+	if result["ok"] and not store.save():
+		result["text"] = str(result["text"]) + " (but it couldn't be saved)"
+	return result
 
 
-## A hangar mech's upgrade levels in one inventory ({track: level}).
-static func upgrade_levels(source: String, hangar_key: String) -> Dictionary:
-	var upgrades: Variant = state(source).get("upgrades", {})
+## Puts away loot a server sent. Returns what was kept, melted and gained (LockerStore.grant).
+static func take(found: Dictionary) -> Dictionary:
+	var store := LockerStore.shared()
+	var result := store.grant(_key(), found)
+	store.save()
+	return result
+
+
+## A hangar mech's upgrade levels ({track: level}).
+static func upgrade_levels(hangar_key: String) -> Dictionary:
+	var upgrades: Variant = state().get("upgrades", {})
 	return ((upgrades as Dictionary).get(hangar_key, {}) as Dictionary).duplicate() if upgrades is Dictionary else {}
 
 
-## How many extra mechs of a kind the pilot has bought: the most in any one locker, so a mech
-## bought on one server is in the hangar everywhere.
+## How many extra mechs of a kind the pilot has bought.
 static func extra_mechs(kind: String) -> int:
-	var most := 0
-	for source in sources():
-		var mechs: Variant = state(source).get("mechs", {})
-		if mechs is Dictionary:
-			most = maxi(most, int(mechs.get(kind, 0)))
-	return most
+	var mechs: Variant = state().get("mechs", {})
+	return int(mechs.get(kind, 0)) if mechs is Dictionary else 0
 
 
-## Remembers the locker a server sent.
-static func remember(server: String, state: Dictionary) -> void:
-	_ensure()
-	if server == "" or server == THIS_DEVICE:
-		return
-	_data["servers"][server] = clean(state)
-	_data["last"] = server
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify(_data))
-
-
-## Every locker, the last server played first.
-static func sources() -> Array[String]:
-	_ensure()
-	var out: Array[String] = []
-	if _data["servers"].has(_data["last"]):
-		out.append(str(_data["last"]))
-	out.append(THIS_DEVICE)
-	for server: Variant in _data["servers"]:
-		if not out.has(str(server)):
-			out.append(str(server))
-	return out
-
-
-## The locker to open first: the last server's, or the first with anything in it.
-static func best_source() -> String:
-	for source in sources():
-		if not (state(source)["guns"] as Array).is_empty():
-			return source
-	return sources()[0]
-
-
-static func state(source: String) -> Dictionary:
-	_ensure()
-	if source == THIS_DEVICE:
-		return LockerStore.shared().state(PlayerKey.my_hash())
-	return _data["servers"].get(source, {"guns": [], "scrap": 0, "shop": [], "mechs": {}, "upgrades": {}})
-
-
-static func gun(source: String, uid: String) -> Dictionary:
+static func gun(uid: String) -> Dictionary:
 	if uid != "":
-		for g: Dictionary in state(source)["guns"]:
+		for g: Dictionary in state()["guns"]:
 			if str(g["uid"]) == uid:
 				return g
 	return {}
 
 
-## A gun by its uid, in whichever locker holds it ({} if none does).
-static func find(uid: String) -> Dictionary:
-	for source in sources():
-		var g := gun(source, uid)
-		if not g.is_empty():
-			return g
-	return {}
-
-
-## The locker guns a loadout carries, from one locker or ("") from any: {slot: record}.
-static func fitted(loadout: Dictionary, source: String = "") -> Dictionary:
+## The inventory guns a loadout carries: {slot: record}.
+static func fitted(loadout: Dictionary) -> Dictionary:
 	var out := {}
 	var uids: Dictionary = loadout["guns"] if loadout.get("guns") is Dictionary else {}
 	for slot: Variant in uids:
-		var g := find(str(uids[slot])) if source == "" else gun(source, str(uids[slot]))
+		var g := gun(str(uids[slot]))
 		if not g.is_empty() and Guns.fits_slot(g, str(slot), loadout):
 			out[str(slot)] = g
 	return out
 
 
 ## What the gun in a loadout's slot is called: the locker gun's name, or the standard gun's.
-static func gun_label(loadout: Dictionary, slot: String, source: String = "") -> String:
-	var g: Dictionary = fitted(loadout, source).get(slot, {})
+static func gun_label(loadout: Dictionary, slot: String) -> String:
+	var g: Dictionary = fitted(loadout).get(slot, {})
 	if not g.is_empty():
 		return Guns.gun_name(g)
 	return str(Loadout.item(slot, str(loadout[slot])).get("name", str(loadout[slot]).capitalize()))
@@ -169,6 +101,6 @@ static func fit(mech_id: String, g: Dictionary, slot: String) -> String:
 	return ""
 
 
-## Whether there's a gun in any locker (for the "back up your key" reminder).
+## Whether there's a gun in the inventory (for the "back up your key" reminder).
 static func any_gun() -> bool:
-	return not (state(best_source())["guns"] as Array).is_empty()
+	return not (state()["guns"] as Array).is_empty()

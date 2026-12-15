@@ -163,7 +163,7 @@ func mech_id() -> String:
 
 
 func loadout() -> Dictionary:
-	return LoadoutStore.active_loadout(online_key) if online_key != "" else Career.current()["loadout"]
+	return LoadoutStore.online_loadout(online_key) if online_key != "" else Career.current()["loadout"]
 
 
 ## Online: the found pieces fitted, {slot: record}.
@@ -240,8 +240,8 @@ func inventory(kind: String = "all") -> Array[Dictionary]:
 	return items
 
 
-## Online: what was found in every locker (rarest first), then every standard item this mech
-## can carry, less what is on it.
+## Online: what the pilot has found that this mech can carry (rarest first), less what is on it.
+## Standard items aren't offered: a slot without a found item has the default.
 func _online_inventory(kind: String) -> Array[Dictionary]:
 	var mech := mech_id()
 	var load := loadout()
@@ -251,37 +251,19 @@ func _online_inventory(kind: String) -> Array[Dictionary]:
 		on_mech[str(fitted[slot]["uid"])] = true
 	var found: Array[Dictionary] = []
 	var seen := {}
-	for source in LockerProgress.sources():
-		for g: Dictionary in LockerProgress.state(source)["guns"]:
-			var uid := str(g["uid"])
-			if seen.has(uid) or on_mech.has(uid):
-				continue
-			seen[uid] = true
-			var each := str(g["type"]) if Gear.is_gear(g) else "weapon"
-			if kind != "all" and kind != each:
-				continue
-			if each != "weapon" and not Loadout.options(each, mech).has(str(g["base"])):
-				continue
-			found.append({"kind": each, "id": str(g["base"]) if each != "weapon" else Guns.online_carrier(g), "gun": g})
-	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Guns.rarity_rank(str(a["gun"]["rarity"])) > Guns.rarity_rank(str(b["gun"]["rarity"])))
-	var items: Array[Dictionary] = found
-	for each: String in ["weapon", "equipment", "perk"]:
+	for g: Dictionary in LockerProgress.state()["guns"]:
+		var uid := str(g["uid"])
+		if seen.has(uid) or on_mech.has(uid):
+			continue
+		seen[uid] = true
+		var each := str(g["type"]) if Gear.is_gear(g) else "weapon"
 		if kind != "all" and kind != each:
 			continue
-		var ids: Array[String] = []
-		for slot: String in (["primary", "secondary"] if each == "weapon" else [each]):
-			for id in Loadout.options(slot, mech):
-				if not ids.has(id):
-					ids.append(id)
-		for id in ids:
-			if id == "none":
-				continue
-			var worn := false
-			for slot: String in KINDS:
-				if KINDS[slot] == each and str(load[slot]) == id and not fitted.has(slot):
-					worn = true
-			if not worn:
-				items.append({"kind": each, "id": id, "gun": {}})
+		if each != "weapon" and not Loadout.options(each, mech).has(str(g["base"])):
+			continue
+		found.append({"kind": each, "id": str(g["base"]) if each != "weapon" else Guns.online_carrier(g), "gun": g})
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Guns.rarity_rank(str(a["gun"]["rarity"])) > Guns.rarity_rank(str(b["gun"]["rarity"])))
+	var items: Array[Dictionary] = found
 	return items
 
 
@@ -376,6 +358,24 @@ func _save_online(choice: Dictionary) -> String:
 
 ## Takes something off your mech. A gun slot always holds a gun.
 func take_off(slot: String) -> void:
+	if online_key != "" and KINDS[slot] == "weapon":
+		if (item_in(slot).get("gun", {}) as Dictionary).is_empty():
+			notice = "That's the standard gun. Drop a gun you've found on it instead."
+			refresh.call_deferred()
+			return
+		var gun_off := item_name(item_in(slot))
+		var back := loadout().duplicate(true)
+		back[slot] = Loadout.DEFAULT[slot]
+		if Loadout.is_two_slot(str(back["primary"] if slot == "secondary" else back["secondary"])):
+			var other := "primary" if slot == "secondary" else "secondary"
+			back[other] = Loadout.DEFAULT[other]
+			(back.get("guns", {}) as Dictionary).erase(other)
+		if back.get("guns") is Dictionary:
+			(back["guns"] as Dictionary).erase(slot)
+		var trouble := _save_online(back)
+		notice = trouble if trouble != "" else "Took off the %s: the standard gun is back." % gun_off
+		refresh.call_deferred()
+		return
 	if online_key != "" and KINDS[slot] != "weapon":
 		var taken := item_name(item_in(slot))
 		var choice := loadout().duplicate(true)

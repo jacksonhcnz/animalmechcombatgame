@@ -172,7 +172,7 @@ func _refresh() -> void:
 	_shown_key = key
 	var mech_id := _mech_id()
 	var mech_def := GameData.get_entry("mechs", mech_id)
-	var load := LoadoutStore.active_loadout(key)
+	var load := LoadoutStore.online_loadout(key)
 	for child in _side.get_children():
 		_side.remove_child(child)
 		child.queue_free()
@@ -229,7 +229,7 @@ func _refresh() -> void:
 		_paint = PaintPanel.new(key, true)
 		_paint.name = "PaintPanel"
 		_paint.changed.connect(func(scheme: String) -> void:
-			_preview.show_mech(mech_id, LoadoutStore.active_loadout(key), scheme, {"guns": LockerProgress.fitted(LoadoutStore.active_loadout(key))}))
+			_preview.show_mech(mech_id, LoadoutStore.online_loadout(key), scheme, {"guns": LockerProgress.fitted(LoadoutStore.online_loadout(key))}))
 		_side.add_child(_paint)
 	else:
 		var grid := GridContainer.new()
@@ -255,7 +255,7 @@ func _refresh() -> void:
 		var weight := UiKit.label("Weight %d of %d" % [roundi(Loadout.weight(mech_def, load)), roundi(Points.carry_capacity(mech_def))], 13, UiKit.DIM)
 		weight.name = "WeightLine"
 		_side.add_child(weight)
-		var levels := LockerProgress.upgrade_levels(LockerProgress.sources()[0], key)
+		var levels := LockerProgress.upgrade_levels(key)
 		var tuned: Array[String] = []
 		for entry: Dictionary in PartUpgrades.tracks():
 			if int(levels.get(entry["id"], 0)) > 0:

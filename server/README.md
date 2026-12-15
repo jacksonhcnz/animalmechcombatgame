@@ -47,7 +47,7 @@ Edit `server.cfg`:
 | `WEB_BIND` | Which network the web page listens on: `*` for all, `127.0.0.1` for this machine only | * |
 | `ADMIN_PASSWORD` | Password for the web page's admin controls (empty turns them off) | (empty) |
 | `MECH_UPGRADES` | `on`: pilots' mechs have the upgrades they've bought with scrap on this server (at half story mode's strength). `off`: everyone uses stock mechs | on |
-| `DATA_DIR` | Where pilots' inventories are kept (empty: the `data` folder next to `run_server.sh`) | (empty) |
+| `DATA_DIR` | No longer used | (empty) |
 
 `official.cfg` holds the settings the official server runs with: copy it over `server.cfg` to run the same.
 
@@ -136,17 +136,9 @@ Then:
 
 To update, stop the service, copy the new version's files over `/opt/animalmech` (keep your `server.cfg` and the `data` folder), and start it again. `run_server.sh` uses the newest `AnimalMechCombat-server-*.x86_64` in the folder.
 
-## Inventories
+## Inventories and loot
 
-The server keeps every pilot's inventory (guns, scrap, extra mechs and mech upgrades) in `data/locker.json` (or `DATA_DIR`), filed under a hash of each player's key, never the key itself. The first save each day also puts a copy in `data/backups/locker-<date>.json`; copies older than 14 days are deleted. The status page's **Download inventory backup** button gives you the current file at any time.
-
-The server must be able to write to that folder. If the log says **"Could not save gun lockers"**, give the service's user the folder: `sudo mkdir -p /opt/animalmech/data && sudo chown -R animalmech /opt/animalmech/data` (use your own user name if you run it yourself in `screen`).
-
-To restore a backup, stop the server, copy the backup over `data/locker.json`, and start it again.
-
-## Gun lockers
-
-With `GUNS=loot` (the default), pilots find guns after each match and keep them in a locker on this server. `GUNS=standard` turns that off: everyone picks from the same guns. The lockers are in `data/locker.json` (or `DATA_DIR`) with a copy in `data/backups/locker-<date>.json` each day, kept for 14 days. Back it up and restore it as above.
+Pilots keep their inventory (guns, scrap, extra mechs and mech upgrades) on their own PC and bring it to every server they join. The server keeps nothing: at the end of each match it rolls the loot and sends it to each pilot's game. With `GUNS=loot` (the default) pilots use the guns they've found and get loot after matches; `GUNS=standard` turns that off, so everyone picks from the same guns. `MECH_UPGRADES=off` makes everyone use stock mechs.
 
 ## Troubleshooting
 

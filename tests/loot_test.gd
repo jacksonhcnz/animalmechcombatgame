@@ -1,7 +1,7 @@
 extends SceneTree
-## Online loot: the odds, guns that are different rather than stronger, the locker a server keeps
-## (drops, scrap, swapped parts, the shop), and that a pilot can't use or change what isn't theirs,
-## in a hosted match and over a real connection. Run with:
+## Online loot: the odds, guns that are different rather than stronger, the pilot's own inventory
+## (drops, scrap, swapped parts, the shop, mechs and upgrades), and taking it to a hosted match and
+## over a real connection. Run with:
 ##   godot --headless --path . --script tests/loot_test.gd
 
 const DIR := "user://loot_test"
@@ -38,8 +38,6 @@ func _clear() -> void:
 	PlayerKey.path = DIR + "/key.json"
 	PlayerKey.reset()
 	LockerStore.use_path(DIR + "/locker.json")
-	LockerProgress.path = DIR + "/locker_progress.json"
-	LockerProgress.reset()
 	LoadoutStore.path = DIR + "/loadouts.json"
 	LoadoutStore.paint_path = DIR + "/paint.json"
 	LoadoutStore.reset()
@@ -56,6 +54,7 @@ func _run() -> void:
 	_store()
 	_loadouts()
 	await _hosted()
+	await _practice()
 	await _screens()
 	await _online()
 	_hangar()
@@ -112,7 +111,7 @@ func _store() -> void:
 	var t := LockerStore.table()
 	var me := PlayerKey.my_hash()
 	_check(store.guns(me).is_empty() and store.scrap(me) == 0, "a new locker is empty")
-	_check((store.reward(me, true, true, "Ann")["guns"] as Array).size() == 2 and store.guns(me).size() == 2, "a win against people finds two guns")
+	_check((store.reward(me, true, true)["guns"] as Array).size() == 2 and store.guns(me).size() == 2, "a win against people finds two guns")
 	_check((store.reward(me, false, true)["guns"] as Array).size() == 1, "a loss finds one")
 	_check((store.reward(me, true, false)["guns"] as Array).size() == 1 and (store.reward(me, false, false)["guns"] as Array).is_empty(), "against bots alone, one for a win and none for a loss")
 	_check(store.scrap(me) == 4 * int(t["match_scrap"]), "every match gives a little scrap (%d)" % store.scrap(me))
@@ -167,7 +166,15 @@ func _store() -> void:
 	_check(FileAccess.file_exists(DIR + "/backups/locker-%s.json" % Time.get_date_string_from_system()), "and a copy for the day")
 	var had := again.guns(me).size()
 	_check(again.migrate("new key", [me]) and again.guns("new key").size() == had and again.guns(me).is_empty() and again.retired(me), "a new key takes the locker with it")
-	_check(again.reward(me, true, true)["guns"].is_empty(), "and the old one finds nothing")
+	_check(not again.act(me, "mech", "", "lion")["ok"], "and the old one can't spend anything")
+	# Loot a server sent: put away once, and only real guns.
+	var sent := LockerStore.roll_reward(true, true, rng)
+	var kept := again.grant("new key", sent)
+	_check((kept["guns"] as Array).size() + (kept["melted"] as Array).size() == 2 and int(kept["scrap"]) >= int(t["match_scrap"]), "loot a server sends goes in the inventory")
+	var room := again.grant("roomy key", sent)
+	var twice := again.grant("roomy key", sent)
+	_check((room["guns"] as Array).size() == 2 and (twice["guns"] as Array).is_empty() and (twice["melted"] as Array).is_empty(), "the same guns twice are kept once")
+	_check(again.grant("new key", {"guns": [{"uid": "x"}, "junk"], "scrap": "lots"})["guns"].is_empty(), "nonsense is ignored")
 	var torn := FileAccess.open(DIR + "/torn.json", FileAccess.WRITE)
 	torn.store_string("{\"players\": {")
 	torn.close()
@@ -231,8 +238,9 @@ func _hangar() -> void:
 	var session := NetSession.new()
 	var slot := NetSession.Slot.new()
 	slot.mech_id = "lion"
-	slot.key_hash = me
-	session._set_loadout(slot, LoadoutStore.choice_for("lion#2"))
+	var choice := LoadoutStore.choice_for("lion#2")
+	_check(choice["mech_upgrades"].get("armour", 0) == PartUpgrades.max_level("armour"), "the pilot brings the mech's upgrades")
+	session._set_loadout(slot, choice)
 	_check(slot.hangar == "lion#2" and slot.upgrades.has("tuning"), "the server gives the hangar mech its upgrades")
 	session._set_loadout(slot, {"hangar": "pterodactyl#2"})
 	_check(slot.hangar == "lion" and slot.upgrades.is_empty(), "and not another kind's")
@@ -258,11 +266,11 @@ func _loadouts() -> void:
 	_check(LoadoutStore.active_loadout("lion")["guns"] == {"secondary": uid}, "one gun can't be in both slots")
 	var both := {"primary": load["primary"], "secondary": load["primary"], "guns": {"primary": uid, "secondary": uid}}
 	_check(Loadout.complete(both)["guns"].size() == 1, "however it's asked for")
-	var store := LockerStore.shared()
-	_check(store.fitted(me, {"primary": load["primary"], "guns": {"primary": uid}}).size() == 1, "the server finds the gun")
-	_check(store.fitted(me, {"primary": "hornet_launcher", "guns": {"primary": uid}}).is_empty(), "but not on a gun of another type")
-	_check(store.fitted("someone else", {"primary": load["primary"], "guns": {"primary": uid}}).is_empty(), "or for anyone else")
-	_check(store.fitted(me, {"primary": load["primary"], "guns": {"primary": {"uid": uid}}}).is_empty() and Loadout.complete({"guns": "x"}).get("guns", {}).is_empty(), "nonsense is ignored")
+	_check(LoadoutStore.choice_for("lion")["loot"].get("secondary", {}).get("uid", "") == uid, "the gun goes with the loadout to a match")
+	_check(LockerStore.clean_loot({"primary": load["primary"]}, {"primary": g}).size() == 1, "the server takes the gun the pilot brings")
+	_check(LockerStore.clean_loot({"primary": "hornet_launcher"}, {"primary": g}).is_empty(), "but not on a gun of another type")
+	_check(LockerStore.clean_loot({"primary": load["primary"], "secondary": load["primary"]}, {"primary": g, "secondary": g}).size() == 1, "and one gun counts once")
+	_check(LockerStore.clean_loot(load, {"primary": {"uid": uid}}).is_empty() and LockerStore.clean_loot(load, "x").is_empty() and Loadout.complete({"guns": "x"}).get("guns", {}).is_empty(), "nonsense is ignored")
 	var carrier := str(load["primary"])
 	var plain := Guns.online_def(g, carrier)
 	_check(plain["id"] == carrier and not plain.has("upgrades"), "it rides on the standard gun of its type")
@@ -284,7 +292,7 @@ func _hosted() -> void:
 		session.controller = PlayerController.new()
 		scene.add_child(session)
 		var settings := HostSettings.clean({"max_players": 2, "maps": ["crater_town"], "guns": ["loot", "standard"][i], "bot_level": "hard", "lan_visible": false})
-		var error := session.start_server(PORT + 1 + i, "", "", 2, {"name": "Ann", "mech": "lion", "loadout": LoadoutStore.active_loadout("lion")}, "", settings)
+		var error := session.start_server(PORT + 1 + i, "", "", 2, {"name": "Ann", "mech": "lion", "loadout": LoadoutStore.choice_for("lion")}, "", settings)
 		_check(error == OK, "a hosted match starts (%d)" % error)
 		for f in 5:
 			await physics_frame
@@ -292,25 +300,25 @@ func _hosted() -> void:
 		var store := LockerStore.shared()
 		if i == 1:
 			_check(not session.loot and me.loot.is_empty() and me.mech.weapons.all(func(w: WeaponState) -> bool: return str(w.def["id"]) == "claw_strike" or not GameData.get_entry("weapons", str(w.def["id"])).is_empty() and w.def["name"] == GameData.get_entry("weapons", str(w.def["id"]))["name"]), "with standard guns, everyone has those")
-			var held := store.guns(me.key_hash).size()
+			var held := store.guns(PlayerKey.my_hash()).size()
 			session._fight_clock = 100.0
 			me.fought = 100.0
 			session._set_phase(NetSession.Phase.FINISHED)
-			_check(store.guns(me.key_hash).size() == held and session.loot_found.is_empty(), "and finds nothing")
+			_check(store.guns(PlayerKey.my_hash()).size() == held and session.loot_found.is_empty(), "and finds nothing")
 		else:
 			_check(session.loot and str(me.loot["secondary"]["uid"]) == uid, "the host brings their locker gun")
 			_check(me.mech.weapons.any(func(w: WeaponState) -> bool: return w.def["name"] == Guns.gun_name(me.loot["secondary"])), "and it's on the mech")
-			(store._data["players"][me.key_hash]["guns"] as Array).resize(5)
-			var held := store.guns(me.key_hash).size()
+			(store._data["players"][PlayerKey.my_hash()]["guns"] as Array).resize(5)
+			var held := store.guns(PlayerKey.my_hash()).size()
 			session._fight_clock = 100.0
 			me.fought = 40.0
 			session._set_phase(NetSession.Phase.FINISHED)
-			_check(store.guns(me.key_hash).size() == held, "turning up for less than half the match finds nothing")
+			_check(store.guns(PlayerKey.my_hash()).size() == held, "turning up for less than half the match finds nothing")
 			session._fight_clock = 100.0
 			me.fought = 60.0
 			session.team_wins = [1, 0] if me.team == 1 else [0, 1]
 			session._set_phase(NetSession.Phase.FINISHED)
-			_check(store.guns(me.key_hash).size() == held + 1 and (session.loot_found["guns"] as Array).size() == 1, "a win over bots finds one gun")
+			_check(store.guns(PlayerKey.my_hash()).size() == held + 1 and (session.loot_found["guns"] as Array).size() == 1, "a win over bots finds one gun")
 			var panel := ChoicePanel.new()
 			panel.session = session
 			root.add_child(panel)
@@ -323,12 +331,52 @@ func _hosted() -> void:
 			await process_frame
 			_check(root.get_node_or_null("LockerView") == null, "and closes when the next round starts")
 			panel.free()
-			session.locker_action("scrap", str((session.loot_found["guns"] as Array)[0]["uid"]))
-			_check(store.guns(me.key_hash).size() == held and "Scrapped" in session.locker_note, "the host can scrap from the match (%s)" % session.locker_note)
+			var scrapped := LockerProgress.act("scrap", str((session.loot_found["guns"] as Array)[0]["uid"]))
+			session.send_inventory()
+			_check(store.guns(PlayerKey.my_hash()).size() == held and "Scrapped" in str(scrapped["text"]), "the host can scrap from the match (%s)" % scrapped["text"])
+			await create_timer(0.2).timeout
+			var gift := Guns.roll("online", RandomNumberGenerator.new())
+			session.s_loot({"guns": [gift], "scrap": 7})
+			_check(not store.gun(PlayerKey.my_hash(), str(gift["uid"])).is_empty() and session.loot_found["scrap"] == 7, "loot a server sends lands in the inventory")
 		session.stop()
 		session.controller.free()
 		scene.free()
 		await process_frame
+
+
+## Practice against bots: the pilot's own inventory guns and upgrades, and no loot.
+func _practice() -> void:
+	var uid := str(LoadoutStore.active_loadout("lion")["guns"]["secondary"])
+	var scene := Node3D.new()
+	scene.name = "MatchScene"
+	root.add_child(scene)
+	var mechs := Node3D.new()
+	scene.add_child(mechs)
+	var session := NetSession.new()
+	session.name = "NetSession"
+	session.mechs_root = mechs
+	session.hud = Hud.new()
+	scene.add_child(session.hud)
+	session.controller = PlayerController.new()
+	scene.add_child(session)
+	var error := session.start_offline("practice_match", {"name": "Ann", "mech": "lion", "loadout": LoadoutStore.choice_for("lion")}, 1, "easy", "crater_town")
+	_check(error == OK, "a practice match starts")
+	for f in 5:
+		await physics_frame
+	var me: NetSession.Slot = session._slots[1]
+	_check(session.inventory and not session.loot, "practice uses the inventory but gives no loot")
+	_check(str(me.loot.get("secondary", {}).get("uid", "")) == uid and me.mech.weapons.any(func(w: WeaponState) -> bool: return w.def["name"] == Guns.gun_name(me.loot["secondary"])), "the inventory gun is on the mech in practice")
+	var held := LockerStore.shared().guns(PlayerKey.my_hash()).size()
+	var scrap := LockerStore.shared().scrap(PlayerKey.my_hash())
+	session._fight_clock = 100.0
+	me.fought = 100.0
+	session.team_wins = [1, 0] if me.team == 1 else [0, 1]
+	session._set_phase(NetSession.Phase.FINISHED)
+	_check(LockerStore.shared().guns(PlayerKey.my_hash()).size() == held and LockerStore.shared().scrap(PlayerKey.my_hash()) == scrap and session.loot_found.is_empty(), "and winning it gives nothing")
+	session.stop()
+	session.controller.free()
+	scene.free()
+	await process_frame
 
 
 func _screens() -> void:
@@ -340,22 +388,32 @@ func _screens() -> void:
 	var page: StoryLoadout = menu.find_child("OnlineLoadout", true, false)
 	_check(page != null and str(page.item_in("secondary")["gun"].get("uid", "")) == uid, "the loadout page shows the fitted inventory gun")
 	if page != null:
-		var standard := {}
-		for item in page.inventory("weapon"):
-			if (item["gun"] as Dictionary).is_empty():
-				standard = item
-				break
-		page.fit(standard, "secondary")
-		_check(not LoadoutStore.active_loadout("lion").get("guns", {}).has("secondary") and str(LoadoutStore.active_loadout("lion")["secondary"]) == str(standard["id"]), "and a standard gun can go back in, saved at once")
+		_check(page.inventory("all").all(func(item: Dictionary) -> bool: return not (item["gun"] as Dictionary).is_empty()), "the inventory offers only what was found, no standard items")
+		page.take_off("secondary")
+		_check(not LoadoutStore.online_loadout("lion")["guns"].has("secondary") and str(LoadoutStore.online_loadout("lion")["secondary"]) == str(Loadout.DEFAULT["secondary"]), "taking a found gun off puts the standard one back, saved at once")
 		var found := page.inventory("weapon").filter(func(item: Dictionary) -> bool: return str(item["gun"].get("uid", "")) == uid)
 		_check(found.size() == 1, "the found gun is back in the inventory")
 		if found.size() == 1:
 			page.fit(found[0], "secondary")
 		_check(str(LoadoutStore.active_loadout("lion").get("guns", {}).get("secondary", "")) == uid, "and can be fitted again")
+	# A loadout saved with standard items flies the defaults in multiplayer.
+	var old := LoadoutStore.active_loadout("velociraptor").duplicate(true)
+	old["equipment"] = "flares"
+	old["primary"] = "meridian_smg" if Loadout.options("primary", "velociraptor").has("meridian_smg") else old["primary"]
+	LoadoutStore.save_slot("velociraptor", 0, "Loadout", old)
+	var sent := LoadoutStore.choice_for("velociraptor")
+	_check(sent["equipment"] == "none" and sent["primary"] == Loadout.DEFAULT["primary"], "standard items nobody found aren't taken to a match (%s)" % sent)
+	var bring := NetSession.new()
+	bring.inventory = true
+	var pilot := NetSession.Slot.new()
+	pilot.mech_id = "velociraptor"
+	bring._set_loadout(pilot, old)
+	_check(pilot.loadout["equipment"] == "none" and pilot.loadout["primary"] == Loadout.DEFAULT["primary"], "and the server won't fly them either")
+	bring.free()
 	menu.queue_free()
 	var view := LockerView.open(root)
 	await process_frame
-	_check(view.can_change() and view.shown().size() > 0, "the locker shows this device's guns")
+	_check(view.shown().size() > 0 and view.find_child("LockerSource", true, false) == null, "the inventory shows your guns, with no server to pick")
 	view.selected = uid
 	view.render()
 	_check(view.find_child("Compare", true, false) != null and (view.find_child("Fit_secondary", true, false) as Button).disabled, "with the fitted gun marked")
@@ -367,11 +425,6 @@ func _screens() -> void:
 	view.shop_open = true
 	view.render()
 	_check(view.shown().size() == 4 and view.find_child("BuyGun", true, false) != null, "the shop tab sells guns")
-	LockerProgress.remember("far.example", {"guns": [Guns.roll("online", RandomNumberGenerator.new())], "scrap": 900, "shop": []})
-	view.shop_open = false
-	view.source = "far.example"
-	view.render()
-	_check(not view.can_change() and (view.find_child("Scrap", true, false) as Button).disabled and not (view.find_child("Fit_primary", true, false) as Button).disabled, "a server's locker can be fitted from, not changed, while away")
 	view.close_view()
 	await process_frame
 
@@ -384,16 +437,13 @@ func _wait_until(condition: Callable, seconds: float) -> bool:
 	return condition.call()
 
 
-## A real server in its own process, with a locker for this pilot waiting on it.
+## A real server in its own process: the pilot brings their own inventory gun, and the server keeps
+## no inventories of its own.
 func _online() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 33
 	var mine := Guns.roll("online", rng, "epic", ["smg"])
-	var theirs := Guns.roll("online", rng, "epic", ["launcher"])
-	var ready := LockerStore.new(DIR + "/server/locker.json")
-	ready._player(PlayerKey.my_hash())["guns"].append(mine)
-	ready._player("someone else")["guns"].append(theirs)
-	ready.save()
+	LockerStore.shared()._player(PlayerKey.my_hash())["guns"].append(mine)
 	var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--", "--server", "--port=%d" % PORT, "--max-players=2", "--guns=loot", "--bots=on", "--map=crater_town", "--lan=off", "--data-dir=" + ProjectSettings.globalize_path(DIR + "/server")]
 	_pid = OS.create_process(OS.get_executable_path(), PackedStringArray(args))
 	await create_timer(4.0).timeout
@@ -409,28 +459,16 @@ func _online() -> void:
 	scene.add_child(session.hud)
 	session.controller = PlayerController.new()
 	scene.add_child(session)
-	# Asking for a gun that's theirs as well as one that's ours.
-	var asked := {"primary": Guns.online_carrier(mine), "secondary": Guns.online_carrier(theirs), "equipment": "none", "perk": "none", "guns": {"primary": str(mine["uid"]), "secondary": str(theirs["uid"])}}
+	var asked := {"primary": Guns.online_carrier(mine), "secondary": "machine_gun", "equipment": "none", "perk": "none", "guns": {"primary": str(mine["uid"])}, "loot": {"primary": mine}}
 	session.start_client("127.0.0.1", PORT, "Ann", "lion", asked)
 	_check(await _wait_until(func() -> bool: return session.local_mech != null, 20.0), "joined a loot server")
-	_check(await _wait_until(func() -> bool: return not (LockerProgress.state("127.0.0.1")["guns"] as Array).is_empty(), 5.0), "the server sent the locker")
-	_check(session.loot and (LockerProgress.state("127.0.0.1")["shop"] as Array).size() == 4, "with today's shop")
+	_check(session.loot, "the server plays with loot")
 	if session.local_mech != null:
 		var names := session.local_mech.weapons.map(func(w: WeaponState) -> String: return str(w.def["name"]))
-		_check(names.has(Guns.gun_name(mine)), "our locker gun is on the mech (%s)" % [names])
-		_check(not names.has(Guns.gun_name(theirs)), "somebody else's isn't")
-	var note := func() -> String: return session.locker_note
-	session.locker_action("scrap", str(theirs["uid"]))
-	_check(await _wait_until(func() -> bool: return note.call() != "", 5.0) and "isn't in your inventory" in session.locker_note, "and can't be scrapped (%s)" % session.locker_note)
-	await create_timer(0.3).timeout
-	session.locker_note = ""
-	session.locker_action("buy", str(LockerProgress.state("127.0.0.1")["shop"][0]["uid"]))
-	_check(await _wait_until(func() -> bool: return note.call() != "", 5.0) and "Not enough scrap" in session.locker_note, "nothing for nothing (%s)" % session.locker_note)
-	await create_timer(0.3).timeout
-	session.locker_note = ""
-	session.locker_action("scrap", str(mine["uid"]))
-	_check(await _wait_until(func() -> bool: return note.call() != "", 5.0) and int(LockerProgress.state("127.0.0.1")["scrap"]) == LockerStore.scrap_value(mine) and (LockerProgress.state("127.0.0.1")["guns"] as Array).is_empty(), "our own can (%s)" % session.locker_note)
-	_check(LockerStore.new(DIR + "/server/locker.json").scrap(PlayerKey.my_hash()) == LockerStore.scrap_value(mine), "and the server saved it")
+		_check(names.has(Guns.gun_name(mine)), "our inventory gun is on the mech (%s)" % [names])
+	session.send_inventory()
+	await create_timer(0.5).timeout
+	_check(not FileAccess.file_exists(DIR + "/server/locker.json"), "the server keeps no inventories")
 	session.stop()
 	OS.kill(_pid)
 	session.controller.free()
