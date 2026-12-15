@@ -125,6 +125,7 @@ func _refresh() -> void:
 	var mech_def := GameData.get_entry("mechs", mech_id)
 
 	for child in _side.get_children():
+		child.get_parent().remove_child(child)
 		child.queue_free()
 	_side.add_child(UiKit.heading(UiKit.mech_name(mech_id), 30))
 	_side.add_child(UiKit.mono("Carrying capacity", UiKit.DIM, 10))
@@ -269,6 +270,7 @@ func _update_weight() -> void:
 	_weight_label.text = ("Carrying %.0f / %.0f%s" % [used, capacity, "" if ok else "   -   too heavy for this mech"]).to_upper()
 	_weight_label.add_theme_color_override("font_color", UiKit.TEXT if ok else Color("ff7a5c"))
 	for child in _weight_bar_holder.get_children():
+		child.get_parent().remove_child(child)
 		child.queue_free()
 	_weight_bar_holder.add_child(UiKit.progress(used, capacity))
 	_save_button.disabled = not ok
@@ -291,6 +293,7 @@ func _update_xp() -> void:
 	for slot in _xp_holders:
 		var holder: VBoxContainer = _xp_holders[slot]
 		for child in holder.get_children():
+			child.get_parent().remove_child(child)
 			child.queue_free()
 		var weapon := _xp_weapon(slot)
 		if weapon == "" or (slot == "secondary" and Loadout.is_two_slot(weapon)):

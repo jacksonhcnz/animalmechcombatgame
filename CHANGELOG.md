@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.46.2
+
+- Manage mechs no longer zooms in and out when you switch between mechs. Menus also settle at the right size after their contents change.
+
+Online play needs 0.46.2 on both sides.
+
 ## 0.46.1
 
 - The Multiplayer card now opens with your mechs: the top half shows each mech's loadout, with a big Manage mechs button. Hosting and joining sit below.

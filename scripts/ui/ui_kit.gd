@@ -314,9 +314,17 @@ static func page(parent: Control) -> VBoxContainer:
 	# garage), so the height only comes down for a clear difference, and never twice in a frame.
 	var kept := {"tall": 0.0, "frame": -1}
 	var fit := func() -> void:
+		if not is_instance_valid(column) or not is_instance_valid(holder) or not holder.is_inside_tree():
+			return  # the page was closed before a look again next frame
 		var tall := maxf(PAGE_SIZE.y, column.get_combined_minimum_size().y + 34.0)
 		var frame := Engine.get_process_frames()
 		if tall < kept["tall"] and (frame == kept["frame"] or kept["tall"] - tall < 60.0):
+			if frame == kept["frame"] and kept["tall"] - tall >= 60.0 and holder.is_inside_tree():
+				# Held only because it already changed this frame: look again next frame, or a
+				# moment's extra height (old rows not yet freed) would keep the page small.
+				var again: Callable = kept["fit"]
+				if not holder.get_tree().process_frame.is_connected(again):
+					holder.get_tree().process_frame.connect(again, CONNECT_ONE_SHOT)
 			tall = kept["tall"]
 		elif tall != kept["tall"]:
 			kept["tall"] = tall
@@ -325,6 +333,7 @@ static func page(parent: Control) -> VBoxContainer:
 		factor = maxf(factor, 0.55)
 		margin.scale = Vector2(factor, factor)
 		margin.size = holder.size / factor
+	kept["fit"] = fit
 	holder.resized.connect(fit)
 	column.minimum_size_changed.connect(func() -> void: fit.call_deferred())
 	fit.call_deferred()
