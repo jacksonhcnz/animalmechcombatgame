@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.50.1
+
+- Fixed guns that showed shots in the clip but wouldn't fire. When a gun reloaded with less ammo left than a full magazine, it still showed a full clip, then stopped firing when your real ammo ran out. A reload now loads only what you have left.
+
+Online play needs 0.50.1 on both sides.
+
 ## 0.50.0
 
 - **One inventory, yours everywhere.** Your guns, equipment, perks, scrap, extra mechs and mech upgrades are now kept on your own PC and come with you to every server you join. No more separate inventory for each server, and no more "Games you host" picker in the Inventory.

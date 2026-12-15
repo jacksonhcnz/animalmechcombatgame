@@ -31,6 +31,7 @@ func _run() -> void:
 	_rolls()
 	_names()
 	_triggers()
+	_last_magazine()
 	await _combat()
 	_career()
 	await _screens()
@@ -104,6 +105,30 @@ func _shots(weapon: WeaponState, seconds: float, tapped: bool) -> int:
 			weapon.consume(rules)
 			count += 1
 	return count
+
+
+## A reload near the end of the ammo loads only what is left, so the clip never shows shots the gun
+## can't fire.
+func _last_magazine() -> void:
+	var rules := Ruleset.load_id("standard")
+	var w := WeaponState.new("gun_l", {"id": "test", "magazine": 10, "ammo": 13, "fire_interval": 0.1, "reload_time": 1.0, "range": 100.0})
+	for i in 10:
+		w.consume(rules)
+		w.tick(0.2)
+	_check(w.reloading(), "an empty magazine reloads")
+	w.tick(1.5)
+	_check(w.loaded == 3 and w.ammo == 3, "with 3 shots left, it loads 3, not a full 10 (%d of %d)" % [w.loaded, w.ammo])
+	for i in 3:
+		_check(w.has_ammo(rules) and w.ready_to_fire(), "and each of them fires")
+		w.consume(rules)
+		w.tick(0.2)
+	_check(w.loaded == 0 and w.ammo == 0 and not w.has_ammo(rules), "then it's empty, and says so")
+	var free := Ruleset.load_id("arcade")
+	var endless := WeaponState.new("gun_l", {"id": "test", "magazine": 10, "ammo": 0, "fire_interval": 0.1, "reload_time": 1.0, "range": 100.0})
+	for i in 10:
+		endless.consume(free)
+	endless.tick(1.5)
+	_check(endless.loaded == 10, "without ammo limits a reload still fills the magazine")
 
 
 func _triggers() -> void:

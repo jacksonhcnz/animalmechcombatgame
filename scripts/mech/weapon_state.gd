@@ -16,6 +16,9 @@ var button_was_down: bool = false
 ## A weapon with a "magazine" fires that many shots, then reloads for "reload_time" seconds.
 ## `loaded` is what is left in it; `reload_left` the seconds until it is full again (0: not reloading).
 var loaded: int = 0
+## Whether the ammo runs out (the ruleset's ammo_limits, as the last shot found it): a reload then
+## loads only what is left.
+var ammo_limited: bool = true
 var reload_left: float = 0.0
 ## Generated guns (Guns): shots left in the burst being fired, how settled a steady gun is (0 to 1),
 ## and for a semi-automatic the wait while the button is held and a press not yet fired.
@@ -123,7 +126,9 @@ func tick(delta: float) -> void:
 	if reload_left > 0.0:
 		reload_left = maxf(0.0, reload_left - delta)
 		if reload_left <= 0.0:
-			loaded = magazine()
+			# Only what is left: a full magazine of shots that aren't there would show ammo the
+			# gun can't fire.
+			loaded = mini(magazine(), ammo) if ammo_limited else magazine()
 
 
 ## Whether the trigger fires the gun this frame, given the button: a burst finishes by itself, and
@@ -164,6 +169,7 @@ func consume(rules: Ruleset) -> void:
 		var shots := int(def["burst"])
 		burst_left = shots - 1 if burst_left <= 0 else burst_left - 1
 		cooldown *= BURST_SPEED if burst_left > 0 else shots - (shots - 1) * BURST_SPEED
+	ammo_limited = rules.ammo_limits
 	if rules.ammo_limits and not is_melee():
 		ammo = maxi(0, ammo - 1)
 	if magazine() > 0:
