@@ -85,7 +85,8 @@
 		"scrap": { "common": 5, "uncommon": 10, "rare": 25, "epic": 75, "legendary": 200 },
 		"reroll": { "common": 10, "uncommon": 20, "rare": 50, "epic": 120 },
 		"shop": { "stock": 4, "floor": "uncommon", "price_mult": 5 },
-		"bot_chance": { "easy": 0.25, "normal": 0.5, "hard": 0.8 }
+		"bot_chance": { "easy": 0.25, "normal": 0.5, "hard": 0.8 },
+		"mechs": { "notes": "Extra mechs bought with scrap (on top of one of each kind): the price of each, and the most extra mechs a pilot can own.", "price": 300, "most": 6 }
 	},
 	"paint": {
 		"notes": "Epic and legendary guns come in their own colours, whoever carries them: each epic in one of the `epic` schemes (picked by the gun), each legendary in its own. Tones as in a weapon's visual.",

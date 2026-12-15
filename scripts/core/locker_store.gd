@@ -12,7 +12,7 @@ extends RefCounted
 
 const BACKUP_DAYS := 14
 ## What a pilot can do in their locker.
-const ACTIONS: Array[String] = ["scrap", "favourite", "reroll", "buy"]
+const ACTIONS: Array[String] = ["scrap", "favourite", "reroll", "buy", "mech"]
 
 var path: String = ""
 var _data: Dictionary = {}
@@ -114,7 +114,31 @@ func _player(key_hash: String) -> Dictionary:
 	if not entry.get("shop") is Dictionary:
 		entry["shop"] = {}
 	entry["scrap"] = maxi(0, int(entry.get("scrap", 0)))
+	entry["mechs"] = clean_mechs(entry.get("mechs"))
 	return entry
+
+
+## Extra mechs bought, {kind: how many}, as they should be whatever was saved or sent.
+static func clean_mechs(raw: Variant) -> Dictionary:
+	var out := {}
+	if raw is Dictionary:
+		for kind: Variant in raw:
+			var n := int(raw[kind]) if raw[kind] is int or raw[kind] is float else 0
+			if GameData.ids("mechs").has(str(kind)) and n > 0:
+				out[str(kind)] = mini(n, int(table()["mechs"]["most"]))
+	return out
+
+
+## The price in scrap of one more mech.
+static func mech_price() -> int:
+	return int(table()["mechs"]["price"])
+
+
+static func mech_count(mechs: Dictionary) -> int:
+	var total := 0
+	for kind: Variant in mechs:
+		total += int(mechs[kind])
+	return total
 
 
 func guns(key_hash: String) -> Array:
@@ -136,7 +160,10 @@ func scrap(key_hash: String) -> int:
 
 ## Everything a pilot's game shows: their guns, their scrap and today's shop.
 func state(key_hash: String) -> Dictionary:
-	return {"guns": guns(key_hash).duplicate(true), "scrap": scrap(key_hash), "shop": shop(key_hash).duplicate(true)} if key_hash != "" else {"guns": [], "scrap": 0, "shop": []}
+	if key_hash == "":
+		return {"guns": [], "scrap": 0, "shop": [], "mechs": {}}
+	var mechs: Dictionary = _player(key_hash)["mechs"] if _data["players"].has(key_hash) else {}
+	return {"guns": guns(key_hash).duplicate(true), "scrap": scrap(key_hash), "shop": shop(key_hash).duplicate(true), "mechs": mechs.duplicate()}
 
 
 # ------------------------------------------------------------------ loot
@@ -223,6 +250,17 @@ func act(key_hash: String, action: String, uid: String, extra: String = "") -> D
 		return {"ok": false, "text": "Your key has no locker here."}
 	var entry := _player(key_hash)
 	var list: Array = entry["guns"]
+	if action == "mech":
+		var kind := extra
+		if not GameData.ids("mechs").has(kind):
+			return {"ok": false, "text": "There's no such mech."}
+		if mech_count(entry["mechs"]) >= int(table()["mechs"]["most"]):
+			return {"ok": false, "text": "Your hangar is full: %d extra mechs is the most." % int(table()["mechs"]["most"])}
+		if int(entry["scrap"]) < mech_price():
+			return {"ok": false, "text": "Not enough scrap: a mech costs %d." % mech_price()}
+		entry["scrap"] = int(entry["scrap"]) - mech_price()
+		entry["mechs"][kind] = int(entry["mechs"].get(kind, 0)) + 1
+		return {"ok": true, "text": "Bought another %s. Find it in Manage mechs." % str(GameData.get_entry("mechs", kind).get("name", kind))}
 	if action == "buy":
 		for g: Dictionary in shop(key_hash):
 			if str(g["uid"]) != uid:
@@ -274,6 +312,9 @@ func migrate(key_hash: String, old_hashes: Array) -> bool:
 		var to := _player(key_hash)
 		(to["guns"] as Array).append_array(from["guns"])
 		to["scrap"] = int(to["scrap"]) + int(from["scrap"])
+		for kind: String in from["mechs"]:
+			to["mechs"][kind] = int(to["mechs"].get(kind, 0)) + int(from["mechs"][kind])
+		to["mechs"] = clean_mechs(to["mechs"])
 		if not to.has("name"):
 			to["name"] = from.get("name", "")
 		_data["players"].erase(old_hash)

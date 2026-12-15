@@ -46,7 +46,7 @@ func is_open() -> bool:
 func open(mech_id: String, _keep_loadout: bool = true) -> void:
 	if is_open():
 		return
-	_mech = mech_id
+	_mech = LoadoutStore.selected(mech_id)
 	_slot = 0
 	_ready_sent = false
 	_build()
@@ -112,7 +112,7 @@ func open_locker() -> void:
 	if is_instance_valid(_locker):
 		return
 	_locker = LockerView.open(get_tree().root, session)
-	_locker.mech_id = _mech
+	_locker.mech_id = LoadoutStore.kind_of(_mech)
 	_locker.render()
 	_locker.closed.connect(func() -> void:
 		if is_open():
@@ -137,15 +137,24 @@ func _build() -> void:
 	if session != null and session.team_choice:
 		_build_teams()
 	_body.add_child(UiKit.mono("Mech", UiKit.DIM, 10))
-	var mech_row := UiKit.hbox(_body, 8)
-	for id in GameData.ids("mechs"):
+	# Every mech in the hangar, three to a row (more than three when some were bought).
+	var mech_row := GridContainer.new()
+	mech_row.columns = 3
+	mech_row.add_theme_constant_override("h_separation", 8)
+	mech_row.add_theme_constant_override("v_separation", 8)
+	_body.add_child(mech_row)
+	for id in LoadoutStore.owned():
 		var load := LoadoutStore.active_loadout(id)
 		var summary := "%s  /  %s" % [_gun_name(load, "primary"), _gun_name(load, "secondary")]
 		if load["primary"] == load["secondary"] and Loadout.is_two_slot(load["primary"]):
 			summary = _weapon_name(load["primary"])
 		var gear := "%s  /  %s" % [_gear_name(load, "equipment"), _gear_name(load, "perk")]
-		var text := "%s\n%s\n%s" % [UiKit.mech_name(id), summary, gear]
+		var mech_title := LoadoutStore.name_of(id)
+		if LoadoutStore.named(id):
+			mech_title += "  (%s)" % UiKit.mech_name(LoadoutStore.kind_of(id))
+		var text := "%s\n%s\n%s" % [mech_title, summary, gear]
 		var button := UiKit.primary_button(text, _pick_mech.bind(id)) if id == _mech else UiKit.outline_button(text, _pick_mech.bind(id))
+		button.name = "Mech_" + id.replace("#", "_")
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mech_row.add_child(button)
 	if session == null or not session.loot:
@@ -178,12 +187,15 @@ func _pick_mech(id: String) -> void:
 	if id == _mech:
 		return
 	_mech = id
+	LoadoutStore.select(id)
+	if is_instance_valid(_locker):
+		_locker.mech_id = LoadoutStore.kind_of(id)
 	_send()
 	_build()
 
 
 func _send() -> void:
-	chosen.emit(_mech, LoadoutStore.active_loadout(_mech).duplicate(true))
+	chosen.emit(LoadoutStore.kind_of(_mech), LoadoutStore.choice_for(_mech))
 
 
 ## The loadout picked, or -1 if none is yet.

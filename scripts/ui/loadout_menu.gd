@@ -15,6 +15,10 @@ var _weight_bar_holder: VBoxContainer
 var _save_button: Button
 var _save_note: Label
 var _paint: PaintPanel
+var _painting: bool = false
+var _renaming: bool = false
+var _preview: MechPreview
+var _card_buttons: Dictionary = {}
 ## Under each weapon picker: the weapon's level and XP, and its Upgrades button.
 var _xp_holders: Dictionary = {}
 ## The "back up your key" reminder is shown once a run.
@@ -35,10 +39,6 @@ func _ready() -> void:
 	var title := UiKit.heading("Build your advantage.", 50)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title)
-	var upgrades := UiKit.outline_button("Weapon upgrades", func() -> void: _open_upgrades(_chosen()["primary"]))
-	upgrades.name = "WeaponUpgradesButton"
-	upgrades.custom_minimum_size = Vector2(190, 40)
-	upgrades.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var locker := UiKit.outline_button("Gun locker", func() -> void:
 		LaunchConfig.mech_id = _mech_id()
 		LockerView.open(get_tree().root).closed.connect(_refresh))
@@ -47,7 +47,6 @@ func _ready() -> void:
 	locker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(locker)
 	title_row.add_theme_constant_override("separation", 12)
-	title_row.add_child(upgrades)
 
 	var body := UiKit.hbox(column, 18)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -87,52 +86,170 @@ func _go_back() -> void:
 		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
-func _mech_id() -> String:
+## The hangar key of the mech being looked at ("lion", or "lion#2" for a second one).
+func _key() -> String:
 	return str(_mech_pick.get_item_metadata(_mech_pick.selected))
 
 
+## Its kind ("lion").
+func _mech_id() -> String:
+	return LoadoutStore.kind_of(_key())
+
+
+## Your mech, down the left: pick one from the hangar, see it, name it, paint it.
 func _build_side(parent: Control) -> void:
-	var panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 20)
-	panel.custom_minimum_size = Vector2(260, 0)
+	var panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 18)
+	panel.name = "MechPanel"
+	panel.custom_minimum_size = Vector2(320, 0)
 	parent.add_child(panel)
-	var box := UiKit.vbox(panel, 10)
+	var box := UiKit.vbox(panel, 6)
 	box.add_child(UiKit.mono("1. Select mech"))
 	_mech_pick = OptionButton.new()
-	for id in GameData.ids("mechs"):
-		_mech_pick.add_item(UiKit.mech_name(id))
-		_mech_pick.set_item_metadata(_mech_pick.item_count - 1, id)
-	_mech_pick.select(maxi(0, GameData.ids("mechs").find(LaunchConfig.mech_id)))
+	_mech_pick.name = "MechPick"
+	_mech_pick.clip_text = true
 	UiKit.style_input(_mech_pick)
 	_mech_pick.item_selected.connect(func(_i: int) -> void:
+		LoadoutStore.select(_key())
 		LaunchConfig.mech_id = _mech_id()
-		_paint.set_mech(_mech_id())
+		_painting = false
+		_renaming = false
 		_refresh())
 	box.add_child(_mech_pick)
+	_fill_mech_pick(LoadoutStore.selected(LaunchConfig.mech_id))
+	var buy := UiKit.link_button("Buy another mech", UiKit.LIME, func() -> void:
+		LockerView.open(get_tree().root, null, true).closed.connect(func() -> void:
+			_fill_mech_pick(_key())
+			_refresh()), true)
+	buy.name = "BuyMech"
+	buy.tooltip_text = "More mechs cost scrap: each has its own name, loadout and paint"
+	box.add_child(buy)
 	UiKit.rule(box)
+	box.add_child(UiKit.mono("Your mech", UiKit.DIM, 11))
 	_side = UiKit.vbox(box, 6)
-	UiKit.rule(box)
-	box.add_child(UiKit.mono("Paint", UiKit.DIM, 10))
-	var note := UiKit.label("Your colours for this mech, everywhere it plays. Teams aren't painted: teammates are marked over their mechs.", 13, UiKit.DIM)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(note)
-	_paint = PaintPanel.new(_mech_id(), true)
-	_paint.name = "PaintPanel"
-	box.add_child(_paint)
+	_side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var change := UiKit.primary_button("Change loadout", func() -> void:
+		_painting = false
+		_refresh()
+		(_pickers["primary"] as OptionButton).grab_focus()
+		(_pickers["primary"] as OptionButton).show_popup())
+	change.name = "ChangeLoadout"
+	box.add_child(change)
+	var row := UiKit.hbox(box, 8)
+	var upgrades := UiKit.outline_button("Weapon upgrades", func() -> void: _open_upgrades(_chosen()["primary"]))
+	upgrades.name = "WeaponUpgradesButton"
+	upgrades.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(upgrades)
+	var paint := UiKit.outline_button("Paint", func() -> void:
+		_painting = not _painting
+		_refresh())
+	paint.name = "OpenPaint"
+	paint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(paint)
+	_card_buttons["paint"] = paint
+
+
+## Lists the hangar in the mech picker, with `key` picked.
+func _fill_mech_pick(key: String) -> void:
+	_mech_pick.clear()
+	for owned in LoadoutStore.owned():
+		var label := LoadoutStore.name_of(owned)
+		if LoadoutStore.named(owned):
+			label += "  /  " + UiKit.mech_name(LoadoutStore.kind_of(owned))
+		_mech_pick.add_item(label)
+		_mech_pick.set_item_metadata(_mech_pick.item_count - 1, owned)
+		if owned == key:
+			_mech_pick.select(_mech_pick.item_count - 1)
 
 
 func _refresh() -> void:
+	var key := _key()
 	var mech_id := _mech_id()
 	var mech_def := GameData.get_entry("mechs", mech_id)
-
+	var load := LoadoutStore.active_loadout(key)
 	for child in _side.get_children():
-		child.get_parent().remove_child(child)
+		_side.remove_child(child)
 		child.queue_free()
-	_side.add_child(UiKit.heading(UiKit.mech_name(mech_id), 30))
-	_side.add_child(UiKit.mono("Carrying capacity", UiKit.DIM, 10))
-	_side.add_child(UiKit.heading("%.0f" % Points.carry_capacity(mech_def), 64))
-
+	# The name, or a box to type a new one in.
+	var name_row := UiKit.hbox(_side, 8)
+	if _renaming:
+		var edit := LineEdit.new()
+		edit.name = "MechName"
+		edit.text = LoadoutStore.name_of(key)
+		edit.max_length = LoadoutStore.NAME_LENGTH
+		edit.placeholder_text = UiKit.mech_name(mech_id)
+		edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiKit.style_input(edit)
+		var done := func(_text: String = "") -> void:
+			if not _renaming:
+				return
+			_renaming = false
+			LoadoutStore.rename(key, edit.text)
+			_fill_mech_pick(key)
+			_refresh.call_deferred()
+		edit.text_submitted.connect(done)
+		edit.focus_exited.connect(done)
+		name_row.add_child(edit)
+		edit.call_deferred("grab_focus")
+		edit.call_deferred("select_all")
+	else:
+		var title := UiKit.heading(LoadoutStore.name_of(key), 26)
+		title.name = "MechTitle"
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title.clip_text = true
+		title.custom_minimum_size = Vector2(80, 0)
+		name_row.add_child(title)
+		var rename := UiKit.link_button("Rename", UiKit.LIME, func() -> void:
+			_renaming = true
+			_refresh(), true)
+		rename.name = "RenameMech"
+		rename.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		name_row.add_child(rename)
+	if LoadoutStore.named(key) or key != mech_id:
+		_side.add_child(UiKit.label("%s Mk I" % UiKit.mech_name(mech_id), 13, UiKit.DIM))
+	_preview = MechPreview.new()
+	_preview.name = "MechPreview"
+	_preview.distance = 1.45 if mech_id == "pterodactyl" else 1.1  # the panel is narrow: room for a flyer's wings
+	_preview.custom_minimum_size = Vector2(0, 150)
+	_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_side.add_child(_preview)
+	_preview.show_mech(mech_id, load, LoadoutStore.paint(key), {"guns": LockerProgress.fitted(load)})
+	(_card_buttons["paint"] as Button).text = "Done painting" if _painting else "Paint"
+	if _painting:
+		var note := UiKit.label("Your colours for this mech, everywhere it plays. Teams aren't painted: teammates are marked over their mechs.", 13, UiKit.DIM)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.custom_minimum_size = Vector2(200, 0)
+		_side.add_child(note)
+		_paint = PaintPanel.new(key, true)
+		_paint.name = "PaintPanel"
+		_paint.changed.connect(func(scheme: String) -> void:
+			_preview.show_mech(mech_id, LoadoutStore.active_loadout(key), scheme, {"guns": LockerProgress.fitted(LoadoutStore.active_loadout(key))}))
+		_side.add_child(_paint)
+	else:
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 8)
+		_side.add_child(grid)
+		var fitted := LockerProgress.fitted(load)
+		for slot in Loadout.SLOTS:
+			grid.add_child(UiKit.mono(slot.capitalize(), UiKit.DIM, 10))
+			var g: Dictionary = fitted.get(slot, {})
+			var item := UiKit.label(LockerProgress.gun_label(load, slot), 14, Guns.rarity_color(g) if not g.is_empty() else UiKit.TEXT)
+			item.name = "Fitted_" + slot
+			item.clip_text = true
+			item.custom_minimum_size = Vector2(120, 0)
+			item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			grid.add_child(item)
+		for mount: Dictionary in mech_def.get("mounts", []):
+			var weapon := GameData.get_entry("weapons", str(mount["weapon"]))
+			if str(weapon.get("slot", "")) not in ["primary", "secondary"]:
+				_side.add_child(UiKit.label("Built in: %s" % weapon.get("name", mount["weapon"]), 13, UiKit.DIM))
+				break
+		var weight := UiKit.label("Weight %d of %d" % [roundi(Loadout.weight(mech_def, load)), roundi(Points.carry_capacity(mech_def))], 13, UiKit.DIM)
+		weight.name = "WeightLine"
+		_side.add_child(weight)
 	_load_editor(0)
-	_footer_left.text = "%s / one loadout, used online and in practice" % UiKit.mech_name(mech_id)
+	_footer_left.text = "%s / one loadout, used online and in practice" % LoadoutStore.name_of(key)
 
 
 func _build_editor(parent: Control) -> void:
@@ -221,8 +338,8 @@ func _load_editor(index: int) -> void:
 	_editing_index = index
 	for s in Loadout.SLOTS:
 		_fill_picker(s)
-	var slot: Dictionary = LoadoutStore.slots(_mech_id())[index]
-	_editor_title.text = ("%s / Loadout" % UiKit.mech_name(_mech_id())).to_upper()
+	var slot: Dictionary = LoadoutStore.slots(_key())[index]
+	_editor_title.text = ("%s / Loadout" % LoadoutStore.name_of(_key())).to_upper()
 	for s in Loadout.SLOTS:
 		var pick: OptionButton = _pickers[s]
 		pick.select(maxi(0, Loadout.options(s, _mech_id()).find(slot["loadout"][s])))
@@ -340,7 +457,7 @@ func _remind_backup() -> void:
 
 
 func _on_save() -> void:
-	LoadoutStore.save_slot(_mech_id(), 0, "Loadout", _chosen())
+	LoadoutStore.save_slot(_key(), 0, "Loadout", _chosen())
 	_refresh()
 	_save_note.text = "Saved."
 

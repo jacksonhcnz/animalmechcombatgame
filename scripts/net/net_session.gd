@@ -550,6 +550,13 @@ func _apply_choice(slot: Slot, mech_id: String, loadout: Variant) -> void:
 	if slot == null or not can_choose() or not GameData.ids("mechs").has(mech_id):
 		return
 	slot.mech_id = mech_id
+	# A second mech of a kind can be painted its own way: its paint comes with the choice.
+	if loadout is Dictionary and loadout.get("paint") is String:
+		var scheme := PaintScheme.clean(str(loadout["paint"]))
+		if scheme == "":
+			slot.paints.erase(mech_id)
+		else:
+			slot.paints[mech_id] = scheme
 	_set_loadout(slot, loadout)
 	if (phase == Phase.WAITING or phase == Phase.COUNTDOWN) and slot.mech != null:
 		_spawn_mech(slot, _start_index(slot))
@@ -2240,7 +2247,7 @@ func hello_info() -> Dictionary:
 		"name": _pilot_name,
 		"mech": _mech_choice,
 		"loadout": _loadout_choice,
-		"paint": LoadoutStore.paint(_mech_choice),
+		"paint": LoadoutStore.paint_for(_mech_choice),
 		"paints": LoadoutStore.paints(),
 		"stats": StatsStore.mine(),
 		"password": LaunchConfig.join_password,

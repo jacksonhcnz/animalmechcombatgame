@@ -315,7 +315,7 @@ func _add_manage_mechs(box: VBoxContainer) -> void:
 	top.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	UiKit.rule(top)
 	top.add_child(UiKit.label("Your mechs", 18))
-	top.add_child(_wrapped("One loadout and paint scheme per mech, used online and on the test range."))
+	top.add_child(_wrapped("One loadout and paint scheme per mech, used online and on the test range. Buy more mechs with scrap."))
 	var tiles := UiKit.hbox(top, 8)
 	tiles.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for id in GameData.ids("mechs"):
@@ -325,7 +325,10 @@ func _add_manage_mechs(box: VBoxContainer) -> void:
 		tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		tiles.add_child(tile)
 		var lines := UiKit.vbox(tile, 2)
-		lines.add_child(UiKit.label(UiKit.mech_name(id), 15))
+		var title := UiKit.label(LoadoutStore.name_of(LoadoutStore.selected(id)), 15)
+		title.clip_text = true
+		title.custom_minimum_size = Vector2(60, 0)
+		lines.add_child(title)
 		for slot in Loadout.SLOTS:
 			var item := UiKit.label(LockerProgress.gun_label(load, slot), 11, UiKit.DIM)
 			item.clip_text = true

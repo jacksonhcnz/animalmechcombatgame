@@ -44,6 +44,7 @@ func _clear() -> void:
 	LockerProgress.path = DIR + "/locker_progress.json"
 	LockerProgress.reset()
 	LoadoutStore.path = DIR + "/loadouts.json"
+	LoadoutStore.paint_path = DIR + "/paint.json"
 	LoadoutStore.reset()
 	StatsStore.path = DIR + "/stats.json"
 	StatsStore.reset()
@@ -60,6 +61,7 @@ func _run() -> void:
 	await _hosted()
 	await _screens()
 	await _online()
+	_hangar()
 	print("loot_test: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -173,6 +175,47 @@ func _store() -> void:
 	torn.store_string("{\"players\": {")
 	torn.close()
 	_check(LockerStore.new(DIR + "/torn.json").player_count() == 0 and FileAccess.file_exists(DIR + "/torn.json.bad"), "an unreadable file is kept to one side")
+
+
+## More mechs bought with scrap: each has its own name, loadout and paint, and asking by kind
+## gives the one picked.
+func _hangar() -> void:
+	_clear()
+	var me := PlayerKey.my_hash()
+	var store := LockerStore.shared()
+	_check(LoadoutStore.owned() == ["lion", "pterodactyl", "velociraptor"] or LoadoutStore.owned().size() == 3, "one of each mech to start with")
+	var poor := store.act(me, "mech", "", "lion")
+	_check(not poor["ok"], "a mech costs scrap")
+	store._player(me)["scrap"] = LockerStore.mech_price() * 2 + 5
+	var bought := store.act(me, "mech", "", "lion")
+	_check(bought["ok"] and store.scrap(me) == LockerStore.mech_price() + 5, "buying a mech takes its price: %s" % bought)
+	_check(not store.act(me, "mech", "", "dragon")["ok"], "only real mechs can be bought")
+	_check(LockerProgress.extra_mechs("lion") == 1, "the hangar counts the mech bought")
+	_check(LoadoutStore.owned().has("lion#2"), "the second lion is in the hangar: %s" % [LoadoutStore.owned()])
+	_check(LoadoutStore.name_of("lion#2") == "Lion 2", "a bought mech is named after its kind")
+	var first := Loadout.complete({})
+	var second := Loadout.complete({})
+	var options := Loadout.options("primary", "lion")
+	second["primary"] = options[options.size() - 1]
+	LoadoutStore.save_slot("lion", 0, "Loadout", first)
+	LoadoutStore.select("lion#2")
+	LoadoutStore.save_slot("lion#2", 0, "Loadout", second)
+	LoadoutStore.set_paint("lion#2", "#d8443a,#2b2f33,#f2f2ee")
+	_check(LoadoutStore.selected("lion") == "lion#2", "picking the second lion makes it the lion that goes out")
+	_check(LoadoutStore.active_loadout("lion")["primary"] == second["primary"], "asking by kind gives the picked lion's loadout")
+	_check(second["primary"] != first["primary"], "the two lions were given different guns")
+	_check(LoadoutStore.paint_for("lion") != "" and LoadoutStore.paint("lion") == "", "each lion has its own paint")
+	_check(str(LoadoutStore.choice_for("lion").get("paint", "")) == LoadoutStore.paint("lion#2"), "the picked mech's paint goes with it to a match")
+	LoadoutStore.rename("lion#2", "  Big Red  ")
+	_check(LoadoutStore.name_of("lion#2") == "Big Red" and LoadoutStore.named("lion#2"), "mechs can be named")
+	LoadoutStore.reset()
+	_check(LoadoutStore.name_of("lion#2") == "Big Red" and LoadoutStore.selected("lion") == "lion#2", "names and the mech picked are saved")
+	LoadoutStore.select("lion")
+	_check(LoadoutStore.active_loadout("lion")["primary"] == first["primary"], "back to the first lion")
+	store._player(me)["scrap"] = 99999
+	for i in 10:
+		store.act(me, "mech", "", "pterodactyl")
+	_check(LockerStore.mech_count(store.state(me)["mechs"]) == int(LockerStore.table()["mechs"]["most"]), "the hangar has a limit")
 
 
 func _loadouts() -> void:

@@ -32,7 +32,7 @@ func rebuild() -> void:
 	if mech_id == "":
 		return
 	var scheme := LoadoutStore.paint(mech_id)
-	var shown := PaintScheme.shown(mech_id, scheme)
+	var shown := PaintScheme.shown(LoadoutStore.kind_of(mech_id), scheme)
 	for tone in PaintScheme.TONES:
 		add_child(UiKit.mono(str(PaintScheme.NAMES[tone]), UiKit.DIM, 10))
 		var row := HFlowContainer.new()
@@ -76,7 +76,7 @@ func rebuild() -> void:
 func _pick(tone: String, hex: String, redraw: bool = true) -> void:
 	var colours := PaintScheme.parse(LoadoutStore.paint(mech_id))
 	# Painting one colour fixes the other two where they are, so they don't jump.
-	var shown := PaintScheme.shown(mech_id, LoadoutStore.paint(mech_id))
+	var shown := PaintScheme.shown(LoadoutStore.kind_of(mech_id), LoadoutStore.paint(mech_id))
 	for other in PaintScheme.TONES:
 		if colours[other] == "":
 			colours[other] = shown[other]

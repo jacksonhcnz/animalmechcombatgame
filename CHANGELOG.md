@@ -2,6 +2,16 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.47.0
+
+- Manage mechs has a new mech card on the left, like the one in story mode: your mech, its name, a picture of it, what it carries and its weight, with Change loadout, Weapon upgrades and Paint buttons. Pick which mech to work on from the list at the top.
+- Name your mechs: press Rename on the card. The name shows on the main menu, between rounds and in Manage mechs.
+- Buy more mechs with scrap. The gun locker has a new Mechs tab: another Lion, Pterodactyl or Velociraptor costs 300 scrap, and you can own up to 6 extra. Each one has its own name, loadout and paint, so you can keep two Lions set up for different jobs.
+- Between rounds you can pick any mech you own. The one you pick last of each kind is the one you start with next time.
+- Scrap from a server can only be spent while you're playing there. Scrap from games you host can be spent from the main menu.
+
+Online play needs 0.47.0 on both sides.
+
 ## 0.46.2
 
 - Manage mechs no longer zooms in and out when you switch between mechs. Menus also settle at the right size after their contents change.

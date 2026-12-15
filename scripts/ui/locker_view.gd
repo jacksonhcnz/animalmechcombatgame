@@ -3,7 +3,8 @@ extends CanvasLayer
 ## The online gun locker, over whatever is on screen: the guns you've found on a server (or in games
 ## hosted here), how each compares with what you carry, and what your scrap buys (a swapped part, or a
 ## gun from the day's shop). A joined server's locker can only be changed while you're on it, so from
-## the menus its guns can be looked at and fitted but not scrapped.
+## the menus its guns can be looked at and fitted but not scrapped. The Mechs tab buys more mechs
+## for the hangar (LoadoutStore), each with its own name, loadout and paint.
 
 signal closed
 
@@ -17,6 +18,8 @@ var mech_id: String = ""
 var source: String = ""
 var selected: String = ""
 var shop_open: bool = false
+## The Mechs tab: more mechs for the hangar, bought with scrap.
+var mechs_open: bool = false
 
 var _type: String = ""
 var _note_text: String = ""
@@ -28,9 +31,10 @@ var _detail: VBoxContainer
 var _sure: String = ""
 
 
-static func open(parent: Node, in_match: NetSession = null) -> LockerView:
+static func open(parent: Node, in_match: NetSession = null, on_mechs: bool = false) -> LockerView:
 	var view := LockerView.new()
 	view.session = in_match
+	view.mechs_open = on_mechs
 	parent.add_child(view)
 	return view
 
@@ -119,6 +123,9 @@ func render() -> void:
 	for child in _grid.get_children():
 		_grid.remove_child(child)
 		child.queue_free()
+	if mechs_open:
+		_render_mechs(state)
+		return
 	var list := shown()
 	if not list.any(func(g: Dictionary) -> bool: return str(g["uid"]) == selected):
 		selected = str(list[0]["uid"]) if not list.is_empty() else ""
@@ -134,12 +141,21 @@ func _render_tabs() -> void:
 	for tab: Array in [["Your guns", false], ["Today's shop", true]]:
 		var go := func() -> void:
 			shop_open = tab[1]
+			mechs_open = false
 			_note_text = ""
 			render.call_deferred()
-		var button := UiKit.primary_button(tab[0], go) if shop_open == bool(tab[1]) else UiKit.outline_button(tab[0], go)
+		var button := UiKit.primary_button(tab[0], go) if shop_open == bool(tab[1]) and not mechs_open else UiKit.outline_button(tab[0], go)
 		button.name = "ShopTab" if tab[1] else "GunsTab"
 		button.custom_minimum_size = Vector2(150, 0)
 		_tabs.add_child(button)
+	var open_mechs := func() -> void:
+		mechs_open = true
+		_note_text = ""
+		render.call_deferred()
+	var mechs_tab := UiKit.primary_button("Mechs", open_mechs) if mechs_open else UiKit.outline_button("Mechs", open_mechs)
+	mechs_tab.name = "MechsTab"
+	mechs_tab.custom_minimum_size = Vector2(150, 0)
+	_tabs.add_child(mechs_tab)
 	var kind := OptionButton.new()
 	UiKit.style_input(kind)
 	kind.custom_minimum_size = Vector2(190, 40)
@@ -153,6 +169,7 @@ func _render_tabs() -> void:
 	kind.item_selected.connect(func(i: int) -> void:
 		_type = str(kind.get_item_metadata(i))
 		render.call_deferred())
+	kind.visible = not mechs_open
 	_tabs.add_child(kind)
 	if session == null:
 		var from := OptionButton.new()
@@ -408,6 +425,48 @@ func _odds() -> void:
 		_detail.add_child(UiKit.label("%s  %s%%" % [Guns.rarity(id)["name"], Guns._short(float(odds[id]))], 14, Color.html(str(Guns.rarity(id)["color"]))))
 
 
+## The Mechs tab: a card for each kind of mech, how many you have, and a Buy button.
+func _render_mechs(state: Dictionary) -> void:
+	var price := LockerStore.mech_price()
+	var most := int(LockerStore.table()["mechs"]["most"])
+	var bought: Dictionary = state.get("mechs", {})
+	var full := LockerStore.mech_count(bought) >= most
+	for kind in GameData.ids("mechs"):
+		var card := UiKit.panel(UiKit.INNER, UiKit.BORDER, 14)
+		card.name = "BuyMech_" + kind
+		card.custom_minimum_size = Vector2(200, 0)
+		var box := UiKit.vbox(card, 6)
+		box.add_child(UiKit.label(UiKit.mech_name(kind), 18))
+		var have := 1 + LockerProgress.extra_mechs(kind)
+		box.add_child(UiKit.label("In your hangar: %d" % have, 13, UiKit.DIM))
+		box.add_child(UiKit.label("%d scrap" % price, 14, UiKit.LIME))
+		var buy := UiKit.primary_button("Buy another", _act.bind("mech", "", kind))
+		buy.name = "Buy_" + kind
+		buy.disabled = not can_change() or full or int(state["scrap"]) < price
+		box.add_child(buy)
+		_grid.add_child(card)
+	for child in _detail.get_children():
+		_detail.remove_child(child)
+		child.queue_free()
+	_detail.add_child(UiKit.mono("More mechs", UiKit.DIM, 10))
+	var lines := [
+		"You start with one of each mech. Buy more with scrap and each one gets its own name, loadout and paint: two Lions set up for different jobs, say.",
+		"A mech costs %d scrap, and you can own up to %d extra. Find new ones in Manage mechs on the main menu." % [price, most],
+	]
+	if not can_change():
+		lines.append("This server's scrap can only be spent while you're playing there. Pick \"Games you host\" to spend the scrap from games you host.")
+	for line: String in lines:
+		var label := UiKit.label(line, 14, UiKit.DIM)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size = Vector2(300, 0)
+		_detail.add_child(label)
+	_note = UiKit.label(_note_text, 14, UiKit.LIME)
+	_note.name = "LockerNote"
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_note.custom_minimum_size = Vector2(300, 0)
+	_detail.add_child(_note)
+
+
 func _act(action: String, uid: String, extra: String = "") -> void:
 	if not can_change():
 		return
@@ -427,7 +486,7 @@ func _fit(g: Dictionary, slot: String) -> void:
 	_note_text = problem if problem != "" else ("The %s is on your mech." % Guns.gun_name(g) if Gear.is_gear(g) else "The %s is your %s gun." % [Guns.gun_name(g), slot])
 	if problem == "" and session != null:
 		if session.can_choose():
-			session.choose(mech_id, LoadoutStore.active_loadout(mech_id))
+			session.choose(mech_id, LoadoutStore.choice_for(mech_id))
 		else:
 			_note_text += " You'll have it next round."
 	render.call_deferred()

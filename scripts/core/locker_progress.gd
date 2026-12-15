@@ -32,14 +32,26 @@ static func _ensure() -> void:
 
 ## A locker as it should be, whatever was sent or saved.
 static func clean(raw: Variant) -> Dictionary:
-	var out := {"guns": [], "scrap": 0, "shop": []}
+	var out := {"guns": [], "scrap": 0, "shop": [], "mechs": {}}
 	if raw is Dictionary:
 		for key: String in ["guns", "shop"]:
 			if raw.get(key) is Array:
 				out[key] = (raw[key] as Array).filter(func(g: Variant) -> bool: return Guns.valid(g) and g.get("uid") is String)
 		if raw.get("scrap") is int or raw.get("scrap") is float:
 			out["scrap"] = maxi(0, int(raw["scrap"]))
+		out["mechs"] = LockerStore.clean_mechs(raw.get("mechs"))
 	return out
+
+
+## How many extra mechs of a kind the pilot has bought: the most in any one locker, so a mech
+## bought on one server is in the hangar everywhere.
+static func extra_mechs(kind: String) -> int:
+	var most := 0
+	for source in sources():
+		var mechs: Variant = state(source).get("mechs", {})
+		if mechs is Dictionary:
+			most = maxi(most, int(mechs.get(kind, 0)))
+	return most
 
 
 ## Remembers the locker a server sent.
@@ -79,7 +91,7 @@ static func state(source: String) -> Dictionary:
 	_ensure()
 	if source == THIS_DEVICE:
 		return LockerStore.shared().state(PlayerKey.my_hash())
-	return _data["servers"].get(source, {"guns": [], "scrap": 0, "shop": []})
+	return _data["servers"].get(source, {"guns": [], "scrap": 0, "shop": [], "mechs": {}})
 
 
 static func gun(source: String, uid: String) -> Dictionary:
