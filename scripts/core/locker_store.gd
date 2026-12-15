@@ -129,6 +129,16 @@ static func clean_mechs(raw: Variant) -> Dictionary:
 	return out
 
 
+## A number with commas: "10,000".
+static func thousands(amount: int) -> String:
+	var digits := str(absi(amount))
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.right(3) + out
+		digits = digits.left(digits.length() - 3)
+	return ("-" if amount < 0 else "") + digits + out
+
+
 ## The price in scrap of one more mech.
 static func mech_price() -> int:
 	return int(table()["mechs"]["price"])
@@ -257,7 +267,7 @@ func act(key_hash: String, action: String, uid: String, extra: String = "") -> D
 		if mech_count(entry["mechs"]) >= int(table()["mechs"]["most"]):
 			return {"ok": false, "text": "Your hangar is full: %d extra mechs is the most." % int(table()["mechs"]["most"])}
 		if int(entry["scrap"]) < mech_price():
-			return {"ok": false, "text": "Not enough scrap: a mech costs %d." % mech_price()}
+			return {"ok": false, "text": "Not enough scrap: a mech costs %s." % thousands(mech_price())}
 		entry["scrap"] = int(entry["scrap"]) - mech_price()
 		entry["mechs"][kind] = int(entry["mechs"].get(kind, 0)) + 1
 		return {"ok": true, "text": "Bought another %s. Find it in Manage mechs." % str(GameData.get_entry("mechs", kind).get("name", kind))}

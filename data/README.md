@@ -173,9 +173,9 @@ Both are weapons for the weapon slots (`slot` `primary`, `kind` `melee`, `"one_o
 
 `weapons/energy_shield.json` (`shield`) raises a shield that wraps the front of the mech like a hood, facing where the pilot aims, for up to `duration` seconds (5); a second press drops it early, and it recharges for `cooldown` seconds (8) from when it comes down. It is the front half of an egg-shaped shell centred on the front shoulders (about two thirds of the way up the body): it reaches `reach` metres past the nose, `side` metres out from each flank and from `over` metres above the top of the mech down to the ground, so from the side it curves from above the guns out past the nose and back under the chest, and from above it curves from one shoulder round the front to the other. Anything in front of the shoulders is covered: gunfire and beams stop on the shell, rockets and shells burst on it without hurting the mech behind, blasts in front spare the mech, and melee from in front (claws, jaws, blades) is stopped; from the sides behind the shoulders and from behind, everything gets through. An enemy touching the front of the shell is rammed (a melee hit of `bash_damage` on the nearest part and a shove of `bash_push` m/s away), once each time it goes up. If its mount is knocked out it drops. Computer pilots raise it when an enemy in sight is within 160 m.
 
-## Descriptions and the data tables
+## Descriptions
 
-Every weapon, equipment and perk has a `description` (a sentence or two). The Manage mechs page's **Data tables** button (left of Feedback) shows them in three tabs (Weapons, Equipment, Perks), worked out from the data each time (`scripts/ui/data_tables.gd`): for weapons the slot, damage (with pellets and splash), shots a second, shot speed, accuracy (a word and the spread), clip, clips at start, reload and range.
+Every weapon, equipment and perk has a `description` (a sentence or two).
 
 ## Weapon XP and upgrades
 

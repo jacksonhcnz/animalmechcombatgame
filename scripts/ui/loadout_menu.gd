@@ -19,6 +19,8 @@ var _painting: bool = false
 var _renaming: bool = false
 var _preview: MechPreview
 var _card_buttons: Dictionary = {}
+## The hangar key picked before, to go back to when "Buy new mech" is chosen in the list.
+var _shown_key: String = ""
 ## Under each weapon picker: the weapon's level and XP, and its Upgrades button.
 var _xp_holders: Dictionary = {}
 ## The "back up your key" reminder is shown once a run.
@@ -32,7 +34,7 @@ var embedded: bool = false
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var column := UiKit.page(self)
-	UiKit.header(column, true)
+	UiKit.header(column)
 	column.add_child(UiKit.link_button(_back_text(), UiKit.DIM, _go_back, true))
 	column.add_child(UiKit.mono("01 / Prepare"))
 	var title_row := UiKit.hbox(column, 0)
@@ -108,7 +110,12 @@ func _build_side(parent: Control) -> void:
 	_mech_pick.name = "MechPick"
 	_mech_pick.clip_text = true
 	UiKit.style_input(_mech_pick)
-	_mech_pick.item_selected.connect(func(_i: int) -> void:
+	_mech_pick.item_selected.connect(func(i: int) -> void:
+		if str(_mech_pick.get_item_metadata(i)) == "":
+			# The last line buys another mech: the list goes back to the one shown.
+			_fill_mech_pick(_shown_key)
+			_open_buy()
+			return
 		LoadoutStore.select(_key())
 		LaunchConfig.mech_id = _mech_id()
 		_painting = false
@@ -116,13 +123,6 @@ func _build_side(parent: Control) -> void:
 		_refresh())
 	box.add_child(_mech_pick)
 	_fill_mech_pick(LoadoutStore.selected(LaunchConfig.mech_id))
-	var buy := UiKit.link_button("Buy another mech", UiKit.LIME, func() -> void:
-		LockerView.open(get_tree().root, null, true).closed.connect(func() -> void:
-			_fill_mech_pick(_key())
-			_refresh()), true)
-	buy.name = "BuyMech"
-	buy.tooltip_text = "More mechs cost scrap: each has its own name, loadout and paint"
-	box.add_child(buy)
 	UiKit.rule(box)
 	box.add_child(UiKit.mono("Your mech", UiKit.DIM, 11))
 	_side = UiKit.vbox(box, 6)
@@ -148,8 +148,16 @@ func _build_side(parent: Control) -> void:
 	_card_buttons["paint"] = paint
 
 
-## Lists the hangar in the mech picker, with `key` picked.
+## The gun locker's Mechs tab, where more mechs are bought with scrap.
+func _open_buy() -> void:
+	LockerView.open(get_tree().root, null, true).closed.connect(func() -> void:
+		_fill_mech_pick(_key())
+		_refresh())
+
+
+## Lists the hangar in the mech picker, with `key` picked, and last a line to buy another.
 func _fill_mech_pick(key: String) -> void:
+	_shown_key = key
 	_mech_pick.clear()
 	for owned in LoadoutStore.owned():
 		var label := LoadoutStore.name_of(owned)
@@ -159,10 +167,14 @@ func _fill_mech_pick(key: String) -> void:
 		_mech_pick.set_item_metadata(_mech_pick.item_count - 1, owned)
 		if owned == key:
 			_mech_pick.select(_mech_pick.item_count - 1)
+	_mech_pick.add_separator()
+	_mech_pick.add_item("+ Buy new mech (%s scrap)" % LockerStore.thousands(LockerStore.mech_price()))
+	_mech_pick.set_item_metadata(_mech_pick.item_count - 1, "")
 
 
 func _refresh() -> void:
 	var key := _key()
+	_shown_key = key
 	var mech_id := _mech_id()
 	var mech_def := GameData.get_entry("mechs", mech_id)
 	var load := LoadoutStore.active_loadout(key)

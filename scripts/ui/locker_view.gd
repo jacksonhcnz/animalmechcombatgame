@@ -439,7 +439,7 @@ func _render_mechs(state: Dictionary) -> void:
 		box.add_child(UiKit.label(UiKit.mech_name(kind), 18))
 		var have := 1 + LockerProgress.extra_mechs(kind)
 		box.add_child(UiKit.label("In your hangar: %d" % have, 13, UiKit.DIM))
-		box.add_child(UiKit.label("%d scrap" % price, 14, UiKit.LIME))
+		box.add_child(UiKit.label("%s scrap" % LockerStore.thousands(price), 14, UiKit.LIME))
 		var buy := UiKit.primary_button("Buy another", _act.bind("mech", "", kind))
 		buy.name = "Buy_" + kind
 		buy.disabled = not can_change() or full or int(state["scrap"]) < price
@@ -451,7 +451,7 @@ func _render_mechs(state: Dictionary) -> void:
 	_detail.add_child(UiKit.mono("More mechs", UiKit.DIM, 10))
 	var lines := [
 		"You start with one of each mech. Buy more with scrap and each one gets its own name, loadout and paint: two Lions set up for different jobs, say.",
-		"A mech costs %d scrap, and you can own up to %d extra. Find new ones in Manage mechs on the main menu." % [price, most],
+		"A mech costs %s scrap, and you can own up to %d extra. Find new ones in Manage mechs on the main menu." % [LockerStore.thousands(price), most],
 	]
 	if not can_change():
 		lines.append("This server's scrap can only be spent while you're playing there. Pick \"Games you host\" to spend the scrap from games you host.")

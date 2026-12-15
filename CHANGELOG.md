@@ -2,6 +2,14 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.47.1
+
+- The Data tables button and screen are gone from Manage mechs.
+- The mech list in Manage mechs now ends with "Buy new mech", which opens the Mechs tab of the gun locker.
+- A new mech now costs 10,000 scrap (it was 300).
+
+Online play needs 0.47.1 on both sides.
+
 ## 0.47.0
 
 - Manage mechs has a new mech card on the left, like the one in story mode: your mech, its name, a picture of it, what it carries and its weight, with Change loadout, Weapon upgrades and Paint buttons. Pick which mech to work on from the list at the top.

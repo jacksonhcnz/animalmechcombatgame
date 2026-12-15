@@ -1,7 +1,7 @@
 extends SceneTree
 ## Weapon XP and upgrades, and the pilot's key: the upgrade data, the recovery code, the XP store
 ## and its backups, XP for kills and assists in a match, the server keeping upgrades to the levels
-## earned, and the Manage mechs, Options > Account, data tables and admin page parts. Run with:
+## earned, and the Manage mechs, Options > Account and admin page parts. Run with:
 ##   godot --headless --path . --script tests/weapon_xp_test.gd
 
 const DIR := "user://weapon_xp_test"
@@ -85,8 +85,6 @@ func _data() -> void:
 	_check(WeaponUpgrades.clamp_picks("autocannon", [7, "x"]) == [-1, -1, -1, -1, -1], "nonsense picks are dropped")
 	_check(WeaponUpgrades.describe("autocannon", WeaponUpgrades.tree("autocannon")[0][0]) == "Clip 40 → 50", "an upgrade in words: %s" % WeaponUpgrades.describe("autocannon", WeaponUpgrades.tree("autocannon")[0][0]))
 	_check(WeaponUpgrades.describe("autocannon", WeaponUpgrades.tree("autocannon")[0][1]) == "Reload 2.5 s → 2 s", "reload in words")
-	var rows := DataTables.upgrade_rows()
-	_check(rows.size() == 135 and rows[0].size() == DataTables.UPGRADE_COLUMNS.size(), "the data tables' Upgrades tab: a row for each weapon level (%d)" % rows.size())
 
 
 func _key() -> void:
