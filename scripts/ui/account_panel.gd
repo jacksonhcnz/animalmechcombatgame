@@ -1,14 +1,15 @@
 class_name AccountPanel
 extends VBoxContainer
 ## Options > Account: the pilot's multiplayer inventory, kept on this PC. Save it to a file to keep
-## it safe or take it to another computer, and load one back. These act at once (there is nothing to
-## Apply).
+## it safe or take it to another computer, and load one back. Below, the story-mode careers, each of
+## which can be retired (deleted). These act at once (there is nothing to Apply).
 
 const FILE_PREFIX := "AnimalMech-inventory"
 
 var _status: Label
 var _backup_label: Label
 var _summary: Label
+var _careers: VBoxContainer
 var _confirm: ConfirmationDialog
 var _file_dialog: FileDialog
 
@@ -27,6 +28,11 @@ func _ready() -> void:
 		_row("Load inventory", "Loading a file isn't possible in a web browser yet. Use the game on a computer.", UiKit.label("", UiKit.SMALL_SIZE))
 	else:
 		_row("Load inventory", "Replaces the inventory on this PC with one from a file.", _button("Load from file", _open_file, "LoadInventory"))
+
+	_careers = VBoxContainer.new()
+	_careers.name = "Careers"
+	_careers.add_theme_constant_override("separation", 0)
+	add_child(_careers)
 
 	UiKit.rule(self)
 	_backup_label = UiKit.label("", UiKit.SMALL_SIZE, UiKit.DIM)
@@ -57,9 +63,9 @@ func _button(text: String, action: Callable, node_name: String) -> Button:
 	return b
 
 
-func _row(title: String, desc: String, control: Control) -> void:
-	UiKit.rule(self)
-	var row := UiKit.hbox(self, 12)
+func _row(title: String, desc: String, control: Control, parent: Control = self) -> void:
+	UiKit.rule(parent)
+	var row := UiKit.hbox(parent, 12)
 	row.custom_minimum_size = Vector2(0, 60)
 	var text := UiKit.vbox(row, 2)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -79,7 +85,30 @@ func _refresh() -> void:
 	for kind: Variant in state["mechs"]:
 		mechs += int(state["mechs"][kind])
 	_summary.text = "%d guns and items, %s scrap, %d extra mechs" % [(state["guns"] as Array).size(), LockerStore.thousands(int(state["scrap"])), mechs]
+	_render_careers()
 	_backup_label.text = "Saved to a file." if PlayerKey.backed_up() else "Not saved to a file yet: save it so you can't lose your inventory."
+
+
+## One row per story-mode pilot, each with a Retire button that deletes that career after asking.
+func _render_careers() -> void:
+	for c in _careers.get_children():
+		_careers.remove_child(c)
+		c.queue_free()
+	var n := 0
+	for file in Career.pilot_paths():
+		var summary := Career.pilot_summary(file)
+		if summary.is_empty():
+			continue
+		var who := "%s  /  %s" % [summary["pilot"], summary["team"]] if str(summary["team"]) != "" else str(summary["pilot"])
+		var button := _button("Retire", func() -> void:
+			_ask("Retire %s?\n\nThis deletes the story-mode career for good: team, credits, mech and progress. Your multiplayer inventory isn't touched." % summary["pilot"], func() -> void:
+				Career.retire_pilot(file)
+				_status.text = "%s has retired. Their career is deleted." % summary["pilot"]
+				_refresh()), "Retire_%d" % n)
+		_row("Story career: " + who, "Retire to delete this career for good and free the seat for a new pilot.", button, _careers)
+		n += 1
+	if n == 0:
+		_row("Story careers", "No story-mode careers saved on this PC.", UiKit.label("", UiKit.SMALL_SIZE), _careers)
 
 
 func _save_file() -> void:

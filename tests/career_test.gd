@@ -1305,13 +1305,33 @@ func _hub() -> void:
 	await process_frame
 	await process_frame
 	_check((hub.find_child("UpgradeLine", true, false) as Label).text == "Upgrades: Armour 1", "the garage lists the mech's upgrades")
-	var retire := hub.find_child("Retire", true, false) as Button
+	_check(hub.find_child("Retire", true, false) == null, "retiring lives in Options, not the hub")
+	# Options lists the careers in the pilots' folder: give this one a folder of its own.
+	var keep_dir := Career.pilot_dir
+	var keep_path := Career.path
+	var folder := "user://career_test/retire"
+	DirAccess.make_dir_recursive_absolute(folder)
+	for f in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(f))
+	Career.pilot_dir = folder
+	Career.path = folder.path_join("career.json")
+	Career.save()
+	var account := AccountPanel.new()
+	root.add_child(account)
+	await process_frame
+	var retire := account.find_child("Retire_0", true, false) as Button
+	_check(retire != null and "Story career" in _texts(account), "Options > Account lists the story career with a Retire button")
 	retire.pressed.emit()
-	_check(Career.has_career(), "retiring asks twice")
-	(hub.find_child("Retire", true, false) as Button).pressed.emit()
+	_check(Career.has_career(), "retiring asks first")
+	(account.find_child("AccountConfirm", true, false) as ConfirmationDialog).confirmed.emit()
+	await process_frame
+	hub.render()
 	await process_frame
 	await process_frame
-	_check(not Career.has_career() and hub.find_child("Choose_lion", true, false) != null, "and then starts over")
+	_check(not Career.has_career() and not FileAccess.file_exists(folder.path_join("career.json")) and hub.find_child("Choose_lion", true, false) != null, "and then the hub starts over")
+	account.queue_free()
+	Career.pilot_dir = keep_dir
+	Career.path = keep_path
 	hub.queue_free()
 	await process_frame
 
@@ -1384,3 +1404,10 @@ func _pilots() -> void:
 	menu.queue_free()
 	await process_frame
 	Career.pilot_dir = keep_dir
+
+
+func _texts(node: Node) -> String:
+	var out := ""
+	for l in node.find_children("*", "Label", true, false):
+		out += (l as Label).text + "\n"
+	return out

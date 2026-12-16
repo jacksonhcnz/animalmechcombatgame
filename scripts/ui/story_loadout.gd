@@ -548,10 +548,14 @@ class Card:
 		if _scrappable:
 			var uid := str(gun["uid"])
 			var sure := _page.scrap_sure == uid
-			var scrap := UiKit.link_button("Sure? Click again" if sure else "Scrap for %d" % LockerStore.scrap_value(gun), UiKit.LIME if sure else UiKit.DIM, func() -> void: _page.scrap(uid))
+			# A button in the card's bottom-right corner; the first press asks, the second scraps.
+			var label := "Sure? Click again" if sure else "Scrap for %d" % LockerStore.scrap_value(gun)
+			var press := func() -> void: _page.scrap(uid)
+			var scrap := UiKit.primary_button(label, press) if sure else UiKit.outline_button(label, press)
 			scrap.name = "Scrap"
 			scrap.add_theme_font_size_override("font_size", UiKit.SMALL_SIZE)
-			scrap.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			scrap.custom_minimum_size = Vector2(0, 34)
+			scrap.size_flags_horizontal = Control.SIZE_SHRINK_END
 			box.add_child(scrap)
 		tooltip_text = tip
 

@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.54.9
+
+- Retiring a story-mode career has moved to Options > Account. Each saved story pilot has its own Retire button, and the game asks before deleting anything. Your multiplayer inventory isn't touched.
+- Cards in the Manage mechs inventory have a Scrap button in their bottom-right corner. Press it once and it asks "Sure? Click again"; press again to scrap.
+
+Online play needs 0.54.9 on both sides.
+
 ## 0.54.8
 
 - The menus use far fewer text sizes: seven in all. Titles come in three sizes, ordinary text in three, and the small capital captions in one, the same on every screen.

@@ -12,7 +12,6 @@ var _subtitle: Label
 ## Leaves story mode. Hidden on the loadout, shop, repairs, upgrades and paint screens, which go back to the garage.
 var _main_menu: Button
 var _picked: String = ""
-var _retire_armed: bool = false
 var _loadout_open: bool = false
 var _shop_open: bool = false
 var _repairs_open: bool = false
@@ -189,14 +188,6 @@ func _render_hub() -> void:
 		_next_match(middle, Career.next_fixture())
 	_teammates_panel(middle, Career.teammates(), true)
 	_league_table(row)
-
-	var footer := UiKit.hbox(_body, 0)
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer.add_child(fill)
-	var retire := UiKit.link_button("Retire (delete this career)", UiKit.DIM, _press_retire, true)
-	retire.name = "Retire"
-	footer.add_child(retire)
 
 
 func _last_result(parent: Control, last: Dictionary) -> void:
@@ -1288,18 +1279,6 @@ func _play(fixture: Dictionary) -> void:
 	LaunchConfig.player_name = str(data["pilot"])
 	LaunchConfig.career = career
 	get_tree().change_scene_to_file("res://scenes/match.tscn")
-
-
-func _press_retire() -> void:
-	if not _retire_armed:
-		_retire_armed = true
-		var button := _body.find_child("Retire", true, false) as Button
-		if button != null:
-			button.text = "Press again to delete this career for good"
-		return
-	_retire_armed = false
-	Career.retire()
-	render()
 
 
 ## --- Helpers ---

@@ -215,6 +215,14 @@ static func retire() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path) if path.begins_with("user://") else path)
 
 
+## Deletes the career saved in `file` (Options > Account), whether or not it's the pilot in play.
+static func retire_pilot(file: String) -> void:
+	if file == path:
+		retire()
+	elif FileAccess.file_exists(file):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(file) if file.begins_with("user://") else file)
+
+
 ## Starts a new career: a Mk I starter mech, signed to the player team on the rookie contract.
 static func start(pilot: String, mech_id: String, seed: int = -1) -> void:
 	var t := table()
