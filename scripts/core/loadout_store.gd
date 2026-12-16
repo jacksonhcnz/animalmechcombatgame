@@ -2,7 +2,7 @@ class_name LoadoutStore
 extends RefCounted
 ## The player's saved loadouts, kept in user://loadouts.json. Every mech has one loadout (older
 ## versions had four boxes a mech: the one in use was kept). Nothing here is a game rule: the server still
-## checks whatever loadout is sent against the mech's carry capacity.
+## checks whatever loadout is sent.
 ##
 ## The hangar: one mech of each kind to start with, keyed by its kind ("lion"), and any more bought
 ## with scrap (LockerStore), keyed "lion#2", "lion#3"... Each has its own name, loadout and paint.

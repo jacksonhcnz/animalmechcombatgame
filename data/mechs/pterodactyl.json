@@ -12,8 +12,7 @@
 	},
 	"points": {
 		"speed": 22,
-		"armor": 3,
-		"carry": 5
+		"armor": 3
 	},
 	"base": {
 		"spawn_height": 18.0,

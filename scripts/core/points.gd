@@ -1,11 +1,11 @@
 class_name Points
 extends RefCounted
-## The hidden, fixed point budget of each mech. Players never change it.
+## The hidden, fixed points of each mech. Players never change them.
 ## A mech's data file gives points for speed (which also covers mobility: turning,
-## jumping, flight climb), armor and carry weight. data/points.json turns points into
-## stats, so balance stays a data edit.
+## jumping, flight climb) and armor. data/points.json turns points into stats, so balance
+## stays a data edit.
 
-const STATS: Array[String] = ["speed", "armor", "carry"]
+const STATS: Array[String] = ["speed", "armor"]
 
 
 static func table() -> Dictionary:
@@ -41,12 +41,6 @@ static func total(mech_def: Dictionary) -> int:
 	return sum
 
 
-static func carry_capacity(mech_def: Dictionary) -> float:
-	var rule: Dictionary = table().get("carry", {}).get("capacity", {})
-	var pts := float(mech_def.get("points", {}).get("carry", 0))
-	return float(rule.get("base", 0.0)) + float(rule.get("per_point", 0.0)) * pts
-
-
 ## The mount's weapon data: with its upgrades applied when the loadout put them there.
 static func _weapon(mount: Dictionary) -> Dictionary:
 	if mount.get("weapon_def") is Dictionary:
@@ -54,26 +48,11 @@ static func _weapon(mount: Dictionary) -> Dictionary:
 	return GameData.get_entry("weapons", mount["weapon"])
 
 
-## Weight of the weapons themselves (ammo not counted).
-static func weapons_weight(mech_def: Dictionary) -> float:
-	var sum := 0.0
-	for mount in mech_def.get("mounts", []):
-		sum += float(_weapon(mount).get("weight", 0.0))
-	return sum + float(mech_def.get("gear_weight", 0.0))
-
-
-## Ammo each mount can carry: its full load, cut back evenly when the mech's carry
-## capacity cannot hold every full load. Returns {mount id: rounds}.
+## Ammo each mount carries: its full load (times the gear's ammo_mult). Returns {mount id: rounds}.
 static func ammo_for(mech_def: Dictionary) -> Dictionary:
-	var full_weight := 0.0
-	for mount in mech_def.get("mounts", []):
-		var w := _weapon(mount)
-		full_weight += _full_ammo(mech_def, w) * float(w.get("ammo_weight", 0.0))
-	var room := maxf(0.0, carry_capacity(mech_def) - weapons_weight(mech_def))
-	var share := 1.0 if full_weight <= 0.0 else minf(1.0, room / full_weight)
 	var result := {}
 	for mount in mech_def.get("mounts", []):
-		result[mount["id"]] = int(floor(_full_ammo(mech_def, _weapon(mount)) * share))
+		result[mount["id"]] = int(floor(_full_ammo(mech_def, _weapon(mount))))
 	return result
 
 
@@ -123,9 +102,7 @@ static func validate() -> Array[String]:
 	for key in ["throttle_response", "gravity_coupling", "pitch_rate", "max_pitch_deg", "max_roll_deg", "roll_rate", "turn_rate", "rudder_rate", "stall_nose_drop", "boost_time", "boost_cooldown"]:
 		if float(flight.get(key, 0.0)) <= 0.0:
 			p.append("points.json: flight.%s must be above 0 (seconds)" % key)
-	if int(t.get("budget", 0)) <= 0:
-		p.append("points.json: budget must be a positive integer")
-	for group in ["speed", "armor", "carry"]:
+	for group in ["speed", "armor"]:
 		if not t.get(group) is Dictionary:
 			p.append("points.json: missing group %s" % group)
 	for key in ["speed", "turn_rate", "jump_speed", "jump_cooldown", "climb_speed"]:
@@ -133,6 +110,4 @@ static func validate() -> Array[String]:
 			p.append("points.json: speed.%s is required" % key)
 	if not t.get("armor", {}).has("armor"):
 		p.append("points.json: armor.armor is required")
-	if not t.get("carry", {}).has("capacity"):
-		p.append("points.json: carry.capacity is required")
 	return p

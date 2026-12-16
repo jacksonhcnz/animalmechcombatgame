@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.54.0
+
+- Weight is gone. Any mech can carry any loadout, so nothing is ever "too heavy", and the weight numbers and bars are gone from every screen.
+- Every mech now carries full ammo for its guns. Mechs that used to be short on ammo, like the pterodactyl, now get the same as everyone else.
+
+Online play needs 0.54.0 on both sides.
+
 ## 0.53.1
 
 - The pause menu no longer has an Inventory button. Manage your inventory from Manage mechs on the main menu.

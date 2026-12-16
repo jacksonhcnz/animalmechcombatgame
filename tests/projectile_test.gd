@@ -266,9 +266,6 @@ func _test_ion_cannon() -> void:
 		if mount["weapon"] == "ion_cannon":
 			ion_mounts += 1
 	_check(secondary_mounts == 0 and ion_mounts == 1, "the ion cannon is one weapon on one mount")
-	_check(Loadout.fits(lion, picked), "the lion can carry an ion cannon")
-	var pterodactyl := GameData.get_entry("mechs", "pterodactyl")
-	_check(Loadout.weight(pterodactyl, picked) == float(GameData.get_entry("weapons", "ion_cannon")["weight"]) + Loadout.weight(pterodactyl, Loadout.default_loadout()) - 35.0, "its weight is counted once")
 	_range.start("lion", "standard")
 	await _frames(10)
 	var target: Mech = _range.targets[0]

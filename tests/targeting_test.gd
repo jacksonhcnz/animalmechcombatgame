@@ -50,7 +50,6 @@ func _test_equipment() -> void:
 	_check(Loadout.validate().is_empty(), "loadout data is valid: %s" % [Loadout.validate()])
 	for id in ["lion", "velociraptor", "pterodactyl"]:
 		var choice := {"primary": "autocannon", "secondary": "rocket_pod", "equipment": "targeting_computer", "perk": "none"}
-		_check(Loadout.fits(GameData.get_entry("mechs", id), choice), "the %s can carry it with the default weapons" % id)
 		var def := Loadout.apply(GameData.get_entry("mechs", id), choice)
 		_check(not (def["targeting"] as Dictionary).is_empty(), "the %s's mech knows it has one" % id)
 	var plain := Loadout.apply(GameData.get_entry("mechs", "lion"), {})

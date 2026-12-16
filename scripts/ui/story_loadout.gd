@@ -20,7 +20,7 @@ const CARD_SIZE := Vector2(204, 214)
 const KINDS := {"primary": "weapon", "secondary": "weapon", "equipment": "equipment", "perk": "perk"}
 const FILTERS := {"all": "All", "weapon": "Guns", "equipment": "Equipment", "perk": "Perks"}
 
-## What happened to the last thing tried (too heavy, swapped...).
+## What happened to the last thing tried (fitted, swapped...).
 var notice: String = ""
 ## The hangar mech being set up for online play, or "" for story mode.
 var online_key: String = ""
@@ -28,8 +28,6 @@ var online_key: String = ""
 var _moved_from: Array[String] = []
 var _filter: String = "all"
 var _notice_label: Label
-var _weight_label: Label
-var _weight_box: VBoxContainer
 var _preview: MechPreview
 var _slots: Dictionary = {}
 var _tabs: HBoxContainer
@@ -76,12 +74,6 @@ func _build_top() -> void:
 			refresh())
 		save.name = "SaveMechName"
 		top.add_child(save)
-	_weight_box = UiKit.vbox(top, 6)
-	_weight_box.custom_minimum_size = Vector2(210, 0)
-	_weight_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_weight_label = UiKit.mono("", UiKit.DIM, 11)
-	_weight_label.name = "WeightLine"
-	_weight_box.add_child(_weight_label)
 
 
 func _build_stage() -> void:
@@ -181,12 +173,6 @@ func refresh() -> void:
 	_notice_label.text = notice
 	if online_key == "":
 		_preview.show_mech(mech_id, loadout, LoadoutStore.paint(mech_id), Career.mech_upgrades())
-	var weight := Loadout.weight(mech, loadout)
-	var limit := Points.carry_capacity(mech)
-	_weight_label.text = "WEIGHT %d OF %d" % [roundi(weight), roundi(limit)]
-	if _weight_box.get_child_count() > 1:
-		_weight_box.get_child(1).free()
-	_weight_box.add_child(UiKit.progress(weight, limit))
 	for slot: String in _slots:
 		(_slots[slot] as Slot).fill()
 	for id: String in FILTERS:
@@ -309,7 +295,7 @@ func fit(item: Dictionary, slot: String, from: String = "") -> void:
 	refresh.call_deferred()
 
 
-## Online: changes the hangar mech's loadout and saves it, unless it would be too heavy.
+## Online: changes the hangar mech's loadout and saves it.
 func _online_fit(item: Dictionary, slot: String, from: String) -> void:
 	var choice := loadout().duplicate(true)
 	var uids: Dictionary = (choice.get("guns", {}) as Dictionary).duplicate()
@@ -350,10 +336,6 @@ func _online_fit(item: Dictionary, slot: String, from: String) -> void:
 
 
 func _save_online(choice: Dictionary) -> String:
-	var mech := GameData.get_entry("mechs", mech_id())
-	var weight := Loadout.weight(mech, choice)
-	if weight > Points.carry_capacity(mech):
-		return "Too heavy: that would be %d of %d. Take something lighter off first." % [roundi(weight), roundi(Points.carry_capacity(mech))]
 	LoadoutStore.save_slot(online_key, 0, "Loadout", choice)
 	# A found item is on one mech at a time: it comes off any other.
 	_moved_from = LoadoutStore.take_from_others(LoadoutStore.resolve(online_key))
@@ -534,11 +516,6 @@ class Card:
 			box.add_child(text)
 		UiKit.spacer(box).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var foot: Array[String] = []
-		if item["kind"] != "perk":
-			var weight := float(entry.get("weight", 0.0))
-			if item["kind"] == "equipment" and weapon_id != "":
-				weight += float(GameData.get_entry("weapons", weapon_id).get("weight", 0.0))
-			foot.append("Weight %d" % roundi(weight))
 		if not gun.is_empty() and str(gun["element"]) != "":
 			foot.append(str(Guns.element(str(gun["element"]))["name"]))
 		elif item["kind"] == "weapon" and Loadout.is_two_slot(str(item["id"])):

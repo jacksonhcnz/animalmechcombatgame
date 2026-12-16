@@ -257,9 +257,6 @@ func _refresh() -> void:
 			if str(weapon.get("slot", "")) not in ["primary", "secondary"]:
 				_side.add_child(UiKit.label("Built in: %s" % weapon.get("name", mount["weapon"]), 13, UiKit.DIM))
 				break
-		var weight := UiKit.label("Weight %d of %d" % [roundi(Loadout.weight(mech_def, load)), roundi(Points.carry_capacity(mech_def))], 13, UiKit.DIM)
-		weight.name = "WeightLine"
-		_side.add_child(weight)
 		var levels := LockerProgress.upgrade_levels(key)
 		var tuned: Array[String] = []
 		for entry: Dictionary in PartUpgrades.tracks():

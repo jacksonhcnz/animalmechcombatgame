@@ -2,7 +2,6 @@
 	"id": "ammo_crate",
 	"name": "Ammo Crate",
 	"description": "Carries 50% more ammo for every weapon.",
-	"weight": 10.0,
 	"mods": {
 		"ammo_mult": 1.5
 	}

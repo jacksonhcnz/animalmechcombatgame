@@ -311,10 +311,6 @@ static func _replace_old_guns() -> void:
 		swap.call("sniper_cannon")
 	if str(loadout.get("equipment", "")) == "sniper_rifle":
 		loadout["equipment"] = "none"
-	# Too heavy now: the equipment comes off (it's still yours).
-	var mech := GameData.get_entry("mechs", str(_data.get("mech", "")))
-	if not mech.is_empty() and not loadout.is_empty() and not Loadout.fits(mech, Loadout.complete(loadout, str(_data["mech"]))):
-		loadout["equipment"] = "none"
 	# A sponsor's gun, or an offer of one, was a standard gun.
 	var deals: Array = [_data.get("contract", {}), _data.get("poach", {})]
 	deals.append_array(_data.get("offers", []))
@@ -2090,7 +2086,7 @@ static func sell_price(kind: String, id: String) -> int:
 
 
 ## Every item in the shop with where it stands for you, in the shop's order:
-## [{"kind", "id", "name", "description", "weight", "price", "league", "league_name", "unlocked",
+## [{"kind", "id", "name", "description", "price", "league", "league_name", "unlocked",
 ##   "owned", "usable", "equipped", "sell_price"}, ...]
 static func shop_items() -> Array:
 	_ensure()
@@ -2101,7 +2097,7 @@ static func shop_items() -> Array:
 		items.append({
 			"kind": entry["kind"], "id": entry["id"],
 			"name": str(info.get("name", entry["id"])), "description": str(info.get("description", "")),
-			"weight": float(info.get("weight", 0.0)), "price": int(entry["price"]),
+			"price": int(entry["price"]),
 			"league": entry["league"], "league_name": league_name(entry["league"]),
 			"unlocked": league_rank(entry["league"]) <= here,
 			"owned": owns(entry["kind"], entry["id"]), "usable": usable(entry["kind"], entry["id"]),
@@ -2148,7 +2144,7 @@ static func sell(kind: String, id: String) -> String:
 
 
 ## Changes your mech's loadout. Returns why not ("" when changed): something you don't own or
-## your mech can't use, or too heavy to carry. A slot keeps its gun unless something else goes
+## your mech can't use. A slot keeps its gun unless something else goes
 ## in it (blades or a shield). `fitting` is a gun going in: {slot: uid}.
 static func set_loadout(choice: Dictionary, fitting: Dictionary = {}) -> String:
 	_ensure()
@@ -2165,9 +2161,6 @@ static func set_loadout(choice: Dictionary, fitting: Dictionary = {}) -> String:
 		var kind := "weapon" if slot == "primary" or slot == "secondary" else ("perk" if slot == "perk" else "equipment")
 		if made[slot] != choice.get(slot, made[slot]) or not owns(kind, str(made[slot])):
 			return "You don't own %s." % str(_data_entry(kind, str(choice.get(slot, ""))).get("name", choice.get(slot, "that")))
-	var mech := GameData.get_entry("mechs", mech_id)
-	if not Loadout.fits(mech, made):
-		return "Too heavy: %d of %d carried." % [roundi(Loadout.weight(mech, made)), roundi(Points.carry_capacity(mech))]
 	_data["loadout"] = made
 	_data["gun_slots"] = slots
 	save()
@@ -2567,8 +2560,6 @@ static func validate() -> Array[String]:
 		for slot in Loadout.SLOTS:
 			if made[slot] != wanted.get(slot):
 				p.append("career.json: starter %s can't use %s '%s'" % [mech_id, slot, wanted.get(slot)])
-		if not Loadout.fits(mech, made):
-			p.append("career.json: starter %s's loadout is too heavy" % mech_id)
 	var repairs: Dictionary = t.get("repairs", {})
 	for key in ["cost_per_health", "curve", "replace_mult", "league_mult"]:
 		if not repairs.has(key):
@@ -2641,7 +2632,7 @@ static func validate() -> Array[String]:
 	return p
 
 
-## Problems with a loadout on a mech: a slot it can't take, or too heavy.
+## Problems with a loadout on a mech: a slot it can't take.
 static func _check_loadout(what: String, mech_id: String, wanted: Dictionary) -> Array[String]:
 	var p: Array[String] = []
 	var mech := GameData.get_entry("mechs", mech_id)
@@ -2651,6 +2642,4 @@ static func _check_loadout(what: String, mech_id: String, wanted: Dictionary) ->
 	for slot in Loadout.SLOTS:
 		if made[slot] != wanted.get(slot):
 			p.append("career.json: %s: the %s can't use %s '%s'" % [what, mech_id, slot, wanted.get(slot)])
-	if not Loadout.fits(mech, made):
-		p.append("career.json: %s: too heavy for the %s" % [what, mech_id])
 	return p

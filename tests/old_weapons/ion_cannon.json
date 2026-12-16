@@ -19,8 +19,6 @@
 	"range": 1500.0,
 	"fire_interval": 4.0,
 	"ammo": 6,
-	"weight": 45.0,
-	"ammo_weight": 2.0,
 	"spread_deg": 0.0,
 	"charge": {
 		"max_time": 3.0,

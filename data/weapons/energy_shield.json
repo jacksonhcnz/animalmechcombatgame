@@ -11,8 +11,6 @@
 	"damage": 45.0,
 	"range": 3.0,
 	"fire_interval": 0.3,
-	"weight": 14.0,
-	"ammo_weight": 0.0,
 	"muzzle": 0.3,
 	"mount": {"part": "torso", "gun_offset": [0.0, 0.9, -0.6], "gun_rot_deg": [0, 0, 0], "gun_scale": 1.0},
 	"tracer_color": "#7fd8ff",

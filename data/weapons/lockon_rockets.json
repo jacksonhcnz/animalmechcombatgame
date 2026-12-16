@@ -13,8 +13,6 @@
 	"ammo": 4,
 	"magazine": 2,
 	"reload_time": 4.0,
-	"weight": 16.0,
-	"ammo_weight": 2.5,
 	"spread_deg": 0.0,
 	"projectile": {"model": "rocket", "speed": 95.0, "splash_radius": 6.0, "splash_damage": 30.0},
 	"guidance": {"type": "lock", "lock_time": 1.2, "lock_range": 550.0, "lock_cone_deg": 5.0, "turn_deg": 110.0, "min_height": 10.0},

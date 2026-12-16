@@ -608,8 +608,7 @@ func _give_mind(slot: Slot, level: String, entry: Dictionary = {}) -> void:
 		if not pairs.is_empty():
 			var pair: Array = pairs[rng.randi() % pairs.size()]
 			var armed := Loadout.complete({"primary": pair[0], "secondary": pair[1], "equipment": slot.loadout.get("equipment", "none"), "perk": "none"}, slot.mech_id)
-			if Loadout.fits(GameData.get_entry("mechs", slot.mech_id), armed):
-				slot.loadout = armed
+			slot.loadout = armed
 
 
 ## Who is on each radio, and what comes over it this frame.

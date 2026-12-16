@@ -12,8 +12,6 @@
 	"ammo": 32,
 	"magazine": 16,
 	"reload_time": 4.0,
-	"weight": 20.0,
-	"ammo_weight": 0.6,
 	"spread_deg": 3.5,
 	"projectile": {"model": "rocket", "speed": 150.0, "splash_radius": 4.5, "splash_damage": 12.0},
 	"tracer_color": "#ff8a4a",

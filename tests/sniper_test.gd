@@ -35,7 +35,6 @@ func _run() -> void:
 	var wrong := Loadout.complete({"equipment": "sniper_rifle"}, "lion")
 	_check(wrong["equipment"] == "none", "a sniper rifle picked for the lion falls back to no equipment")
 	var raptor_def := GameData.get_entry("mechs", "velociraptor")
-	_check(Loadout.fits(raptor_def, {"primary": "autocannon", "secondary": "rocket_pod", "equipment": "sniper_rifle", "perk": "none"}), "the raptor can carry the sniper rifle with its normal weapons")
 
 	var world := Node3D.new()
 	root.add_child(world)

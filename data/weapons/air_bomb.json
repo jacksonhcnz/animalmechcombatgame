@@ -23,8 +23,6 @@
 	"ammo": 8,
 	"magazine": 4,
 	"reload_time": 5.0,
-	"weight": 6.0,
-	"ammo_weight": 1.2,
 	"spread_deg": 0.0,
 	"projectile": {
 		"model": "bomb",

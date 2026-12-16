@@ -54,7 +54,6 @@ func _test_defaults() -> void:
 		_check(Loadout.options("secondary").has(id) and Loadout.options("primary").has(id), "%s can go in either weapon slot" % id)
 		for mech_id in ["lion", "velociraptor", "pterodactyl"]:
 			var choice := {"primary": "autocannon", "secondary": id, "equipment": "none", "perk": "none"}
-			_check(Loadout.fits(GameData.get_entry("mechs", mech_id), choice), "the %s can carry the %s with an autocannon" % [mech_id, id])
 
 
 ## A shooter with `secondary`, and an enemy 110 m ahead, still unless the test moves it.

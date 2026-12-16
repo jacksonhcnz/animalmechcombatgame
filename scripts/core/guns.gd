@@ -9,7 +9,7 @@ extends RefCounted
 ##    "parts": {"body", "barrel", "grip", "sight", "stock", "accessory" ("" for none)},
 ##    "fixed" (the id of a fixed-name gun, or "")}
 ## Each type is built on a frame (its "base", a weapon file marked `frame`), which gives its model,
-## sound and weight; a frame can't be carried as it is.
+## sound; a frame can't be carried as it is.
 ##
 ## `factory` in the data is a range of ready-made common guns with ids of their own. Everywhere a
 ## weapon id is used (loadouts online and in practice, the computer teams' guns) these are

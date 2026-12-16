@@ -1,6 +1,5 @@
 {
-	"notes": "Every mech has a fixed hidden point budget, set in its data file and never changed by the player. Points become stats here: value = base + per_point * points. Weights are in kg-like units.",
-	"budget": 30,
+	"notes": "Every mech has fixed hidden points, set in its data file and never changed by the player. Points become stats here: value = base + per_point * points.",
 	"speed": {
 		"speed": {"base": 4.0, "per_point": 1.0},
 		"turn_rate": {"base": 1.0, "per_point": 0.06},
@@ -64,8 +63,5 @@
 		"boost_speed_mult": 1.6,
 		"boost_time": 10.0,
 		"boost_cooldown": 8.0
-	},
-	"carry": {
-		"capacity": {"base": 30.0, "per_point": 6.0}
 	}
 }

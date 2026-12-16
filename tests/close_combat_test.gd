@@ -55,7 +55,7 @@ func _test_loadouts() -> void:
 		_check(Loadout.options("primary", mech_id).has("side_blades") and Loadout.options("secondary", mech_id).has("side_blades"), "the %s can take the side blades in either weapon slot" % mech_id)
 		_check(Loadout.options("primary", mech_id).has("energy_shield") and Loadout.options("secondary", mech_id).has("energy_shield"), "the %s can take the energy shield in either weapon slot" % mech_id)
 		_check(not Loadout.options("equipment", mech_id).has("energy_shield"), "the shield is a weapon now, not equipment")
-		_check(Loadout.fits(mech_def, Loadout.complete({"primary": "side_blades", "secondary": "energy_shield", "equipment": "booster"}, mech_id)), "the %s can carry the blades, the shield and the Thruster together" % mech_id)
+		_check(Loadout.complete({"primary": "side_blades", "secondary": "energy_shield", "equipment": "booster"}, mech_id)["primary"] == "side_blades", "the %s can carry the blades, the shield and the Thruster together" % mech_id)
 	var twice := Loadout.complete({"primary": "side_blades", "secondary": "side_blades"})
 	_check(twice["primary"] == "side_blades" and twice["secondary"] == "hornet_launcher", "the side blades can only be carried once")
 	twice = Loadout.complete({"primary": "energy_shield", "secondary": "energy_shield"})

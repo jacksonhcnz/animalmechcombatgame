@@ -18,7 +18,7 @@ var _shop_open: bool = false
 var _repairs_open: bool = false
 var _upgrades_open: bool = false
 var _paint_open: bool = false
-## A line about the last thing tried in the shop or garage (bought, sold, too heavy...).
+## A line about the last thing tried in the shop or garage (bought, sold...).
 var _notice: String = ""
 var _contract_notice: String = ""
 
@@ -685,7 +685,7 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 	for line in melee:
 		if line.begins_with("Built in"):
 			box.add_child(UiKit.label(line, 13, UiKit.DIM))
-	var role := UiKit.label("Weight %d of %d  /  Role: %s" % [roundi(Loadout.weight(mech, loadout)), roundi(Points.carry_capacity(mech)), Contracts.role_name(Career.role())], 13, UiKit.DIM)
+	var role := UiKit.label("Role: %s" % Contracts.role_name(Career.role()), 13, UiKit.DIM)
 	role.name = "RoleLine"
 	box.add_child(role)
 	var tuned: Array[String] = []
@@ -1173,8 +1173,7 @@ func _shop_card(parent: Control, item: Dictionary, credits: int) -> void:
 	panel.custom_minimum_size = Vector2(266, 0)
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 4)
-	var weight := "" if item["kind"] == "perk" else "  /  weight %d" % roundi(float(item["weight"]))
-	box.add_child(UiKit.mono("%s%s" % [str(item["kind"]).capitalize(), weight], UiKit.DIM, 10))
+	box.add_child(UiKit.mono(str(item["kind"]).capitalize(), UiKit.DIM, 10))
 	box.add_child(UiKit.heading(str(item["name"]), 18, UiKit.TEXT if open else UiKit.DIM))
 	var about := UiKit.label(_first_sentence(str(item["description"])), 12, UiKit.DIM)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

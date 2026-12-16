@@ -13,8 +13,7 @@
 	},
 	"points": {
 		"speed": 10,
-		"armor": 7,
-		"carry": 13
+		"armor": 7
 	},
 	"base": {
 		"twist_limit_deg": 360.0,

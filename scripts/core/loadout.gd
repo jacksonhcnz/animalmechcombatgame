@@ -1,8 +1,7 @@
 class_name Loadout
 extends RefCounted
 ## A pilot's four loadout slots: primary weapon, secondary weapon, equipment and perk.
-## The mech's hidden points decide how much it can carry; a loadout that is too heavy
-## is not accepted and the mech's default loadout is used instead.
+## Any mech can carry any loadout; an item it can't use is swapped for the default.
 
 const SLOTS: Array[String] = ["primary", "secondary", "equipment", "perk"]
 const MOD_KEYS: Array[String] = ["armor_mult", "speed_mult", "turn_mult", "damage_mult", "ammo_mult", "noise_mult"]
@@ -57,7 +56,7 @@ static func weapon_allowed(weapon: Dictionary, mech_id: String) -> bool:
 
 
 ## Equipment can name a weapon it carries (the raptor's sniper rifle): that weapon is added to the
-## mech on its own mount, and its weight counts instead of the equipment's own.
+## mech on its own mount.
 static func equipment_weapon(equipment_id: String) -> String:
 	return str(GameData.get_entry("equipment", equipment_id).get("weapon", ""))
 
@@ -109,19 +108,6 @@ static func is_two_slot(weapon_id: String) -> bool:
 	return bool(GameData.get_entry("weapons", weapon_id).get("two_slot", false))
 
 
-## Weight of everything the loadout adds up to, ammo not counted.
-static func weight(mech_def: Dictionary, choice: Dictionary) -> float:
-	var sum := 0.0
-	for slot in SLOTS:
-		if slot == "secondary" and choice["secondary"] == choice["primary"] and is_two_slot(choice["primary"]):
-			continue  # one two-slot weapon, counted once
-		sum += float(item(slot, choice[slot]).get("weight", 0.0))
-	var carried := equipment_weapon(choice["equipment"])
-	if carried != "":
-		sum += float(GameData.get_entry("weapons", carried).get("weight", 0.0))
-	return sum
-
-
 static func ammo_mult(choice: Dictionary) -> float:
 	var m := 1.0
 	for slot in ["equipment", "perk"]:
@@ -129,17 +115,9 @@ static func ammo_mult(choice: Dictionary) -> float:
 	return m
 
 
-## Whether the weapons and gear fit within what the mech can carry.
-static func fits(mech_def: Dictionary, choice: Dictionary) -> bool:
-	return weight(mech_def, choice) <= Points.carry_capacity(mech_def)
-
-
-## A usable loadout for a mech: completed, and the default if too heavy.
+## A usable loadout for a mech: completed (anything it can't use swapped for the default).
 static func sanitize(mech_def: Dictionary, choice: Variant) -> Dictionary:
-	var result := complete(choice, str(mech_def.get("id", "")))
-	if not fits(mech_def, result):
-		return default_loadout()
-	return result
+	return complete(choice, str(mech_def.get("id", "")))
 
 
 ## The equipment or perk in a slot: a found piece (Gear) from `found` ({slot: record}) if one is
@@ -151,8 +129,8 @@ static func _gear_item(slot: String, load: Dictionary, found: Dictionary) -> Dic
 	return item(slot, load[slot])
 
 
-## The mech definition with the loadout applied: weapons swapped in by slot, gear weight
-## and ammo scaling recorded for the carry rules, perk and equipment mods applied to stats.
+## The mech definition with the loadout applied: weapons swapped in by slot, the gear's ammo
+## scaling recorded, perk and equipment mods applied to stats.
 ## `found` holds found pieces of equipment or perks for the slots ({slot: Gear record}).
 static func apply(mech_def: Dictionary, choice: Variant, found: Dictionary = {}) -> Dictionary:
 	var load := sanitize(mech_def, choice)
@@ -189,10 +167,6 @@ static func apply(mech_def: Dictionary, choice: Variant, found: Dictionary = {})
 			has_gun = true
 	if not has_gun:
 		result["parts"] = _without_gun_mount(result["parts"])
-	var gear := 0.0
-	for slot in ["equipment", "perk"]:
-		gear += float(item(slot, load[slot]).get("weight", 0.0))
-	result["gear_weight"] = gear
 	result["ammo_mult"] = float(gear_items["equipment"].get("mods", {}).get("ammo_mult", 1.0)) * float(gear_items["perk"].get("mods", {}).get("ammo_mult", 1.0))
 	var base: Dictionary = result["base"]
 	var mods := {}
@@ -228,25 +202,14 @@ static func validate() -> Array[String]:
 				p.append("%s: id must equal the file name" % tag)
 			if str(e.get("name", "")) == "":
 				p.append("%s: name is required" % tag)
-			if float(e.get("weight", -1.0)) < 0.0:
-				p.append("%s: weight must be 0 or more" % tag)
 			if e.has("weapon") and GameData.get_entry("weapons", str(e["weapon"])).get("slot", "") != "equipment":
 				p.append("%s: weapon must name a weapon whose slot is equipment" % tag)
 			for key in e.get("mods", {}):
 				if not MOD_KEYS.has(key) or float(e["mods"][key]) <= 0.0:
 					p.append("%s: mods.%s is not a known modifier above 0" % [tag, key])
-	for slot in ["primary", "secondary"]:
-		for id in options(slot):
-			var w := GameData.get_entry("weapons", id)
-			if float(w.get("weight", -1.0)) < 0.0 or float(w.get("ammo_weight", -1.0)) < 0.0:
-				p.append("weapons/%s: loadout weapons need weight and ammo_weight of 0 or more" % id)
 	for slot in SLOTS:
 		if not options(slot).has(DEFAULT[slot]):
 			p.append("loadout default %s '%s' does not exist" % [slot, DEFAULT[slot]])
-	for id in GameData.ids("mechs"):
-		var d := GameData.get_entry("mechs", id)
-		if not fits(d, default_loadout()):
-			p.append("mechs/%s: cannot carry the default loadout" % id)
 	return p
 
 

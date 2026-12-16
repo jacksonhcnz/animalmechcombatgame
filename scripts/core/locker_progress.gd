@@ -121,8 +121,6 @@ static func fit(mech_id: String, g: Dictionary, slot: String) -> String:
 		var gear_uids: Dictionary = choice.get("guns", {})
 		gear_uids[slot] = str(g["uid"])
 		choice["guns"] = gear_uids
-		if not Loadout.fits(GameData.get_entry("mechs", mech_id), Loadout.complete(choice, mech_id)):
-			return "Too heavy: your %s can't carry that with the rest of its loadout." % UiKit.mech_name(mech_id)
 		LoadoutStore.save_slot(mech_id, 0, "Loadout", choice)
 		LoadoutStore.take_from_others(LoadoutStore.resolve(mech_id))
 		return ""
@@ -135,9 +133,6 @@ static func fit(mech_id: String, g: Dictionary, slot: String) -> String:
 		uids.erase(other)  # there's only one of it
 	uids[slot] = str(g["uid"])
 	choice["guns"] = uids
-	var mech_def := GameData.get_entry("mechs", mech_id)
-	if not Loadout.fits(mech_def, Loadout.complete(choice, mech_id)):
-		return "Too heavy: your %s can't carry that with the rest of its loadout." % UiKit.mech_name(mech_id)
 	LoadoutStore.save_slot(mech_id, 0, "Loadout", choice)
 	LoadoutStore.take_from_others(LoadoutStore.resolve(mech_id))
 	return ""

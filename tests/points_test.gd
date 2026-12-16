@@ -1,5 +1,5 @@
 extends SceneTree
-## Points turn into stats, budgets are fixed, and carry capacity limits ammo.
+## Points turn into stats, every mech carries full ammo, and any mech carries any loadout.
 
 var failures := 0
 
@@ -12,12 +12,9 @@ func check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	OldWeapons.use()
-	var budget := int(Points.table().get("budget", 0))
 	for id in GameData.ids("mechs"):
 		var d := GameData.get_entry("mechs", id)
-		check(Points.total(d) == budget, "%s spends the whole budget" % id)
 		check(float(d["base"]["speed"]) > 0.0 and float(d["base"]["armor"]) > 0.0 and float(d["base"]["turn_rate"]) > 0.0, "%s has stats from points" % id)
-		check(Points.weapons_weight(d) <= Points.carry_capacity(d), "%s can carry its weapons" % id)
 	var lion := GameData.get_entry("mechs", "lion")
 	var pterodactyl := GameData.get_entry("mechs", "pterodactyl")
 	check(is_equal_approx(float(lion["base"]["speed"]), 14.0), "lion speed from 10 points is 14")
@@ -28,7 +25,7 @@ func _init() -> void:
 	var lion_ammo := Points.ammo_for(lion)
 	check(int(lion_ammo["gun_l"]) == int(GameData.get_entry("weapons", "kestrel_rifle")["ammo"]) and int(lion_ammo["gun_r"]) == int(GameData.get_entry("weapons", "hornet_launcher")["ammo"]), "lion carries full ammo")
 	var pterodactyl_ammo := Points.ammo_for(pterodactyl)
-	check(int(pterodactyl_ammo["gun_l"]) < 400 and int(pterodactyl_ammo["gun_l"]) > 0, "pterodactyl carries less ammo")
+	check(int(pterodactyl_ammo["gun_l"]) == int(lion_ammo["gun_l"]), "the pterodactyl carries full ammo too")
 	var m := Mech.new()
 	m.setup("pterodactyl", Ruleset.new())
 	check(m.weapons[0].ammo == int(pterodactyl_ammo["gun_l"]), "mech spawns with the carried ammo")
@@ -47,9 +44,7 @@ func _init() -> void:
 
 func _loadouts(lion: Dictionary, pterodactyl: Dictionary) -> void:
 	var heavy := {"primary": "ion_cannon", "secondary": "ion_cannon", "equipment": "armor_plating", "perk": "none"}
-	check(Loadout.fits(lion, heavy), "lion carries the heavy loadout")
-	check(not Loadout.fits(pterodactyl, heavy), "pterodactyl is too weak to carry it")
-	check(Loadout.sanitize(pterodactyl, heavy) == Loadout.default_loadout(), "a too heavy loadout falls back to the default")
+	check(Loadout.sanitize(lion, heavy)["primary"] == "ion_cannon" and Loadout.sanitize(pterodactyl, heavy)["equipment"] == "armor_plating", "any mech carries any loadout")
 	check(Loadout.complete({"primary": "jaw_bite", "perk": "nonsense", "equipment": 5}) == Loadout.default_loadout(), "melee weapons and unknown items are ignored")
 	check(Loadout.options("primary") == Loadout.options("secondary"), "both weapon slots offer every ranged weapon")
 	var twins := Mech.create("lion", Ruleset.new(), {"primary": "machine_gun", "secondary": "machine_gun"})
@@ -71,7 +66,7 @@ func _loadouts(lion: Dictionary, pterodactyl: Dictionary) -> void:
 	check(float(mech.def["damage_mult"]) > 1.0, "perk raises damage")
 	mech.free()
 	var crate := Points.ammo_for(Loadout.apply(lion, {"equipment": "ammo_crate"}))
-	check(int(crate["gun_l"]) > 400, "ammo crate carries more rounds when there is room")
+	check(int(crate["gun_l"]) > int(lion_ammo_full()), "the ammo crate carries more rounds")
 	check(gun["mounts"][0]["weapon"] == "machine_gun", "mount weapon swapped")
 
 
@@ -85,7 +80,7 @@ func _store_and_menus() -> void:
 	check(LoadoutStore.active_loadout("lion")["primary"] == "grenade_launcher", "active loadout is the saved one")
 	check(LoadoutStore.active_loadout("pterodactyl")["primary"] == "kestrel_rifle", "other mechs are untouched")
 	LoadoutStore.save_slot("pterodactyl", 0, "", {"primary": "ion_cannon", "equipment": "armor_plating"})
-	check(LoadoutStore.active_loadout("pterodactyl") == Loadout.default_loadout(), "a loadout too heavy for the mech is not used")
+	check(LoadoutStore.active_loadout("pterodactyl")["primary"] == "ion_cannon", "a big loadout is used as saved")
 	# Loadouts saved under the pterodactyl's old id ("hawk") carry over, and of an old save's four
 	# boxes the one in use is kept.
 	var old := FileAccess.open(LoadoutStore.path, FileAccess.WRITE)
@@ -126,3 +121,7 @@ func _sprint() -> void:
 	a.sprint = true
 	var b := MechControls.new()
 	check(NetProtocol.apply_input(b, NetProtocol.pack_input(a, 0.0, 0.0)) and b.sprint, "sprint travels over the network")
+
+
+func lion_ammo_full() -> int:
+	return int(GameData.get_entry("weapons", "kestrel_rifle")["ammo"])

@@ -273,11 +273,6 @@ static func _validate_mech(id: String) -> Array[String]:
 	for stat in Points.STATS:
 		if not (pts.get(stat) is float or pts.get(stat) is int) or int(pts[stat]) < 1:
 			p.append("%s: points.%s must be a whole number of 1 or more" % [tag, stat])
-	if Points.total(m) != int(Points.table().get("budget", 0)):
-		p.append("%s: points must add up to the budget of %d (is %d)" % [tag, int(Points.table().get("budget", 0)), Points.total(m)])
-	var weight := Points.weapons_weight(m)
-	if weight > Points.carry_capacity(m):
-		p.append("%s: weapons weigh %.0f but the mech can only carry %.0f" % [tag, weight, Points.carry_capacity(m)])
 	var base: Dictionary = m.get("base", {})
 	for key in ["speed", "turn_rate", "armor", "twist_limit_deg"]:
 		if float(base.get(key, 0.0)) <= 0.0:

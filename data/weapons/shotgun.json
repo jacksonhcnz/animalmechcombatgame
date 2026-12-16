@@ -13,8 +13,6 @@
 	"ammo": 70,
 	"magazine": 7,
 	"reload_time": 3.0,
-	"weight": 11.0,
-	"ammo_weight": 0.12,
 	"spread_deg": 2.5,
 	"projectile": {"model": "pellet", "speed": 240.0},
 	"tracer_color": "#ffd27f",

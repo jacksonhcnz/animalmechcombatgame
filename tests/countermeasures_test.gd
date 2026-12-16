@@ -49,7 +49,6 @@ func _test_equipment() -> void:
 		_check(GameData.ids("equipment").has(id), "%s is equipment" % id)
 		for mech_id in ["lion", "velociraptor", "pterodactyl"]:
 			var choice := {"primary": "autocannon", "secondary": "rocket_pod", "equipment": id, "perk": "none"}
-			_check(Loadout.fits(GameData.get_entry("mechs", mech_id), choice), "the %s can carry %s with the default weapons" % [mech_id, id])
 	var flares := Mech.create("lion", _range.rules, {"equipment": "flares"})
 	var smoke := Mech.create("lion", _range.rules, {"equipment": "smoke_screen"})
 	_check(flares.countermeasure_charges == 4 and Countermeasures.kind(flares) == "flares", "4 lots of flares")

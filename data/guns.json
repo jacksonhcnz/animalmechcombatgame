@@ -249,10 +249,6 @@
 				{
 					"stat": "projectile.speed",
 					"set": 520
-				},
-				{
-					"stat": "ammo_weight",
-					"set": 0.3
 				}
 			]
 		},
