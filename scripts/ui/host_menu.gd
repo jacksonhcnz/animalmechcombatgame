@@ -24,9 +24,9 @@ func _ready() -> void:
 
 func _build() -> void:
 	var page := UiKit.page(self)
-	var back := UiKit.outline_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+	var back := UiKit.primary_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
 	back.name = "MainMenu"
-	back.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
+	back.custom_minimum_size = Vector2(190, UiKit.CONTROL_HEIGHT)
 	UiKit.header(page, [back])
 	UiKit.page_title(page, "Operations / Host a match", "Host a match", "Others join from Join by address or Scan on their main menu. You fly %s with your active loadout." % UiKit.mech_name(LaunchConfig.mech_id))
 

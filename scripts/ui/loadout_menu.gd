@@ -28,14 +28,14 @@ var embedded: bool = false
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var column := UiKit.page(self)
-	var back := UiKit.outline_button(_back_text(), _go_back)
+	var back := UiKit.primary_button(_back_text(), _go_back)
 	back.name = "BackButton"
-	back.custom_minimum_size = Vector2(170, 44)
+	back.custom_minimum_size = Vector2(190, UiKit.CONTROL_HEIGHT)
 	var shop := UiKit.outline_button("Shop", func() -> void:
 		LaunchConfig.mech_id = _mech_id()
 		LockerView.open(get_tree().root, null, false, false, true).closed.connect(_refresh))
 	shop.name = "ShopButton"
-	shop.custom_minimum_size = Vector2(130, 44)
+	shop.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
 	UiKit.header(column, [shop, back])
 	UiKit.page_title(column, "Operations / Manage mechs", "Build your advantage.", "Pick a mech, fit what you've found, and take it to any server.")
 

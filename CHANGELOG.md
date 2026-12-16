@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.54.5
+
+- The top of every menu is now exactly the same size and in the same place: the game name, the buttons along the top and the page title. Only the part below the title shrinks when a page has a lot on it.
+- Every Main menu button is green, like the one in Options, and the same width.
+
+Online play needs 0.54.5 on both sides.
+
 ## 0.54.4
 
 - The menus now match each other. Every page has the same title block (a small caption, a big title and a line under it), the same text sizes for titles and panels, and buttons, drop-downs and text boxes all the same height.

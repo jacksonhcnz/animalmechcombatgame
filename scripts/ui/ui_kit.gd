@@ -53,7 +53,8 @@ const CONTROL_HEIGHT := 44.0
 ## A page's title block, the same on every menu: a caption ("Operations / Shop"), the title and a
 ## line under it. Returns the row, so a screen can add things at its right; the title and line are
 ## named PageTitle and PageSubtitle.
-static func page_title(column: Control, crumb: String, title: String, subtitle: String = "") -> HBoxContainer:
+static func page_title(page_column: Control, crumb: String, title: String, subtitle: String = "") -> HBoxContainer:
+	var column := page_top(page_column)
 	column.add_child(mono(crumb))
 	var row := hbox(column, 12)
 	var titles := vbox(row, 4)
@@ -316,10 +317,19 @@ static func page(parent: Control) -> VBoxContainer:
 	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
 	holder.clip_contents = true
 	parent.add_child(holder)
-	var margin := MarginContainer.new()
+	# The top bar and the page's title sit in their own part, always drawn at the same size, so every
+	# screen's top matches. The rest of the page sits below and shrinks on its own if it's too tall.
+	var top_margin := MarginContainer.new()
 	for side in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, 72)
-	margin.add_theme_constant_override("margin_top", 18)
+		top_margin.add_theme_constant_override("margin_" + side, 72)
+	top_margin.add_theme_constant_override("margin_top", 18)
+	holder.add_child(top_margin)
+	var top := VBoxContainer.new()
+	top.name = "PageTop"
+	top.add_theme_constant_override("separation", 10)
+	top_margin.add_child(top)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_top", 10)
 	margin.add_theme_constant_override("margin_bottom", 16)
 	holder.add_child(margin)
 	var scroll := ScrollContainer.new()
@@ -332,19 +342,27 @@ static func page(parent: Control) -> VBoxContainer:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 10)
+	column.set_meta("top", top)
 	scroll.add_child(column)
-	# The layout is drawn for a window of at least PAGE_SIZE, and for its content to fit
-	# without scrolling: windows smaller than that (or wider and shorter, like a browser's,
-	# with its bars along the top) shrink it to fit. Very short windows still scroll.
+	# The layout is drawn for a window of at least PAGE_SIZE: smaller windows shrink it all by the
+	# same amount, top and body. A body too tall for the room left under the top shrinks further, on
+	# its own, so it fits without scrolling. Very short windows still scroll.
 	#
-	# A new scale changes the page's width, so text can wrap onto more or fewer lines and change the
+	# A new scale changes the body's width, so text can wrap onto more or fewer lines and change the
 	# height it was worked out from. Left alone that can flip back and forth for ever (it crashed the
 	# garage), so the height only comes down for a clear difference, and never twice in a frame.
 	var kept := {"tall": 0.0, "frame": -1}
 	var fit := func() -> void:
 		if not is_instance_valid(column) or not is_instance_valid(holder) or not holder.is_inside_tree():
 			return  # the page was closed before a look again next frame
-		var tall := maxf(PAGE_SIZE.y, column.get_combined_minimum_size().y + 34.0)
+		var base := minf(1.0, minf(holder.size.x / PAGE_SIZE.x, holder.size.y / PAGE_SIZE.y))
+		base = maxf(base, 0.55)
+		top_margin.scale = Vector2(base, base)
+		top_margin.size = Vector2(holder.size.x / base, 0)
+		top_margin.position = Vector2.ZERO
+		var top_tall := top_margin.get_combined_minimum_size().y * base
+		var room := maxf(holder.size.y - top_tall, 1.0)
+		var tall := column.get_combined_minimum_size().y + 26.0
 		var frame := Engine.get_process_frames()
 		if tall < kept["tall"] and (frame == kept["frame"] or kept["tall"] - tall < 60.0):
 			if frame == kept["frame"] and kept["tall"] - tall >= 60.0 and holder.is_inside_tree():
@@ -357,15 +375,27 @@ static func page(parent: Control) -> VBoxContainer:
 		elif tall != kept["tall"]:
 			kept["tall"] = tall
 			kept["frame"] = frame
-		var factor := minf(1.0, minf(holder.size.x / PAGE_SIZE.x, holder.size.y / tall))
+		var factor := minf(base, room / tall)
 		factor = maxf(factor, 0.55)
+		# The same side margins as the top, on screen, whatever the body's scale.
+		for side in ["left", "right"]:
+			margin.add_theme_constant_override("margin_" + side, int(round(72.0 * base / factor)))
 		margin.scale = Vector2(factor, factor)
-		margin.size = holder.size / factor
+		margin.position = Vector2(0, top_tall)
+		margin.size = Vector2(holder.size.x, room) / factor
 	kept["fit"] = fit
 	holder.resized.connect(fit)
 	column.minimum_size_changed.connect(func() -> void: fit.call_deferred())
+	top.minimum_size_changed.connect(func() -> void: fit.call_deferred())
 	fit.call_deferred()
 	return column
+
+
+## Where a page's top bar and title go: the page's own top part, or the column itself for a column
+## that isn't a page's.
+static func page_top(column: Control) -> Control:
+	var top: Variant = column.get_meta("top", null)
+	return top if top is Control else column
 
 
 const FEEDBACK_URL := "https://forms.gle/j2zw3XkkHdHyG4zv8"
@@ -376,7 +406,8 @@ const RELEASES_URL := "https://github.com/jacksonhcnz/animalmechcombatgame/relea
 ## The top bar: game name at the left, the pilot's name at the right, and the screen's own
 ## buttons (`buttons`, such as Main menu) just left of Feedback. `show_version` puts the game's
 ## version after the name. Returns the name field.
-static func header(column: VBoxContainer, buttons: Array = [], show_version: bool = false) -> LineEdit:
+static func header(page_column: VBoxContainer, buttons: Array = [], show_version: bool = false) -> LineEdit:
+	var column := page_top(page_column)
 	var top := hbox(column, 0)
 	var title := vbox(top, 4)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL

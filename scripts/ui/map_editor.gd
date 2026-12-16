@@ -632,7 +632,7 @@ func _build_ui() -> void:
 			_update_status())
 		_small(b, Vector2(70, 34))
 		bar.add_child(b)
-	var leave := UiKit.outline_button("Main menu", _exit)
+	var leave := UiKit.primary_button("Main menu", _exit)
 	leave.name = "MainMenu"
 	_small(leave, Vector2(120, 34))
 	bar.add_child(leave)
