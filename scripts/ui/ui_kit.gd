@@ -369,6 +369,13 @@ static func page(parent: Control) -> VBoxContainer:
 		top_margin.size = Vector2(holder.size.x / base, 0)
 		top_margin.position = Vector2.ZERO
 		var top_tall := top_margin.get_combined_minimum_size().y * base
+		# Wrapped text in the top only knows its height once laid out: if the top's height moved,
+		# look again next frame so the body never sits over it.
+		if absf(top_tall - float(kept.get("top", -1.0))) > 0.5:
+			kept["top"] = top_tall
+			var again_top: Callable = kept["fit"]
+			if not holder.get_tree().process_frame.is_connected(again_top):
+				holder.get_tree().process_frame.connect(again_top, CONNECT_ONE_SHOT)
 		var room := maxf(holder.size.y - top_tall, 1.0)
 		var tall := column.get_combined_minimum_size().y + 26.0
 		var frame := Engine.get_process_frames()

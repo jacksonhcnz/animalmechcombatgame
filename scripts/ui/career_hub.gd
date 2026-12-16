@@ -9,6 +9,7 @@ extends Control
 var _body: VBoxContainer
 var _title: Label
 var _subtitle: Label
+var _title_side: Label
 ## Leaves story mode. Hidden on the loadout, shop, repairs, upgrades and paint screens, which go back to the garage.
 var _main_menu: Button
 var _picked: String = ""
@@ -32,6 +33,19 @@ func _ready() -> void:
 	var title_row := UiKit.page_title(page, "Operations / Story mode", "")
 	_title = title_row.find_child("PageTitle", true, false)
 	_subtitle = title_row.find_child("PageSubtitle", true, false)
+	# The team garage puts its league line beside the team name, not under it.
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 18)
+	line.name = "TitleLine"
+	var titles := _title.get_parent()
+	titles.add_child(line)
+	titles.move_child(line, _title.get_index())
+	titles.remove_child(_title)
+	line.add_child(_title)
+	_title_side = UiKit.label("", UiKit.SUBHEADING_SIZE, UiKit.DIM)
+	_title_side.name = "TitleSide"
+	_title_side.size_flags_vertical = Control.SIZE_SHRINK_END
+	line.add_child(_title_side)
 	_body = UiKit.vbox(page, 16)
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	render()
@@ -65,7 +79,7 @@ func render() -> void:
 ## --- New career ---
 
 func _render_starters() -> void:
-	_title.text = ("Start your career").to_upper()
+	_set_title("Start your career")
 	_subtitle.text = "Pick your starter mech. It's a stripped-down Mk I: better guns and upgrades are earned in matches."
 	var cards := UiKit.hbox(_body, 16)
 	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -98,7 +112,7 @@ func _render_contract() -> void:
 	var rookie: Dictionary = t["rookie_contract"]
 	var league: Dictionary = t["leagues"][0]
 	var cut := float(rookie["team_cut"])
-	_title.text = ("Rookie contract").to_upper()
+	_set_title("Rookie contract")
 	_subtitle.text = "%s wants you as their third pilot, flying the %s." % [team["name"], _mech_name(_picked)]
 	var row := UiKit.hbox(_body, 16)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -143,13 +157,15 @@ func _render_hub() -> void:
 	var season := Career.season()
 	var played := (season["played"] as Array).size()
 	var total := (season["schedule"] as Array).size()
-	_title.text = (str(team.get("name", "Your team"))).to_upper()
+	_set_title(str(team.get("name", "Your team")))
 	var stage := "Match %d of %d" % [played + 1, total]
 	if Career.season_over():
 		stage = "Season complete"
 	elif Career.regular_over():
 		stage = {"semi": "Playoff semi-final", "final": "Playoff final"}.get(str(Career.next_fixture().get("playoff", "")), "Playoffs")
-	_subtitle.text = "%s  /  Season %d  /  %s" % [league["name"], int(season["number"]), stage]
+	_title_side.text = "%s  /  Season %d  /  %s" % [league["name"], int(season["number"]), stage]
+	_subtitle.text = ""
+	_subtitle.visible = false
 
 	var mine: Dictionary = season["standings"].get(Career.my_team_id(), {"w": 0, "l": 0})
 	var contract: Dictionary = data["contract"]
@@ -724,7 +740,7 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 ## --- Loadout ---
 
 func _render_loadout() -> void:
-	_title.text = ("Loadout").to_upper()
+	_set_title("Loadout")
 	_subtitle.text = "Drag cards onto your %s. Double-click one to fit it straight away." % _mech_name(str(Career.current()["mech"]))
 	var page := StoryLoadout.new()
 	page.name = "StoryLoadout"
@@ -739,7 +755,7 @@ func _render_loadout() -> void:
 func _render_repairs() -> void:
 	var data := Career.current()
 	var share := float(Career.service("repair_share", 0.0))
-	_title.text = ("Repairs").to_upper()
+	_set_title("Repairs")
 	_subtitle.text = "Condition %d%%.  Repairs put a part back to 100%%; the worse the damage, the steeper the bill. Your team pays %d%%. Credits: %s." % [roundi(Career.overall_condition() * 100.0), roundi(share * 100.0), _cr(int(data["credits"]))]
 	var top := UiKit.hbox(_body, 12)
 	var back := UiKit.outline_button("Back to the garage", func() -> void:
@@ -814,7 +830,7 @@ func _replace(part_id: String, part_name: String) -> void:
 func _render_paint() -> void:
 	var data := Career.current()
 	var mech_id := str(data["mech"])
-	_title.text = ("Paint").to_upper()
+	_set_title("Paint")
 	_subtitle.text = "Your %s's colours: body, trim and detail. They're the same in story mode and online, and the other teams wear their own colours." % _mech_name(mech_id)
 	var back := UiKit.outline_button("Back to the garage", func() -> void:
 		_paint_open = false
@@ -846,7 +862,7 @@ func _render_paint() -> void:
 func _render_offers() -> void:
 	var data := Career.current()
 	var rank := Career.rank()
-	_title.text = ("Contract offers").to_upper()
+	_set_title("Contract offers")
 	var opening := "%s has released you after you missed your clause." % Career.my_team().get("name", "Your team") if bool(data.get("released", false)) else "Your contract with %s is up." % Career.my_team().get("name", "your team")
 	_subtitle.text = opening + " You're %s %s pilot flying a %s: pick your next team." % ["an" if str(rank["name"]).left(1) in "AEIOU" else "a", rank["name"], Contracts.role_name(Career.role())]
 	var scroll := ScrollContainer.new()
@@ -968,7 +984,7 @@ func _offer_card(parent: Control, index: int, offer: Dictionary) -> void:
 
 func _render_upgrades() -> void:
 	var data := Career.current()
-	_title.text = ("Part upgrades").to_upper()
+	_set_title("Part upgrades")
 	_subtitle.text = "Credits: %s.  Upgrades stay on your %s for good; higher levels unlock as your team climbs the leagues." % [_cr(int(data["credits"])), _mech_name(str(data["mech"]))]
 	var top := UiKit.hbox(_body, 12)
 	var back := UiKit.outline_button("Back to the garage", func() -> void:
@@ -1044,7 +1060,7 @@ func _buy_upgrade(track_id: String, track_name: String) -> void:
 
 func _render_shop() -> void:
 	var data := Career.current()
-	_title.text = ("Shop").to_upper()
+	_set_title("Shop")
 	_subtitle.text = "Credits: %s.  New gear unlocks league by league; gear sells back for %d%%, market and found guns for %d%%." % [_cr(int(data["credits"])), roundi(float(Career.table()["shop"]["sell_back"]) * 100.0), roundi(float(Guns.table()["price"]["sell_back"]) * 100.0)]
 	var top := UiKit.hbox(_body, 12)
 	var back := UiKit.outline_button("Back to the garage", func() -> void:
@@ -1282,6 +1298,15 @@ func _play(fixture: Dictionary) -> void:
 
 
 ## --- Helpers ---
+
+## The page's title, and nothing beside it (the team garage adds its league line after).
+func _set_title(text: String) -> void:
+	_title.text = text.to_upper()
+	# Wide enough for the whole name, so what's beside it sits just after.
+	_title.custom_minimum_size.x = UiKit.heading_font().get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.TITLE_SIZE).x + 8.0
+	_title_side.text = ""
+	_subtitle.visible = true
+
 
 func _stat(parent: Control, caption: String, value: String, note: String) -> void:
 	var panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 14)

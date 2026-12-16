@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.54.10
+
+- Story mode: the league, season and match line now sits beside your team's name at the top, instead of under it, so it can no longer hide behind the panels below and leaves them more room.
+
+Online play needs 0.54.10 on both sides.
+
 ## 0.54.9
 
 - Retiring a story-mode career has moved to Options > Account. Each saved story pilot has its own Retire button, and the game asks before deleting anything. Your multiplayer inventory isn't touched.
