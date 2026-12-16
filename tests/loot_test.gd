@@ -58,6 +58,7 @@ func _run() -> void:
 	await _screens()
 	await _online()
 	_hangar()
+	await _one_mech()
 	print("loot_test: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -323,7 +324,7 @@ func _hosted() -> void:
 			panel.session = session
 			root.add_child(panel)
 			panel.open("lion")
-			_check(panel.find_child("Loot", true, false) != null and panel.find_child("OpenLocker", true, false) != null, "which the panel shows, with the way to the locker")
+			_check(panel.find_child("Loot", true, false) != null and panel.find_child("OpenLocker", true, false) == null, "which the panel shows, with no Inventory button")
 			panel.open_locker()
 			await process_frame
 			_check(root.get_node_or_null("LockerView") != null, "the locker opens over the match")
@@ -474,3 +475,51 @@ func _online() -> void:
 	session.controller.free()
 	scene.free()
 	await process_frame
+
+
+## A found item is on one mech at a time: fitting it to another moves it over.
+func _one_mech() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var g := Guns.roll("online", rng)
+	while Gear.is_gear(g) or Loadout.is_two_slot(Guns.online_carrier(g)):
+		g = Guns.roll("online", rng)
+	LockerProgress.take({"guns": [g], "scrap": 0})
+	var uid := str(g["uid"])
+	_check(not LockerProgress.gun(uid).is_empty(), "a gun to share")
+	_check(LockerProgress.fit("lion", g, "primary") == "", "fitted to the lion")
+	_check(LoadoutStore.holder_of(uid) == "lion" and LoadoutStore.holder_of(uid, "lion") == "", "the lion has it")
+	LaunchConfig.mech_id = "velociraptor"
+	var view := LockerView.open(root)
+	await process_frame
+	_check(not view.shown().any(func(each: Dictionary) -> bool: return str(each["uid"]) == uid), "the raptor's inventory doesn't show the lion's gun")
+	view.queue_free()
+	var menu: LoadoutMenu = load("res://scenes/loadout_menu.tscn").instantiate()
+	root.add_child(menu)
+	await process_frame
+	var page: StoryLoadout = menu.find_child("OnlineLoadout", true, false)
+	_check(page != null and not page.inventory("all").any(func(item: Dictionary) -> bool: return str(item["gun"].get("uid", "")) == uid), "nor does its loadout page")
+	menu.queue_free()
+	LaunchConfig.mech_id = "lion"
+	view = LockerView.open(root)
+	await process_frame
+	_check(view.shown().any(func(each: Dictionary) -> bool: return str(each["uid"]) == uid), "the lion's does")
+	view.queue_free()
+	await process_frame
+	_check(LockerProgress.fit("velociraptor", g, "primary") == "", "then fitted to the raptor")
+	_check(str(LoadoutStore.active_loadout("velociraptor").get("guns", {}).get("primary", "")) == uid, "the raptor has it now")
+	var lion := LoadoutStore.active_loadout("lion")
+	_check(str(lion.get("guns", {}).get("primary", "")) != uid and str(lion["primary"]) == str(Loadout.DEFAULT["primary"]), "and it came off the lion, which has its standard gun back")
+	LoadoutStore.reset()
+	_check(LoadoutStore.holder_of(uid) == "velociraptor", "saved that way")
+	# An older save with the gun on two mechs: it stays on the first.
+	var both := LoadoutStore.active_loadout("lion").duplicate(true)
+	both["primary"] = Guns.online_carrier(g)
+	both["guns"] = {"primary": uid}
+	LoadoutStore.save_slot("lion", 0, "Loadout", both)
+	LoadoutStore.reset()
+	var holders := 0
+	for key in LoadoutStore.owned():
+		if str(LoadoutStore._stored_loadout(key).get("guns", {}).get("primary", "")) == uid:
+			holders += 1
+	_check(holders == 1, "a gun saved on two mechs is cleared off one when loaded (%d)" % holders)

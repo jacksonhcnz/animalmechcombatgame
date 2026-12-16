@@ -100,7 +100,9 @@ func _on_changed() -> void:
 
 
 func shown() -> Array:
-	var list: Array = (LockerProgress.state()["shop" if shop_open else "guns"] as Array).filter(func(g: Dictionary) -> bool: return _type == "" or g["type"] == _type)
+	var here := LoadoutStore.resolve(mech_id)
+	# What's on your other mechs stays with them, out of sight.
+	var list: Array = (LockerProgress.state()["shop" if shop_open else "guns"] as Array).filter(func(g: Dictionary) -> bool: return (_type == "" or g["type"] == _type) and (shop_open or LoadoutStore.holder_of(str(g["uid"]), here) == ""))
 	# The rarest first, and the newest first among equals.
 	var order := {}
 	for i in list.size():

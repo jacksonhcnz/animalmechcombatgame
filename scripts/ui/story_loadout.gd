@@ -24,6 +24,8 @@ const FILTERS := {"all": "All", "weapon": "Guns", "equipment": "Equipment", "per
 var notice: String = ""
 ## The hangar mech being set up for online play, or "" for story mode.
 var online_key: String = ""
+## The mechs the last change took a found item from.
+var _moved_from: Array[String] = []
 var _filter: String = "all"
 var _notice_label: Label
 var _weight_label: Label
@@ -253,7 +255,8 @@ func _online_inventory(kind: String) -> Array[Dictionary]:
 	var seen := {}
 	for g: Dictionary in LockerProgress.state()["guns"]:
 		var uid := str(g["uid"])
-		if seen.has(uid) or on_mech.has(uid):
+		# What's on your other mechs stays with them, out of sight.
+		if seen.has(uid) or on_mech.has(uid) or LoadoutStore.holder_of(uid, LoadoutStore.resolve(online_key)) != "":
 			continue
 		seen[uid] = true
 		var each := str(g["type"]) if Gear.is_gear(g) else "weapon"
@@ -352,6 +355,8 @@ func _save_online(choice: Dictionary) -> String:
 	if weight > Points.carry_capacity(mech):
 		return "Too heavy: that would be %d of %d. Take something lighter off first." % [roundi(weight), roundi(Points.carry_capacity(mech))]
 	LoadoutStore.save_slot(online_key, 0, "Loadout", choice)
+	# A found item is on one mech at a time: it comes off any other.
+	_moved_from = LoadoutStore.take_from_others(LoadoutStore.resolve(online_key))
 	changed.emit.call_deferred()
 	return ""
 

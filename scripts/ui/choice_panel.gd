@@ -130,10 +130,6 @@ func _build() -> void:
 	var title := UiKit.label("Choose your mech and loadout", 22)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title)
-	if session != null and session.inventory:
-		var locker := UiKit.outline_button("Inventory (%d)" % (LockerProgress.state()["guns"] as Array).size(), open_locker)
-		locker.name = "OpenLocker"
-		title_row.add_child(locker)
 	if session != null and session.team_choice:
 		_build_teams()
 	_body.add_child(UiKit.mono("Mech", UiKit.DIM, 10))

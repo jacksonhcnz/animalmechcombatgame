@@ -2,6 +2,14 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.53.0
+
+- Each gun, piece of equipment and perk you find can now be on only one of your mechs at a time. What's on one mech no longer shows in the inventory for your others: take it off first to use it elsewhere.
+- The Inventory button is gone from the "Choose your mech and loadout" screen between rounds. The pause menu still has one.
+- If an item was on several of your mechs before this update, it stays on the first one.
+
+Online play needs 0.53.0 on both sides.
+
 ## 0.52.0
 
 - A secret: in Manage mechs, rename your mech to "robabank" and the bank pays you 1,000,000 scrap. Your mech keeps its old name.

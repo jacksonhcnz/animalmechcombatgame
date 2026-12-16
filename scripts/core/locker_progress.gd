@@ -124,6 +124,7 @@ static func fit(mech_id: String, g: Dictionary, slot: String) -> String:
 		if not Loadout.fits(GameData.get_entry("mechs", mech_id), Loadout.complete(choice, mech_id)):
 			return "Too heavy: your %s can't carry that with the rest of its loadout." % UiKit.mech_name(mech_id)
 		LoadoutStore.save_slot(mech_id, 0, "Loadout", choice)
+		LoadoutStore.take_from_others(LoadoutStore.resolve(mech_id))
 		return ""
 	var other := "secondary" if slot == "primary" else "primary"
 	if Loadout.is_two_slot(str(choice[other])):
@@ -138,6 +139,7 @@ static func fit(mech_id: String, g: Dictionary, slot: String) -> String:
 	if not Loadout.fits(mech_def, Loadout.complete(choice, mech_id)):
 		return "Too heavy: your %s can't carry that with the rest of its loadout." % UiKit.mech_name(mech_id)
 	LoadoutStore.save_slot(mech_id, 0, "Loadout", choice)
+	LoadoutStore.take_from_others(LoadoutStore.resolve(mech_id))
 	return ""
 
 

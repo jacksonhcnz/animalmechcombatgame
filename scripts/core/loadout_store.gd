@@ -140,6 +140,83 @@ static func _ensure() -> void:
 				# The pterodactyl's id used to be "hawk": carry its saved loadouts over.
 				var id := "pterodactyl" if mech_id == "hawk" and not parsed.has("pterodactyl") else str(mech_id)
 				_data[id] = _normalize(parsed[mech_id])
+	# Older saves could have one found item on several mechs: it stays on the first.
+	var seen := {}
+	for key in owned():
+		for uid: String in _uids_on(key):
+			if seen.has(uid):
+				_take_off(key, uid)
+			seen[uid] = true
+
+
+## The loadout a hangar key ("lion", "lion#2") is using as stored, or {} (no resolving: "lion" is
+## the first lion).
+static func _stored_loadout(key: String) -> Dictionary:
+	_ensure()
+	var entry: Variant = _data.get(key)
+	if not entry is Dictionary:
+		return {}
+	return entry["slots"][int(entry["active"])]["loadout"]
+
+
+## The found items (uids) on a hangar mech.
+static func _uids_on(key: String) -> Array[String]:
+	var out: Array[String] = []
+	var load := _stored_loadout(key)
+	if load.get("guns") is Dictionary:
+		for slot: Variant in load["guns"]:
+			var uid := str(load["guns"][slot])
+			if not out.has(uid):
+				out.append(uid)
+	return out
+
+
+## Takes a found item off a hangar mech: a gun slot gets its standard gun back (both slots for a
+## two-slot gun), equipment and perk slots are left empty. Doesn't save.
+static func _take_off(key: String, uid: String) -> void:
+	var load := _stored_loadout(key)
+	if not load.get("guns") is Dictionary:
+		return
+	var uids: Dictionary = load["guns"]
+	for slot: String in uids.keys():
+		if str(uids[slot]) != uid:
+			continue
+		uids.erase(slot)
+		if slot == "primary" or slot == "secondary":
+			var other := "secondary" if slot == "primary" else "primary"
+			if Loadout.is_two_slot(str(load.get(slot, ""))) and str(load.get(other, "")) == str(load[slot]):
+				load[other] = Loadout.DEFAULT[other]
+				uids.erase(other)
+			load[slot] = Loadout.DEFAULT[slot]
+		else:
+			load[slot] = "none"
+	if uids.is_empty():
+		load.erase("guns")
+
+
+## Which hangar mech has a found item on it, other than `except_key`, or "".
+static func holder_of(uid: String, except_key: String = "") -> String:
+	_ensure()
+	for key in owned():
+		if key != except_key and _uids_on(key).has(uid):
+			return key
+	return ""
+
+
+## A found item can be on one mech at a time: takes the ones `key` now has off every other mech,
+## and saves. Returns the names of the mechs they came off.
+static func take_from_others(key: String) -> Array[String]:
+	_ensure()
+	var from: Array[String] = []
+	for uid: String in _uids_on(key):
+		for other in owned():
+			if other != key and _uids_on(other).has(uid):
+				_take_off(other, uid)
+				if not from.has(name_of(other)):
+					from.append(name_of(other))
+	if not from.is_empty():
+		save()
+	return from
 
 
 ## Turns stored (or missing) data into exactly four boxes of {name, loadout} and an active index.
