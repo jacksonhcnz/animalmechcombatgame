@@ -94,6 +94,28 @@ static func set_paint(mech_id: String, scheme: String) -> void:
 		file.store_string(JSON.stringify(_paints, "\t"))
 
 
+## The loadouts, names and paint, for an inventory file: {"loadouts": ..., "paint": ...}.
+static func export_all() -> Dictionary:
+	var out := {"loadouts": {}, "paint": {}}
+	for pair: Array in [["loadouts", path], ["paint", paint_path]]:
+		if FileAccess.file_exists(str(pair[1])):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(str(pair[1])))
+			if parsed is Dictionary:
+				out[pair[0]] = parsed
+	return out
+
+
+## Puts back loadouts, names and paint from an inventory file (each is cleaned as it's read).
+static func import_all(saved: Dictionary) -> void:
+	for pair: Array in [["loadouts", path], ["paint", paint_path]]:
+		if saved.get(pair[0]) is Dictionary:
+			var file := FileAccess.open(str(pair[1]), FileAccess.WRITE)
+			if file != null:
+				file.store_string(JSON.stringify(saved[pair[0]], "\t"))
+				file.close()
+	reset()
+
+
 static func _ensure() -> void:
 	if _loaded:
 		return

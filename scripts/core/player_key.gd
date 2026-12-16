@@ -3,7 +3,7 @@ extends RefCounted
 ## The pilot's secret key, which their inventory on this PC is filed under (a hash of it; see
 ## LockerStore). It is made the first time the game needs it and kept in user://player_key.json.
 ##
-## Players see it as a recovery code, "AMC-7F3K-QX92-M4TD-8BWE-R1PZ": 19 random characters and a
+## (Players no longer see it: Options > Account saves the inventory as a file instead.) It was shown as a recovery code, "AMC-7F3K-QX92-M4TD-8BWE-R1PZ": 19 random characters and a
 ## check character, so a mistyped code is caught.
 ##
 ## "Make new key" keeps the old key in a list and moves the inventory to the new one.

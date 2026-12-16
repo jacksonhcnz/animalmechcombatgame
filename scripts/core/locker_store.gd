@@ -124,6 +124,26 @@ func _player(key_hash: String) -> Dictionary:
 	return entry
 
 
+## Replaces a pilot's whole inventory with one from a saved file, cleaned (only real guns, gear,
+## mechs and upgrades). Call save() afterwards.
+func replace(key_hash: String, raw: Dictionary) -> void:
+	var guns_in: Array = []
+	if raw.get("guns") is Array:
+		for g: Variant in raw["guns"]:
+			if Guns.valid(g) and g.get("uid") is String and guns_in.size() < int(table()["locker"]):
+				guns_in.append((g as Dictionary).duplicate(true))
+	var scrap_in: Variant = raw.get("scrap", 0)
+	_data["players"][key_hash] = {
+		"guns": guns_in,
+		"scrap": clampi(int(scrap_in) if scrap_in is int or scrap_in is float else 0, 0, 100000000),
+		"shop": {},
+		"mechs": clean_mechs(raw.get("mechs")),
+		"upgrades": clean_upgrades(raw.get("upgrades")),
+		"updated": int(Time.get_unix_time_from_system()),
+	}
+	_data["moved"].erase(key_hash)
+
+
 ## Whether a hangar key ("lion", "lion#2") could be one of a pilot's mechs.
 static func hangar_key_ok(key: String) -> bool:
 	var kind := key.get_slice("#", 0)

@@ -1,5 +1,5 @@
 extends SceneTree
-## The pilot's key and account: the recovery code, and Options > Account. Run with:
+## The pilot's key, and Options > Account: saving and loading the inventory file. Run with:
 ##   godot --headless --path . --script tests/account_test.gd
 
 const DIR := "user://account_test"
@@ -68,6 +68,19 @@ func _key() -> void:
 
 
 func _account() -> void:
+	LoadoutStore.paint_path = DIR + "/paint.json"
+	LoadoutStore.reset()
+	var store := LockerStore.shared()
+	var me := PlayerKey.my_hash()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var gun := Guns.roll("online", rng)
+	store.grant(me, {"guns": [gun], "scrap": 1234})
+	store._player(me)["mechs"] = {"lion": 1}
+	store.save()
+	LoadoutStore.rename("lion", "Goldie")
+	var saved := LockerProgress.export_text()
+
 	var options: Control = load("res://scenes/options_menu.tscn").instantiate()
 	root.add_child(options)
 	await process_frame
@@ -78,26 +91,35 @@ func _account() -> void:
 	if panel == null:
 		options.queue_free()
 		return
-	_check(not PlayerKey.code() in panel.shown_text(), "the code is hidden at first")
-	(panel.find_child("ShowCode", true, false) as Button).pressed.emit()
-	_check(panel.shown_text() == PlayerKey.code(), "Show shows it")
-	(panel.find_child("CopyCode", true, false) as Button).pressed.emit()
-	_check(PlayerKey.backed_up(), "Copy counts as backing up")
-	var edit: LineEdit = panel.find_child("RestoreEdit", true, false)
-	edit.text = "AMC-1234"
-	(panel.find_child("RestoreCode", true, false) as Button).pressed.emit()
-	_check("isn't a valid" in panel.status_text(), "a bad code is refused: %s" % panel.status_text())
-	var other := PlayerKey.format(PlayerKey.generate())
-	edit.text = other
-	(panel.find_child("RestoreCode", true, false) as Button).pressed.emit()
+	var summary: Label = panel.find_child("InventorySummary", true, false)
+	_check(summary != null and "1 guns" in summary.text and "1,234 scrap" in summary.text and "1 extra" in summary.text, "it shows what's in the inventory: %s" % (summary.text if summary else "none"))
+	_check(panel.find_child("SaveInventory", true, false) != null and panel.find_child("LoadInventory", true, false) != null, "with Save and Load buttons")
+
+	# A new computer: nothing here, then the file is loaded.
+	store._data = {"players": {}, "moved": {}}
+	store.save()
+	DirAccess.remove_absolute(DIR + "/loadouts.json")
+	LoadoutStore.reset()
+	_check(LockerProgress.state()["guns"].is_empty(), "an empty inventory to start with")
+	var file_path := DIR + "/saved.json"
+	var f := FileAccess.open(file_path, FileAccess.WRITE)
+	f.store_string(saved)
+	f.close()
+	panel.load_file(file_path)
 	var confirm: ConfirmationDialog = panel.find_child("AccountConfirm", true, false)
-	_check(confirm != null and confirm.visible and "Restore this recovery code" in confirm.dialog_text, "restoring asks first")
+	_check(confirm != null and confirm.visible and "replaces" in confirm.dialog_text, "loading asks first")
 	confirm.confirmed.emit()
-	_check(PlayerKey.code() == other, "and then uses the code")
-	var hash_before := PlayerKey.my_hash()
-	LockerStore.shared()._player(hash_before)["scrap"] = 500
-	(panel.find_child("MakeNewKey", true, false) as Button).pressed.emit()
-	confirm.confirmed.emit()
-	_check(PlayerKey.code() != other and LockerStore.shared().scrap(PlayerKey.my_hash()) == 500, "a new key keeps this device's inventory")
+	var state := LockerProgress.state()
+	_check(state["guns"].size() == 1 and state["guns"][0]["uid"] == gun["uid"] and int(state["scrap"]) == 1234 and int(state["mechs"].get("lion", 0)) == 1, "the file brings back the guns, scrap and mechs")
+	_check(LoadoutStore.name_of("lion") == "Goldie", "and the mechs' loadouts and names")
+	_check("loaded" in panel.status_text(), "and says so: %s" % panel.status_text())
+
+	var junk := DIR + "/junk.json"
+	f = FileAccess.open(junk, FileAccess.WRITE)
+	f.store_string("{\"hello\": 1}")
+	f.close()
+	panel.load_file(junk)
+	_check("isn't an inventory file" in panel.status_text(), "a file that isn't an inventory is refused")
+	_check(LockerProgress.import_text(JSON.stringify({"kind": LockerProgress.FILE_KIND, "inventory": {"guns": [{"uid": "x", "base": "nope"}], "scrap": -50, "mechs": {"dragon": 9}}})) == "" and LockerProgress.state()["guns"].is_empty() and int(LockerProgress.state()["scrap"]) == 0 and LockerProgress.state()["mechs"].is_empty(), "made-up guns, scrap and mechs in a file are dropped")
 	options.queue_free()
 	await process_frame

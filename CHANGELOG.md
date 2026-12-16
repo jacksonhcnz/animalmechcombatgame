@@ -2,6 +2,14 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.51.0
+
+- Options > Account now saves your multiplayer inventory to a file: your guns, scrap, mechs, upgrades, loadouts, names and paint. Load the file on another computer (or after reinstalling) to carry on where you left off. Loading replaces what's there, so the game asks first.
+- The recovery code is gone. It only ever worked on this PC, so the file does its job better.
+- The reminder to back up your inventory now offers "Save to file".
+
+Online play needs 0.51.0 on both sides.
+
 ## 0.50.1
 
 - Fixed guns that showed shots in the clip but wouldn't fire. When a gun reloaded with less ammo left than a full magazine, it still showed a full clip, then stopped firing when your real ammo ran out. A reload now loads only what you have left.

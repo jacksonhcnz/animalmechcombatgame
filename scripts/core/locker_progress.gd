@@ -30,6 +30,32 @@ static func take(found: Dictionary) -> Dictionary:
 	return result
 
 
+const FILE_KIND := "animal-mech-inventory"
+
+
+## The inventory as a file to keep: guns, scrap, mechs, upgrades, and the mechs' loadouts, names and
+## paint.
+static func export_text() -> String:
+	var inventory := state()
+	inventory.erase("shop")
+	return JSON.stringify({"kind": FILE_KIND, "version": 1, "saved": Time.get_date_string_from_system(), "inventory": inventory, "loadouts": LoadoutStore.export_all()}, "\t")
+
+
+## Puts back an inventory saved with export_text, in place of the one here. Returns what went wrong,
+## or "".
+static func import_text(text: String) -> String:
+	var parsed: Variant = JSON.parse_string(text)
+	if not parsed is Dictionary or str(parsed.get("kind", "")) != FILE_KIND or not parsed.get("inventory") is Dictionary:
+		return "That isn't an inventory file."
+	var store := LockerStore.shared()
+	store.replace(_key(), parsed["inventory"])
+	if not store.save():
+		return "Couldn't save the inventory on this PC."
+	if parsed.get("loadouts") is Dictionary:
+		LoadoutStore.import_all(parsed["loadouts"])
+	return ""
+
+
 ## A hangar mech's upgrade levels ({track: level}).
 static func upgrade_levels(hangar_key: String) -> Dictionary:
 	var upgrades: Variant = state().get("upgrades", {})

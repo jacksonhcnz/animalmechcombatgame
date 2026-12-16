@@ -455,7 +455,7 @@ func _show_tab(tab: String, keep_listening: bool = false) -> void:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var head := UiKit.hbox(box, 0)
-	var captions := {"Visuals": ["Display & performance", "Current value"], "Controls": ["Keyboard & mouse", "Binding / value"], "Audio": ["Volume & output", "Level / value"], "Gameplay": ["HUD & play preferences", "Current value"], "HOTAS": ["Flight stick & throttle", "Binding / value"], "VR": ["Virtual reality", "Current value"], "Account": ["Your key", "Acts at once"]}
+	var captions := {"Visuals": ["Display & performance", "Current value"], "Controls": ["Keyboard & mouse", "Binding / value"], "Audio": ["Volume & output", "Level / value"], "Gameplay": ["HUD & play preferences", "Current value"], "HOTAS": ["Flight stick & throttle", "Binding / value"], "VR": ["Virtual reality", "Current value"], "Account": ["Your inventory", "Acts at once"]}
 	var caption := UiKit.mono(captions[tab][0])
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(caption)
@@ -755,8 +755,8 @@ func _build_side() -> void:
 		"Account":
 			box.add_child(UiKit.mono("Your inventory"))
 			box.add_child(UiKit.heading("Yours, on every server.", 38))
-			box.add_child(UiKit.label("Your guns, scrap, mechs and upgrades are kept on this PC under this code, and come with you to every server you join.", 13, UiKit.DIM))
-			_side_tip(box, "Keep it safe", "It works like a password.", "Don't share the code.", "Lost your code? Restore it here to get this PC's inventory back.")
+			box.add_child(UiKit.label("Your guns, scrap, mechs and upgrades are kept on this PC, and come with you to every server you join.", 13, UiKit.DIM))
+			_side_tip(box, "Keep it safe", "Save it to a file now and then.", "On a new computer, load the file here to carry on where you left off.", "Story mode keeps its own careers, apart from this.")
 		_:
 			box.add_child(UiKit.mono("Pilot preferences"))
 			box.add_child(UiKit.heading("Your comfort. Your call.", 38))

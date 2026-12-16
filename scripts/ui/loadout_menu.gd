@@ -285,14 +285,14 @@ func _remind_backup() -> void:
 	_reminded = true
 	var ask := ConfirmationDialog.new()
 	ask.name = "BackupReminder"
-	ask.title = "Back up your key"
-	ask.dialog_text = "Back up your key so you don't lose what's in your inventory: it is the only way to get them back on a new computer or browser.\n\nYou can also copy the code in Options > Account."
+	ask.title = "Save your inventory"
+	ask.dialog_text = "Save your inventory to a file so you don't lose it: it's the only way to get it back on a new computer.\n\nYou can also save and load it in Options > Account."
 	ask.dialog_autowrap = true
 	ask.min_size = Vector2i(520, 0)
-	ask.ok_button_text = "Save key file"
+	ask.ok_button_text = "Save to file"
 	ask.cancel_button_text = "Later"
 	ask.confirmed.connect(func() -> void:
-		_page.notice = AccountPanel.save_key_file()
+		_page.notice = AccountPanel.save_inventory_file()
 		_page.refresh())
 	add_child(ask)
 	ask.popup_centered()

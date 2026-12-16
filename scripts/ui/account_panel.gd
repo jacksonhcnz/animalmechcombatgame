@@ -1,17 +1,14 @@
 class_name AccountPanel
 extends VBoxContainer
-## Options > Account: the pilot's recovery code (PlayerKey), which their online inventory is kept under.
-## Show it, copy it, save it to a file, restore a code from another device, or make a new key if
-## the code may have got out. These act at once (there is nothing to Apply).
+## Options > Account: the pilot's multiplayer inventory, kept on this PC. Save it to a file to keep
+## it safe or take it to another computer, and load one back. These act at once (there is nothing to
+## Apply).
 
-const FILE_NAME := "AnimalMech-key.txt"
+const FILE_PREFIX := "AnimalMech-inventory"
 
-var _code_label: Label
-var _show_button: Button
 var _status: Label
 var _backup_label: Label
-var _restore_edit: LineEdit
-var _shown := false
+var _summary: Label
 var _confirm: ConfirmationDialog
 var _file_dialog: FileDialog
 
@@ -20,34 +17,16 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 0)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	var code_box := _hb()
-	_code_label = UiKit.mono("", UiKit.TEXT, 15)
-	_code_label.name = "CodeLabel"
-	_code_label.custom_minimum_size = Vector2(330, 0)
-	_code_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	code_box.add_child(_code_label)
-	_show_button = _button("Show", _toggle_show, "ShowCode")
-	code_box.add_child(_show_button)
-	_row("Recovery code", "Your online inventory, scrap and mechs are kept under this code. Hidden until you show it.", code_box)
+	_summary = UiKit.label("", 14)
+	_summary.name = "InventorySummary"
+	_row("Your inventory", "Kept on this PC, and taken to every server you join.", _summary)
 
-	var backup_box := _hb()
-	backup_box.add_child(_button("Copy", _copy, "CopyCode"))
-	backup_box.add_child(_button("Save key file", _save_file, "SaveKeyFile"))
-	_row("Back up", "Copy the code into a password manager, or save it as a file.", backup_box)
+	_row("Save inventory", "Saves your guns, scrap, mechs, upgrades, loadouts and paint to a file. Keep it safe, or take it to another computer.", _button("Save to file", _save_file, "SaveInventory"))
 
-	var restore_box := _hb()
-	_restore_edit = LineEdit.new()
-	_restore_edit.name = "RestoreEdit"
-	_restore_edit.placeholder_text = "AMC-XXXX-XXXX-XXXX-XXXX-XXXX"
-	UiKit.style_input(_restore_edit)
-	_restore_edit.custom_minimum_size = Vector2(330, 40)
-	restore_box.add_child(_restore_edit)
-	restore_box.add_child(_button("Restore", _ask_restore, "RestoreCode"))
-	if not OS.has_feature("web"):
-		restore_box.add_child(_button("Load key file", _open_file, "LoadKeyFile"))
-	_row("Restore", "Use a code from another computer or browser: its inventory comes here.", restore_box)
-
-	_row("Make new key", "If someone else may have your code: your inventory moves to a new code and the old one stops working.", _button("Make new key", _ask_new_key, "MakeNewKey"))
+	if OS.has_feature("web"):
+		_row("Load inventory", "Loading a file isn't possible in a web browser yet. Use the game on a computer.", UiKit.label("", 12))
+	else:
+		_row("Load inventory", "Replaces the inventory on this PC with one from a file.", _button("Load from file", _open_file, "LoadInventory"))
 
 	UiKit.rule(self)
 	_backup_label = UiKit.label("", 13, UiKit.DIM)
@@ -74,7 +53,7 @@ func _hb() -> HBoxContainer:
 func _button(text: String, action: Callable, node_name: String) -> Button:
 	var b := UiKit.outline_button(text, action)
 	b.name = node_name
-	b.custom_minimum_size = Vector2(maxf(120.0, text.length() * 10.0 + 30.0), 40)
+	b.custom_minimum_size = Vector2(190, 40)
 	return b
 
 
@@ -88,79 +67,58 @@ func _row(title: String, desc: String, control: Control) -> void:
 	text.add_child(UiKit.label(title, 15))
 	var help := UiKit.label(desc, 12, UiKit.DIM)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.custom_minimum_size = Vector2(240, 0)
 	text.add_child(help)
 	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(control)
 
 
 func _refresh() -> void:
-	_code_label.text = PlayerKey.code() if _shown else "AMC-••••-••••-••••-••••-••••"
-	_show_button.text = "Hide" if _shown else "Show"
-	_backup_label.text = "Backed up." if PlayerKey.backed_up() else "Not backed up yet: copy the code or save the key file so you can't lose your inventory."
-
-
-func _toggle_show() -> void:
-	_shown = not _shown
-	_refresh()
-
-
-func _copy() -> void:
-	DisplayServer.clipboard_set(PlayerKey.code())
-	PlayerKey.mark_backed_up()
-	_status.text = "Code copied. Paste it somewhere safe, such as a password manager."
-	_refresh()
+	var state := LockerProgress.state()
+	var mechs := 0
+	for kind: Variant in state["mechs"]:
+		mechs += int(state["mechs"][kind])
+	_summary.text = "%d guns and items, %s scrap, %d extra mechs" % [(state["guns"] as Array).size(), LockerStore.thousands(int(state["scrap"])), mechs]
+	_backup_label.text = "Saved to a file." if PlayerKey.backed_up() else "Not saved to a file yet: save it so you can't lose your inventory."
 
 
 func _save_file() -> void:
-	_status.text = save_key_file()
+	_status.text = save_inventory_file()
 	_refresh()
 
 
-## Saves the key file: Documents on a computer, a download in a browser. Returns what happened.
-static func save_key_file() -> String:
-	var text := PlayerKey.file_text()
+## Saves the inventory file: Documents on a computer, a download in a browser. Returns what happened.
+static func save_inventory_file() -> String:
+	var text := LockerProgress.export_text()
+	var file_name := "%s-%s.json" % [FILE_PREFIX, Time.get_date_string_from_system()]
 	if OS.has_feature("web"):
-		JavaScriptBridge.download_buffer(text.to_utf8_buffer(), FILE_NAME, "text/plain")
+		JavaScriptBridge.download_buffer(text.to_utf8_buffer(), file_name, "application/json")
 		PlayerKey.mark_backed_up()
-		return "Key file downloaded (%s). Keep it somewhere safe." % FILE_NAME
+		return "Inventory downloaded (%s). Keep it somewhere safe." % file_name
 	var folder := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
 	if folder == "" or not DirAccess.dir_exists_absolute(folder):
 		folder = OS.get_user_data_dir()
-	var target := folder.path_join(FILE_NAME)
+	var target := folder.path_join(file_name)
 	var file := FileAccess.open(target, FileAccess.WRITE)
 	if file == null:
-		return "Could not save the key file in %s. Copy the code instead." % folder
+		return "Couldn't save the file in %s." % folder
 	file.store_string(text)
 	file.close()
 	PlayerKey.mark_backed_up()
 	return "Saved to %s" % target
 
 
-func _ask_restore() -> void:
-	if PlayerKey.parse(_restore_edit.text) == "":
-		_status.text = "That isn't a valid recovery code. Check it and try again (it starts AMC-)."
+## Loads an inventory file, after asking: it replaces the one here.
+func load_file(chosen: String) -> void:
+	var text := FileAccess.get_file_as_string(chosen)
+	var parsed: Variant = JSON.parse_string(text)
+	if not parsed is Dictionary or str(parsed.get("kind", "")) != LockerProgress.FILE_KIND:
+		_status.text = "That isn't an inventory file."
 		return
-	if PlayerKey.parse(_restore_edit.text) == PlayerKey.key():
-		_status.text = "That is already this device's code."
-		return
-	_ask("Restore this recovery code?\n\nThis device will use the restored code's inventory from now on. The inventory on this device's current code is not moved: if you want to keep it, save the current code first (%s)." % PlayerKey.code(), _restore)
-
-
-func _restore() -> void:
-	if PlayerKey.restore(_restore_edit.text):
-		_restore_edit.text = ""
-		_shown = false
-		_status.text = "Code restored. This PC now shows that code's inventory."
-	_refresh()
-
-
-func _ask_new_key() -> void:
-	_ask("Make a new key?\n\nYour inventory moves to the new code. Back up the new code afterwards.", func() -> void:
-		PlayerKey.make_new()
-		LockerStore.shared().migrate(PlayerKey.my_hash(), [PlayerKey.hash_of(PlayerKey.old_keys()[0])])
-		LockerStore.shared().save()
-		_shown = true
-		_status.text = "New key made. Back it up now."
+	var saved := str(parsed.get("saved", "an unknown day"))
+	_ask("Load the inventory saved on %s?\n\nIt replaces the inventory, loadouts and paint on this PC. Save the current one first if you want to keep it." % saved, func() -> void:
+		var problem := LockerProgress.import_text(text)
+		_status.text = problem if problem != "" else "Inventory loaded."
 		_refresh())
 
 
@@ -177,23 +135,12 @@ func _open_file() -> void:
 		_file_dialog = FileDialog.new()
 		_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 		_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
-		_file_dialog.filters = PackedStringArray(["*.txt ; Key files"])
+		_file_dialog.filters = PackedStringArray(["*.json ; Inventory files"])
 		_file_dialog.use_native_dialog = true
 		_file_dialog.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
-		_file_dialog.file_selected.connect(func(chosen: String) -> void:
-			var found := PlayerKey.find_code(FileAccess.get_file_as_string(chosen))
-			if found == "":
-				_status.text = "No recovery code in that file."
-				return
-			_restore_edit.text = found
-			_ask_restore())
+		_file_dialog.file_selected.connect(load_file)
 		add_child(_file_dialog)
 	_file_dialog.popup_centered(Vector2i(800, 500))
-
-
-## Tests: the code as shown right now.
-func shown_text() -> String:
-	return _code_label.text
 
 
 func status_text() -> String:
