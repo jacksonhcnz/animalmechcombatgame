@@ -6,7 +6,6 @@ extends CanvasLayer
 signal leave_requested
 signal loadouts_requested
 signal stats_requested
-signal locker_requested
 
 ## The test range adds a Loadouts button.
 var loadouts_button: bool = false
@@ -18,7 +17,6 @@ var chat_button: bool = false
 var leave_text: String = "Main menu"
 
 var _panel: Control
-var _locker_button: Button
 
 
 func _ready() -> void:
@@ -45,19 +43,9 @@ func _ready() -> void:
 		_button(box, "Loadouts", func() -> void: loadouts_requested.emit())
 	if stats_button:
 		_button(box, "Pilot stats", func() -> void: stats_requested.emit())
-	if stats_button:
-		_locker_button = _button(box, "Inventory", func() -> void: locker_requested.emit())
-		_locker_button.name = "GunLocker"
-		_locker_button.visible = false
 	if chat_button:
 		_button(box, "Chat logs (temporary)", func() -> void: ChatLogView.open(get_tree().root))
 	_button(box, leave_text, func() -> void: leave_requested.emit())
-
-
-## Matches played with loot guns show the gun locker.
-func show_locker(on: bool) -> void:
-	if _locker_button != null:
-		_locker_button.visible = on
 
 
 func _button(parent: Control, text: String, action: Callable) -> Button:

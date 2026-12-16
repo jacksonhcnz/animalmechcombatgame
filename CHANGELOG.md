@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.53.1
+
+- The pause menu no longer has an Inventory button. Manage your inventory from Manage mechs on the main menu.
+
+Online play needs 0.53.1 on both sides.
+
 ## 0.53.0
 
 - Each gun, piece of equipment and perk you find can now be on only one of your mechs at a time. What's on one mech no longer shows in the inventory for your others: take it off first to use it elsewhere.

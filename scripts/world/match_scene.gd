@@ -52,7 +52,6 @@ func _ready() -> void:
 	_stats_board.session = session
 	add_child(_stats_board)
 	_pause.stats_requested.connect(_stats_board.open)
-	_pause.locker_requested.connect(func() -> void: LockerView.open(self, session))
 	_choice = ChoicePanel.new()
 	_choice.session = session
 	add_child(_choice)
@@ -154,7 +153,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
-			_pause.show_locker(session != null and session.inventory and session.has_local_pilot())
 			if _stats_board.is_open():
 				_stats_board.close()  # back to the pause menu
 			else:
