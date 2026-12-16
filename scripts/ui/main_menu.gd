@@ -48,7 +48,25 @@ func _set_status(text: String) -> void:
 
 func _build() -> void:
 	var column := UiKit.page(self)
-	_name_edit = UiKit.header(column)
+	var top_buttons: Array = []
+	for item: Array in [["Player stats", "res://scenes/stats_menu.tscn"], ["Map editor", "res://scenes/map_editor.tscn"], ["Options", "res://scenes/options_menu.tscn"]]:
+		var scene_path: String = item[1]
+		var b := UiKit.outline_button(item[0], func() -> void: get_tree().change_scene_to_file(scene_path))
+		b.name = str(item[0]).replace(" ", "")
+		b.custom_minimum_size = Vector2(130, 44)
+		top_buttons.append(b)
+	if not OS.has_feature("web"):  # a browser tab is closed, not quit
+		var quit := UiKit.outline_button("Quit game", func() -> void: get_tree().quit())
+		quit.name = "QuitGame"
+		quit.custom_minimum_size = Vector2(130, 44)
+		top_buttons.append(quit)
+	else:
+		var full := UiKit.outline_button("Full screen", func() -> void:
+			var on := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if on else DisplayServer.WINDOW_MODE_FULLSCREEN))
+		full.custom_minimum_size = Vector2(140, 44)
+		top_buttons.append(full)
+	_name_edit = UiKit.header(column, top_buttons, true)
 
 	column.add_child(UiKit.mono("Operations / Main menu"))
 	var title_row := UiKit.hbox(column, 0)
@@ -68,32 +86,6 @@ func _build() -> void:
 	_build_story_card(cards)
 	_build_range_card(cards)
 	_build_multiplayer_card(cards)
-
-	var footer := UiKit.hbox(column, 0)
-	var version := str(ProjectSettings.get_setting("application/config/version", ""))
-	if version != "":
-		footer.add_child(UiKit.mono("v" + version, UiKit.DIM, 10))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer.add_child(fill)
-	footer.add_child(UiKit.link_button("Player stats", UiKit.LIME, func() -> void: get_tree().change_scene_to_file("res://scenes/stats_menu.tscn")))
-	var stats_gap := Control.new()
-	stats_gap.custom_minimum_size = Vector2(24, 0)
-	footer.add_child(stats_gap)
-	footer.add_child(UiKit.link_button("Map editor", UiKit.LIME, func() -> void: get_tree().change_scene_to_file("res://scenes/map_editor.tscn")))
-	var editor_gap := Control.new()
-	editor_gap.custom_minimum_size = Vector2(24, 0)
-	footer.add_child(editor_gap)
-	footer.add_child(UiKit.link_button("Options", UiKit.LIME, func() -> void: get_tree().change_scene_to_file("res://scenes/options_menu.tscn")))
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(24, 0)
-	footer.add_child(gap)
-	if not OS.has_feature("web"):  # a browser tab is closed, not quit
-		footer.add_child(UiKit.link_button("Quit game", UiKit.DIM, func() -> void: get_tree().quit()))
-	else:
-		footer.add_child(UiKit.link_button("Full screen", UiKit.DIM, func() -> void:
-			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)))
 
 
 func _card(parent: Control, stretch: float, step: String, title: String, subtitle: String) -> VBoxContainer:

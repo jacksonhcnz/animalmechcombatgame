@@ -19,17 +19,16 @@ func _ready() -> void:
 
 func _build() -> void:
 	var page := UiKit.page(self)
-	UiKit.header(page)
+	var back := UiKit.outline_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+	back.name = "MainMenu"
+	back.custom_minimum_size = Vector2(150, 44)
+	UiKit.header(page, [back])
 	page.add_child(UiKit.mono("Operations / Player stats"))
 	var title_row := UiKit.hbox(page, 12)
 	var titles := UiKit.vbox(title_row, 4)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.add_child(UiKit.heading("Your stats", 44))
 	titles.add_child(UiKit.label("Kept on this PC from every match you play: online, hosted and offline practice.", 15, UiKit.DIM))
-	var back := UiKit.outline_button("Back", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
-	back.custom_minimum_size = Vector2(130, 0)
-	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	title_row.add_child(back)
 
 	_cards = UiKit.hbox(page, 10)
 

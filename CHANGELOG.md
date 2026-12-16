@@ -2,6 +2,14 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.54.1
+
+- The main menu's Player stats, Map editor, Options and Quit game are now buttons along the top, next to Feedback. The game's version now sits beside its name at the top left.
+- Player stats, Options, Manage mechs and story mode have their Main menu button at the top, next to Feedback. In Options, Reset tab to defaults, Cancel and Apply settings are up there too.
+- The map editor has a Main menu button in its top right corner, in place of the small Exit link.
+
+Online play needs 0.54.1 on both sides.
+
 ## 0.54.0
 
 - Weight is gone. Any mech can carry any loadout, so nothing is ever "too heavy", and the weight numbers and bars are gone from every screen.

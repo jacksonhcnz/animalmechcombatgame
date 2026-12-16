@@ -28,8 +28,10 @@ var embedded: bool = false
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var column := UiKit.page(self)
-	UiKit.header(column)
-	column.add_child(UiKit.link_button(_back_text(), UiKit.DIM, _go_back, true))
+	var back := UiKit.outline_button(_back_text(), _go_back)
+	back.name = "BackButton"
+	back.custom_minimum_size = Vector2(170, 44)
+	UiKit.header(column, [back])
 	column.add_child(UiKit.mono("01 / Prepare"))
 	var title_row := UiKit.hbox(column, 0)
 	var title := UiKit.heading("Build your advantage.", 50)
@@ -57,14 +59,6 @@ func _ready() -> void:
 	footer.add_child(_footer_left)
 	_footer_right = UiKit.mono("", UiKit.LIME, 11)
 	footer.add_child(_footer_right)
-	# A plain way back in the bottom right corner, as well as the small link at the top.
-	var back := UiKit.outline_button(_back_text(), _go_back)
-	back.name = "BackButton"
-	back.custom_minimum_size = Vector2(200, 0)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(16, 0)
-	footer.add_child(gap)
-	footer.add_child(back)
 	_refresh()
 	_remind_backup.call_deferred()
 

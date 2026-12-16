@@ -345,13 +345,34 @@ const FEEDBACK_URL := "https://forms.gle/j2zw3XkkHdHyG4zv8"
 const RELEASES_URL := "https://github.com/jacksonhcnz/animalmechcombatgame/releases/latest"
 
 
-## The top bar: game name at the left, the pilot's name at the right. Returns the name field.
-static func header(column: VBoxContainer) -> LineEdit:
+## The top bar: game name at the left, the pilot's name at the right, and the screen's own
+## buttons (`buttons`, such as Main menu) just left of Feedback. `show_version` puts the game's
+## version after the name. Returns the name field.
+static func header(column: VBoxContainer, buttons: Array = [], show_version: bool = false) -> LineEdit:
 	var top := hbox(column, 0)
 	var title := vbox(top, 4)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_child(mono("A M C   /   Combat Systems"))
-	title.add_child(heading("Animal Mech Combat", 22))
+	var name_row := hbox(title, 12)
+	var game_name := heading("Animal Mech Combat", 22)
+	# It shrinks to fit its width, so it needs room of its own beside the version.
+	game_name.custom_minimum_size = Vector2(heading_font().get_string_size(game_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 8.0, 0)
+	name_row.add_child(game_name)
+	var version := str(ProjectSettings.get_setting("application/config/version", ""))
+	if show_version and version != "":
+		var shown := mono("v" + version, DIM, 11)
+		shown.name = "Version"
+		shown.size_flags_vertical = Control.SIZE_SHRINK_END
+		name_row.add_child(shown)
+	for each: Variant in buttons:
+		var b := each as Control
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if b.custom_minimum_size.y < 44.0:
+			b.custom_minimum_size.y = 44.0
+		top.add_child(b)
+		var b_gap := Control.new()
+		b_gap.custom_minimum_size = Vector2(12, 0)
+		top.add_child(b_gap)
 	var feedback := outline_button("Feedback", func() -> void: OS.shell_open(FEEDBACK_URL))
 	feedback.custom_minimum_size = Vector2(150, 0)
 	feedback.size_flags_vertical = Control.SIZE_SHRINK_CENTER

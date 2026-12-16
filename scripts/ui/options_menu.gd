@@ -71,8 +71,22 @@ func _ready() -> void:
 	InputSetup.ensure_actions()
 	_draft = Settings.snapshot()
 	var column := UiKit.page(self)
-	UiKit.header(column)
-	column.add_child(UiKit.link_button("Main menu", UiKit.DIM, _cancel, true))
+	var reset := UiKit.outline_button("", _reset_tab)
+	reset.text = "Reset tab to defaults"
+	reset.name = "ResetTab"
+	for child in reset.get_children():
+		child.queue_free()
+	reset.custom_minimum_size = Vector2(210, 44)
+	var cancel := UiKit.outline_button("", _cancel)
+	cancel.text = "Cancel"
+	cancel.name = "Cancel"
+	for child in cancel.get_children():
+		child.queue_free()
+	cancel.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cancel.custom_minimum_size = Vector2(130, 44)
+	_apply_button = UiKit.primary_button("Apply settings", _apply)
+	_apply_button.custom_minimum_size = Vector2(190, 44)
+	UiKit.header(column, [reset, cancel, _apply_button])
 	column.add_child(UiKit.mono("System / Preferences"))
 	var title_row := UiKit.hbox(column, 0)
 	var title := UiKit.heading("Options", 56)
@@ -108,27 +122,10 @@ func _ready() -> void:
 	_right.size_flags_stretch_ratio = 1.0
 	body.add_child(_right)
 
-	var footer := UiKit.hbox(column, 16)
-	var reset := UiKit.outline_button("", _reset_tab)
-	reset.text = "Reset tab to defaults"
-	for child in reset.get_children():
-		child.queue_free()
-	reset.custom_minimum_size = Vector2(210, 44)
-	footer.add_child(reset)
+	# Whether everything is applied, under the panels (the buttons are in the top bar).
 	_status = UiKit.mono("", UiKit.DIM, 10)
-	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	footer.add_child(_status)
-	var cancel := UiKit.outline_button("", _cancel)
-	cancel.text = "Cancel"
-	for child in cancel.get_children():
-		child.queue_free()
-	cancel.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cancel.custom_minimum_size = Vector2(150, 44)
-	footer.add_child(cancel)
-	_apply_button = UiKit.primary_button("Apply settings", _apply)
-	_apply_button.custom_minimum_size = Vector2(230, 44)
-	footer.add_child(_apply_button)
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	column.add_child(_status)
 	_changed()
 
 	_confirm_timer = Timer.new()

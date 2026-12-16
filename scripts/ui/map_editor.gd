@@ -609,7 +609,9 @@ func _build_ui() -> void:
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Map name"
 	UiKit.style_input(_name_edit)
-	_name_edit.custom_minimum_size = Vector2(300, 34)
+	# The name box takes what room is left, so the bar fits narrower windows.
+	_name_edit.custom_minimum_size = Vector2(140, 34)
+	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_edit.add_theme_font_size_override("font_size", 15)
 	bar.add_child(_name_edit)
 	for item: Array in [["New", _show_new], ["Open", _show_open], ["Save", func() -> void: save()], ["Test", test]]:
@@ -617,7 +619,7 @@ func _build_ui() -> void:
 		_small(b, Vector2(76, 34))
 		bar.add_child(b)
 	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.custom_minimum_size = Vector2(8, 0)
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(gap)
 	_mirror_button = _toggle("Mirror (M)", true, func(on: bool) -> void: set_mirror(on))
@@ -630,8 +632,9 @@ func _build_ui() -> void:
 			_update_status())
 		_small(b, Vector2(70, 34))
 		bar.add_child(b)
-	var leave := UiKit.link_button("Exit", UiKit.DIM, _exit)
-	leave.add_theme_font_size_override("font_size", 14)
+	var leave := UiKit.outline_button("Main menu", _exit)
+	leave.name = "MainMenu"
+	_small(leave, Vector2(120, 34))
 	bar.add_child(leave)
 
 	var bottom := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 10)

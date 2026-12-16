@@ -27,7 +27,9 @@ func _ready() -> void:
 	Settings.apply_all()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var page := UiKit.page(self)
-	UiKit.header(page)
+	_main_menu = UiKit.outline_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+	_main_menu.custom_minimum_size = Vector2(150, 44)
+	UiKit.header(page, [_main_menu])
 	page.add_child(UiKit.mono("Operations / Story mode"))
 	var title_row := UiKit.hbox(page, 12)
 	var titles := UiKit.vbox(title_row, 4)
@@ -36,10 +38,6 @@ func _ready() -> void:
 	titles.add_child(_title)
 	_subtitle = UiKit.label("", 15, UiKit.DIM)
 	titles.add_child(_subtitle)
-	_main_menu = UiKit.outline_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
-	_main_menu.custom_minimum_size = Vector2(150, 0)
-	_main_menu.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	title_row.add_child(_main_menu)
 	_body = UiKit.vbox(page, 16)
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	render()
