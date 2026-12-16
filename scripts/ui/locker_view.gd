@@ -30,10 +30,10 @@ var _detail: VBoxContainer
 var _sure: String = ""
 
 
-static func open(parent: Node, in_match: NetSession = null, on_mechs: bool = false, on_upgrades: bool = false, on_shop: bool = false) -> LockerView:
+static func open(parent: Node, in_match: NetSession = null, on_mechs: bool = false, on_upgrades: bool = false, _on_shop: bool = false) -> LockerView:
 	var view := LockerView.new()
 	view.session = in_match
-	view.shop_open = on_shop
+	view.shop_open = true  # (the inventory itself is on the loadout page now)
 	view.mechs_open = on_mechs
 	view.upgrades_open = on_upgrades
 	parent.add_child(view)
@@ -54,7 +54,7 @@ func _ready() -> void:
 	var titles := UiKit.vbox(top, 4)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.add_child(UiKit.mono("Online loot"))
-	titles.add_child(UiKit.heading("Inventory", 36))
+	titles.add_child(UiKit.heading("Shop", 36))
 	_sub = UiKit.label("", 14, UiKit.DIM)
 	_sub.name = "LockerLine"
 	titles.add_child(_sub)
@@ -114,7 +114,7 @@ func shown() -> Array:
 
 func render() -> void:
 	var state := LockerProgress.state()
-	_sub.text = "%d of %d  /  %d scrap.  Guns, equipment and perks. Rarer guns have better parts and stranger tricks, but no extra damage." % [(state["guns"] as Array).size(), int(LockerStore.table()["locker"]), int(state["scrap"])]
+	_sub.text = "%d scrap  /  inventory %d of %d.  Guns, equipment and perks. Rarer guns have better parts and stranger tricks, but no extra damage." % [int(state["scrap"]), (state["guns"] as Array).size(), int(LockerStore.table()["locker"])]
 	_render_tabs()
 	for child in _grid.get_children():
 		_grid.remove_child(child)
@@ -137,7 +137,7 @@ func _render_tabs() -> void:
 	for child in _tabs.get_children():
 		_tabs.remove_child(child)
 		child.queue_free()
-	for tab: Array in [["Inventory", false], ["Today's shop", true]]:
+	for tab: Array in [["Today's shop", true]]:
 		var go := func() -> void:
 			shop_open = tab[1]
 			mechs_open = false

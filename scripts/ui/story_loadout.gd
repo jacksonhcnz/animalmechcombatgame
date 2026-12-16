@@ -26,6 +26,8 @@ var notice: String = ""
 var online_key: String = ""
 ## The mechs the last change took a found item from.
 var _moved_from: Array[String] = []
+## Online: the found item whose Scrap button was pressed once (a second press scraps it).
+var scrap_sure: String = ""
 var _filter: String = "all"
 var _notice_label: Label
 var _preview: MechPreview
@@ -183,7 +185,7 @@ func refresh() -> void:
 		child.queue_free()
 	var items := inventory(_filter)
 	for item in items:
-		_row.add_child(Card.new(self, item, ""))
+		_row.add_child(Card.new(self, item, "", false, online_key != ""))
 	if items.is_empty():
 		_row.add_child(UiKit.label("Nothing spare here. You find more after online matches." if online_key != "" else "Nothing spare here. The shop sells more, and you find guns after matches.", 14, UiKit.DIM))
 	_count.text = "Drag a card onto a slot   /   %d card%s" % [items.size(), "" if items.size() == 1 else "s"]
@@ -343,6 +345,24 @@ func _save_online(choice: Dictionary) -> String:
 	return ""
 
 
+## Online: scraps a found item in the carousel for scrap, on the second press.
+func scrap(uid: String) -> void:
+	if scrap_sure != uid:
+		scrap_sure = uid
+		refresh.call_deferred()
+		return
+	scrap_sure = ""
+	var g := LockerProgress.gun(uid)
+	if g.is_empty():
+		return
+	if bool(g.get("fav", false)):
+		LockerProgress.act("favourite", uid)  # favourites can't be scrapped; there's no list to unmark them in now
+	var done := LockerProgress.act("scrap", uid)
+	notice = str(done.get("text", ""))
+	changed.emit.call_deferred()
+	refresh.call_deferred()
+
+
 ## Takes something off your mech. A gun slot always holds a gun.
 func take_off(slot: String) -> void:
 	if online_key != "" and KINDS[slot] == "weapon":
@@ -438,12 +458,15 @@ class Card:
 	var item: Dictionary
 	var slot: String
 	var _page: StoryLoadout
+	## A Scrap button along the bottom (online found items in the carousel).
+	var _scrappable: bool = false
 
 
-	func _init(page: StoryLoadout, what: Dictionary, in_slot: String, floating: bool = false) -> void:
+	func _init(page: StoryLoadout, what: Dictionary, in_slot: String, floating: bool = false, scrappable: bool = false) -> void:
 		_page = page
 		item = what
 		slot = in_slot
+		_scrappable = scrappable and not floating and not (what["gun"] as Dictionary).is_empty()
 		custom_minimum_size = CARD_SIZE
 		mouse_filter = Control.MOUSE_FILTER_IGNORE if floating else Control.MOUSE_FILTER_PASS
 		if not floating:
@@ -522,6 +545,14 @@ class Card:
 			foot.append("Both slots")
 		if not foot.is_empty():
 			box.add_child(UiKit.mono("  /  ".join(foot), UiKit.TEXT, 10))
+		if _scrappable:
+			var uid := str(gun["uid"])
+			var sure := _page.scrap_sure == uid
+			var scrap := UiKit.link_button("Sure? Click again" if sure else "Scrap for %d" % LockerStore.scrap_value(gun), UiKit.LIME if sure else UiKit.DIM, func() -> void: _page.scrap(uid))
+			scrap.name = "Scrap"
+			scrap.add_theme_font_size_override("font_size", 12)
+			scrap.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			box.add_child(scrap)
 		tooltip_text = tip
 
 

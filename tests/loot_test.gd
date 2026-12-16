@@ -411,21 +411,26 @@ func _screens() -> void:
 	bring._set_loadout(pilot, old)
 	_check(pilot.loadout["equipment"] == "none" and pilot.loadout["primary"] == Loadout.DEFAULT["primary"], "and the server won't fly them either")
 	bring.free()
+	# Scrapping from the carousel: a card's Scrap link, pressed twice.
+	page = menu.find_child("OnlineLoadout", true, false)
+	await process_frame
+	var cards := page.find_children("Scrap", "Button", true, false)
+	_check(not cards.is_empty(), "the inventory's cards can be scrapped")
+	var spare := page.inventory("all")[0]
+	var spare_uid := str(spare["gun"]["uid"])
+	var count := LockerStore.shared().guns(PlayerKey.my_hash()).size()
+	page.scrap(spare_uid)
+	_check(LockerStore.shared().guns(PlayerKey.my_hash()).size() == count, "a first press only asks")
+	page.scrap(spare_uid)
+	await process_frame
+	_check(LockerStore.shared().guns(PlayerKey.my_hash()).size() == count - 1 and LockerProgress.gun(spare_uid).is_empty(), "a second press scraps it: %s" % page.notice)
+	LockerProgress.act("scrap", uid)
+	_check(LockerProgress.fitted(LoadoutStore.active_loadout("lion")).is_empty() and LockerProgress.gun_label(LoadoutStore.active_loadout("lion"), "secondary") != "", "a loadout with a scrapped gun falls back to the standard one")
 	menu.queue_free()
 	var view := LockerView.open(root)
 	await process_frame
-	_check(view.shown().size() > 0 and view.find_child("LockerSource", true, false) == null, "the inventory shows your guns, with no server to pick")
-	view.selected = uid
-	view.render()
-	_check(view.find_child("Compare", true, false) != null and (view.find_child("Fit_secondary", true, false) as Button).disabled, "with the fitted gun marked")
-	var count := LockerStore.shared().guns(PlayerKey.my_hash()).size()
-	view._act("scrap", uid)
-	await process_frame
-	_check(LockerStore.shared().guns(PlayerKey.my_hash()).size() == count - 1, "and scraps")
-	_check(LockerProgress.fitted(LoadoutStore.active_loadout("lion")).is_empty() and LockerProgress.gun_label(LoadoutStore.active_loadout("lion"), "secondary") != "", "a loadout with a scrapped gun falls back to the standard one")
-	view.shop_open = true
-	view.render()
-	_check(view.shown().size() == 4 and view.find_child("BuyGun", true, false) != null, "the shop tab sells guns")
+	_check(view.shop_open and view.find_child("GunsTab", true, false) == null, "the shop has no inventory tab")
+	_check(view.shown().size() == 4 and view.find_child("BuyGun", true, false) != null, "and sells guns")
 	view.close_view()
 	await process_frame
 
@@ -490,21 +495,13 @@ func _one_mech() -> void:
 	_check(LockerProgress.fit("lion", g, "primary") == "", "fitted to the lion")
 	_check(LoadoutStore.holder_of(uid) == "lion" and LoadoutStore.holder_of(uid, "lion") == "", "the lion has it")
 	LaunchConfig.mech_id = "velociraptor"
-	var view := LockerView.open(root)
-	await process_frame
-	_check(not view.shown().any(func(each: Dictionary) -> bool: return str(each["uid"]) == uid), "the raptor's inventory doesn't show the lion's gun")
-	view.queue_free()
 	var menu: LoadoutMenu = load("res://scenes/loadout_menu.tscn").instantiate()
 	root.add_child(menu)
 	await process_frame
 	var page: StoryLoadout = menu.find_child("OnlineLoadout", true, false)
-	_check(page != null and not page.inventory("all").any(func(item: Dictionary) -> bool: return str(item["gun"].get("uid", "")) == uid), "nor does its loadout page")
+	_check(page != null and not page.inventory("all").any(func(item: Dictionary) -> bool: return str(item["gun"].get("uid", "")) == uid), "the raptor's inventory doesn't show the lion's gun")
 	menu.queue_free()
 	LaunchConfig.mech_id = "lion"
-	view = LockerView.open(root)
-	await process_frame
-	_check(view.shown().any(func(each: Dictionary) -> bool: return str(each["uid"]) == uid), "the lion's does")
-	view.queue_free()
 	await process_frame
 	_check(LockerProgress.fit("velociraptor", g, "primary") == "", "then fitted to the raptor")
 	_check(str(LoadoutStore.active_loadout("velociraptor").get("guns", {}).get("primary", "")) == uid, "the raptor has it now")

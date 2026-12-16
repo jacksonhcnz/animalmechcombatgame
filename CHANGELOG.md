@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.54.3
+
+- The Shop no longer has an Inventory tab: your inventory lives on the Manage mechs page.
+- Each card in the Manage mechs inventory has a "Scrap for ..." link. Click it twice to scrap the item for scrap.
+
+Online play needs 0.54.3 on both sides.
+
 ## 0.54.2
 
 - Manage mechs: the Inventory button is gone (your inventory is already on the page), and a new Shop button next to Main menu opens today's shop.
