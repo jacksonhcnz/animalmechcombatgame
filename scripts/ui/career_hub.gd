@@ -194,12 +194,6 @@ func _render_hub() -> void:
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(fill)
-	var logs := UiKit.link_button("Chat logs (temporary)", UiKit.DIM, func() -> void: ChatLogView.open(self))
-	logs.name = "ChatLogs"
-	footer.add_child(logs)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(24, 0)
-	footer.add_child(gap)
 	var retire := UiKit.link_button("Retire (delete this career)", UiKit.DIM, _press_retire, true)
 	retire.name = "Retire"
 	footer.add_child(retire)

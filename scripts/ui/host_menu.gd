@@ -22,12 +22,19 @@ func _ready() -> void:
 	render()
 
 
+## What players outside your home network need, shown when you hover over Start hosting.
+const FIREWALL_TIP := "For players outside your home network, open these ports on your firewall and router (port forwarding):\n  UDP %d: players on the desktop game\n  TCP %d: players in a web browser\nOn your own network, Scan also uses UDP %d.\nWindows may ask to let the game through its firewall the first time: say yes." % [NetProtocol.DEFAULT_PORT, NetProtocol.DEFAULT_PORT, NetProtocol.DISCOVERY_PORT]
+
+
 func _build() -> void:
 	var page := UiKit.page(self)
 	var back := UiKit.primary_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
 	back.name = "MainMenu"
 	back.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
-	UiKit.header(page, [back])
+	var start := UiKit.primary_button("Start hosting", start_hosting)
+	start.name = "StartHosting"
+	start.tooltip_text = FIREWALL_TIP
+	UiKit.header(page, [start, back])
 	UiKit.page_title(page, "Operations / Host a match", "Host a match", "Others join from Join by address or Scan on their main menu. You fly %s with your active loadout." % UiKit.mech_name(LaunchConfig.mech_id))
 
 	# Presets.
@@ -79,13 +86,6 @@ func _build() -> void:
 	columns.add_child(right)
 	_maps_box = UiKit.vbox(right, 8)
 
-	var start_row := UiKit.hbox(page, 12)
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	start_row.add_child(fill)
-	var start := UiKit.primary_button("Start hosting", start_hosting)
-	start.custom_minimum_size = Vector2(260, UiKit.CONTROL_HEIGHT)
-	start_row.add_child(start)
 
 
 func render() -> void:

@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.54.7
+
+- Host a match: Start hosting is now at the top, next to Main menu. Hover over it to see which firewall ports to open so players outside your home network can join (UDP 7777 for the desktop game, TCP 7777 for players in a web browser).
+- The temporary Chat logs buttons are gone from the main menu, story mode and the pause menu.
+
+Online play needs 0.54.7 on both sides.
+
 ## 0.54.6
 
 - The Main menu button is the same width as the other buttons along the top, and every top button on every screen now lines up at one width.

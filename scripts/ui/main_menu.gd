@@ -223,9 +223,6 @@ func _build_range_card(parent: Control) -> void:
 		var button := UiKit.primary_button("%dv%d" % [size, size], _on_practice.bind(size))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sizes.add_child(button)
-	var logs := UiKit.link_button("Chat logs (temporary)", UiKit.DIM, func() -> void: ChatLogView.open(self))
-	logs.name = "ChatLogs"
-	box.add_child(logs)
 
 
 func _build_multiplayer_card(parent: Control) -> void:

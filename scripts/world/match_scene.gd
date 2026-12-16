@@ -43,7 +43,6 @@ func _ready() -> void:
 	add_child(hud)
 	_pause = PauseMenu.new()
 	_pause.stats_button = not _career()
-	_pause.chat_button = true
 	if _career():
 		_pause.leave_text = "Forfeit and leave"
 	add_child(_pause)

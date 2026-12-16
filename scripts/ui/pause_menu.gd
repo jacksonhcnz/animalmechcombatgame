@@ -11,8 +11,6 @@ signal stats_requested
 var loadouts_button: bool = false
 ## Matches add a Pilot stats button (the stats of everyone on the server).
 var stats_button: bool = false
-## Matches add a Chat logs button (what the computer pilots said; see ChatLog).
-var chat_button: bool = false
 ## What the leave button says (story mode leaves to the career hub).
 var leave_text: String = "Main menu"
 
@@ -43,8 +41,6 @@ func _ready() -> void:
 		_button(box, "Loadouts", func() -> void: loadouts_requested.emit())
 	if stats_button:
 		_button(box, "Pilot stats", func() -> void: stats_requested.emit())
-	if chat_button:
-		_button(box, "Chat logs (temporary)", func() -> void: ChatLogView.open(get_tree().root))
 	_button(box, leave_text, func() -> void: leave_requested.emit())
 
 
