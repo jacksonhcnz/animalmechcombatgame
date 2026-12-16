@@ -28,7 +28,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var page := UiKit.page(self)
 	_main_menu = UiKit.primary_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
-	_main_menu.custom_minimum_size = Vector2(190, UiKit.CONTROL_HEIGHT)
+	_main_menu.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
 	UiKit.header(page, [_main_menu])
 	var title_row := UiKit.page_title(page, "Operations / Story mode", "")
 	_title = title_row.find_child("PageTitle", true, false)

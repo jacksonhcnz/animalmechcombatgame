@@ -30,7 +30,7 @@ func _ready() -> void:
 	var column := UiKit.page(self)
 	var back := UiKit.primary_button(_back_text(), _go_back)
 	back.name = "BackButton"
-	back.custom_minimum_size = Vector2(190, UiKit.CONTROL_HEIGHT)
+	back.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
 	var shop := UiKit.outline_button("Shop", func() -> void:
 		LaunchConfig.mech_id = _mech_id()
 		LockerView.open(get_tree().root, null, false, false, true).closed.connect(_refresh))

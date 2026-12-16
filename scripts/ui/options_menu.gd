@@ -83,9 +83,9 @@ func _ready() -> void:
 	for child in cancel.get_children():
 		child.queue_free()
 	cancel.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cancel.custom_minimum_size = Vector2(130, 44)
+	cancel.custom_minimum_size = Vector2(150, 44)
 	_apply_button = UiKit.primary_button("Apply settings", _apply)
-	_apply_button.custom_minimum_size = Vector2(190, 44)
+	_apply_button.custom_minimum_size = Vector2(150, 44)
 	UiKit.header(column, [reset, cancel, _apply_button])
 	UiKit.page_title(column, "Operations / Options", "Options", "Make the battlefield feel like home.")
 

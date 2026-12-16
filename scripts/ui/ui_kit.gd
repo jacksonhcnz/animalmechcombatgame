@@ -426,8 +426,8 @@ static func header(page_column: VBoxContainer, buttons: Array = [], show_version
 	for each: Variant in buttons:
 		var b := each as Control
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		if b.custom_minimum_size.y < 44.0:
-			b.custom_minimum_size.y = 44.0
+		# Every top-bar button is at least as wide as Feedback, so they line up as a set.
+		b.custom_minimum_size = Vector2(maxf(b.custom_minimum_size.x, 150.0), maxf(b.custom_minimum_size.y, CONTROL_HEIGHT))
 		top.add_child(b)
 		var b_gap := Control.new()
 		b_gap.custom_minimum_size = Vector2(12, 0)

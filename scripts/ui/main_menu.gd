@@ -53,12 +53,12 @@ func _build() -> void:
 		var scene_path: String = item[1]
 		var b := UiKit.outline_button(item[0], func() -> void: get_tree().change_scene_to_file(scene_path))
 		b.name = str(item[0]).replace(" ", "")
-		b.custom_minimum_size = Vector2(130, 44)
+		b.custom_minimum_size = Vector2(150, 44)
 		top_buttons.append(b)
 	if not OS.has_feature("web"):  # a browser tab is closed, not quit
 		var quit := UiKit.outline_button("Quit game", func() -> void: get_tree().quit())
 		quit.name = "QuitGame"
-		quit.custom_minimum_size = Vector2(130, 44)
+		quit.custom_minimum_size = Vector2(150, 44)
 		top_buttons.append(quit)
 	else:
 		var full := UiKit.outline_button("Full screen", func() -> void:
