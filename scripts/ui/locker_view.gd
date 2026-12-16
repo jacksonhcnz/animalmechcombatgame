@@ -30,9 +30,10 @@ var _detail: VBoxContainer
 var _sure: String = ""
 
 
-static func open(parent: Node, in_match: NetSession = null, on_mechs: bool = false, on_upgrades: bool = false) -> LockerView:
+static func open(parent: Node, in_match: NetSession = null, on_mechs: bool = false, on_upgrades: bool = false, on_shop: bool = false) -> LockerView:
 	var view := LockerView.new()
 	view.session = in_match
+	view.shop_open = on_shop
 	view.mechs_open = on_mechs
 	view.upgrades_open = on_upgrades
 	parent.add_child(view)

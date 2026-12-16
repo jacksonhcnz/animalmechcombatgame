@@ -31,19 +31,17 @@ func _ready() -> void:
 	var back := UiKit.outline_button(_back_text(), _go_back)
 	back.name = "BackButton"
 	back.custom_minimum_size = Vector2(170, 44)
-	UiKit.header(column, [back])
+	var shop := UiKit.outline_button("Shop", func() -> void:
+		LaunchConfig.mech_id = _mech_id()
+		LockerView.open(get_tree().root, null, false, false, true).closed.connect(_refresh))
+	shop.name = "ShopButton"
+	shop.custom_minimum_size = Vector2(130, 44)
+	UiKit.header(column, [shop, back])
 	column.add_child(UiKit.mono("01 / Prepare"))
 	var title_row := UiKit.hbox(column, 0)
 	var title := UiKit.heading("Build your advantage.", 50)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title)
-	var locker := UiKit.outline_button("Inventory", func() -> void:
-		LaunchConfig.mech_id = _mech_id()
-		LockerView.open(get_tree().root).closed.connect(_refresh))
-	locker.name = "InventoryButton"
-	locker.custom_minimum_size = Vector2(150, 40)
-	locker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	title_row.add_child(locker)
 	title_row.add_theme_constant_override("separation", 12)
 
 	var body := UiKit.hbox(column, 18)

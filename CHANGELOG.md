@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.54.2
+
+- Manage mechs: the Inventory button is gone (your inventory is already on the page), and a new Shop button next to Main menu opens today's shop.
+
+Online play needs 0.54.2 on both sides.
+
 ## 0.54.1
 
 - The main menu's Player stats, Map editor, Options and Quit game are now buttons along the top, next to Feedback. The game's version now sits beside its name at the top left.
