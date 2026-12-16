@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.51.1
+
+- In the Inventory screen, the "Your guns" tab is now called "Inventory", since it holds your gear and perks too.
+
+Online play needs 0.51.1 on both sides.
+
 ## 0.51.0
 
 - Options > Account now saves your multiplayer inventory to a file: your guns, scrap, mechs, upgrades, loadouts, names and paint. Load the file on another computer (or after reinstalling) to carry on where you left off. Loading replaces what's there, so the game asks first.

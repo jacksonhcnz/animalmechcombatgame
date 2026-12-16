@@ -134,7 +134,7 @@ func _render_tabs() -> void:
 	for child in _tabs.get_children():
 		_tabs.remove_child(child)
 		child.queue_free()
-	for tab: Array in [["Your guns", false], ["Today's shop", true]]:
+	for tab: Array in [["Inventory", false], ["Today's shop", true]]:
 		var go := func() -> void:
 			shop_open = tab[1]
 			mechs_open = false
