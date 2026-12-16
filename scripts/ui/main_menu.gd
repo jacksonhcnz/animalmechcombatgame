@@ -53,12 +53,12 @@ func _build() -> void:
 		var scene_path: String = item[1]
 		var b := UiKit.outline_button(item[0], func() -> void: get_tree().change_scene_to_file(scene_path))
 		b.name = str(item[0]).replace(" ", "")
-		b.custom_minimum_size = Vector2(150, 44)
+		b.custom_minimum_size = Vector2(140, 44)
 		top_buttons.append(b)
 	if not OS.has_feature("web"):  # a browser tab is closed, not quit
 		var quit := UiKit.outline_button("Quit game", func() -> void: get_tree().quit())
 		quit.name = "QuitGame"
-		quit.custom_minimum_size = Vector2(150, 44)
+		quit.custom_minimum_size = Vector2(140, 44)
 		top_buttons.append(quit)
 	else:
 		var full := UiKit.outline_button("Full screen", func() -> void:
@@ -69,7 +69,7 @@ func _build() -> void:
 	_name_edit = UiKit.header(column, top_buttons, true)
 
 	var title_row := UiKit.page_title(column, "Operations / Main menu", "Ready for deployment?", "Configure your mech. Test your build. Enter the fight.")
-	_status = UiKit.mono("", UiKit.DIM, 11)
+	_status = UiKit.mono("", UiKit.DIM, UiKit.CAPTION_SIZE)
 	_status.size_flags_vertical = Control.SIZE_SHRINK_END
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.custom_minimum_size = Vector2(220, 0)
@@ -107,7 +107,7 @@ func _wrapped(text: String, font_size: int = 13) -> Label:
 
 func _build_story_card(parent: Control) -> void:
 	var box := _card(parent, 1.0, "01 / Career", "Story", "Join a team, earn credits, climb the leagues.")
-	box.add_child(UiKit.mono("Pilot", UiKit.DIM, 10))
+	box.add_child(UiKit.mono("Pilot", UiKit.DIM, UiKit.CAPTION_SIZE))
 	_pilot_pick = OptionButton.new()
 	_pilot_pick.name = "PilotPick"
 	_pilot_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -138,7 +138,7 @@ func _build_story_card(parent: Control) -> void:
 	_pilot_mech.custom_minimum_size = Vector2(0, 170)
 	_pilot_mech.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stage.add_child(_pilot_mech)
-	_empty_stage = UiKit.label("A new pilot picks a team and a mech.", 13, UiKit.DIM)
+	_empty_stage = UiKit.label("A new pilot picks a team and a mech.", UiKit.SMALL_SIZE, UiKit.DIM)
 	_empty_stage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_empty_stage.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_empty_stage.custom_minimum_size = Vector2(200, 0)
@@ -180,20 +180,20 @@ func _build_range_card(parent: Control) -> void:
 	target.custom_minimum_size = Vector2(0, 90)
 	picture.add_child(target)
 	box.add_child(UiKit.mono("Offline / No match required"))
-	var note := UiKit.label("Try your loadout on targets, or fight computer pilots.", 14, UiKit.DIM)
+	var note := UiKit.label("Try your loadout on targets, or fight computer pilots.", UiKit.BODY_SIZE, UiKit.DIM)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(note)
 	UiKit.spacer(box)
 	box.add_child(UiKit.outline_button("Enter test range", _on_test_range))
 	UiKit.rule(box)
-	box.add_child(UiKit.mono("Versus computer / Offline", UiKit.DIM, 10))
+	box.add_child(UiKit.mono("Versus computer / Offline", UiKit.DIM, UiKit.CAPTION_SIZE))
 	var pickers := UiKit.hbox(box, 8)
 	var map_box := UiKit.vbox(pickers, 4)
 	map_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	map_box.add_child(UiKit.mono("Map", UiKit.DIM, 10))
+	map_box.add_child(UiKit.mono("Map", UiKit.DIM, UiKit.CAPTION_SIZE))
 	var level_box := UiKit.vbox(pickers, 4)
 	level_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	level_box.add_child(UiKit.mono("Computer pilots' level", UiKit.DIM, 10))
+	level_box.add_child(UiKit.mono("Computer pilots' level", UiKit.DIM, UiKit.CAPTION_SIZE))
 	_map_pick = OptionButton.new()
 	_map_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var map_ids: Array[String] = GameData.ids("maps")
@@ -239,13 +239,13 @@ func _build_multiplayer_card(parent: Control) -> void:
 	var host_row := UiKit.hbox(box, 10)
 	var host_text := UiKit.vbox(host_row, 2)
 	host_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	host_text.add_child(UiKit.label("Host a match", 18))
+	host_text.add_child(UiKit.label("Host a match", UiKit.SUBHEADING_SIZE))
 	host_text.add_child(_wrapped(_host_summary()))
 	var host := UiKit.primary_button("Host", _on_host)
 	host.custom_minimum_size = Vector2(130, 44)
 	host_row.add_child(host)
 	UiKit.rule(box)
-	box.add_child(UiKit.label("Join by address", 18))
+	box.add_child(UiKit.label("Join by address", UiKit.SUBHEADING_SIZE))
 	var join_row := UiKit.hbox(box, 10)
 	_address_edit = LineEdit.new()
 	GameSettings.load_settings()
@@ -270,7 +270,7 @@ func _build_multiplayer_card(parent: Control) -> void:
 	var lan_row := UiKit.hbox(box, 10)
 	var lan_text := UiKit.vbox(lan_row, 2)
 	lan_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lan_text.add_child(UiKit.label("Local network", 16))
+	lan_text.add_child(UiKit.label("Local network", UiKit.BODY_SIZE))
 	lan_text.add_child(_wrapped("Find nearby matches on your LAN."))
 	var scan := UiKit.outline_button("Scan", _on_scan)
 	scan.custom_minimum_size = Vector2(130, 44)
@@ -279,7 +279,7 @@ func _build_multiplayer_card(parent: Control) -> void:
 	var browse_row := UiKit.hbox(box, 10)
 	var browse_text := UiKit.vbox(browse_row, 2)
 	browse_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	browse_text.add_child(UiKit.label("Server browser", 16))
+	browse_text.add_child(UiKit.label("Server browser", UiKit.BODY_SIZE))
 	browse_text.add_child(_wrapped("Find public matches online. Coming soon."))
 	var browse := UiKit.outline_button("Browse", func() -> void: _set_status("The server browser is coming soon"))
 	browse.name = "ServerBrowser"
@@ -312,17 +312,17 @@ func _add_manage_mechs(box: VBoxContainer) -> void:
 func _build_web_multiplayer(box: VBoxContainer) -> void:
 	UiKit.rule(box)
 	var here := page_server()
-	box.add_child(UiKit.label("Join this server", 18))
+	box.add_child(UiKit.label("Join this server", UiKit.SUBHEADING_SIZE))
 	var shown := str(JavaScriptBridge.eval("window.location.host", true)) if here.begins_with("wss://") else here
-	box.add_child(UiKit.label("The server this page came from (%s)." % shown if here != "" else "Type the server's address below.", 13, UiKit.DIM))
+	box.add_child(UiKit.label("The server this page came from (%s)." % shown if here != "" else "Type the server's address below.", UiKit.SMALL_SIZE, UiKit.DIM))
 	if here != "":
 		var join_here := UiKit.primary_button("Join", func() -> void:
 			_address_edit.text = here
 			_on_join())
-		join_here.custom_minimum_size = Vector2(150, 44)
+		join_here.custom_minimum_size = Vector2(140, 44)
 		box.add_child(join_here)
 	UiKit.rule(box)
-	box.add_child(UiKit.label("Join by address", 18))
+	box.add_child(UiKit.label("Join by address", UiKit.SUBHEADING_SIZE))
 	var join_row := UiKit.hbox(box, 10)
 	_address_edit = LineEdit.new()
 	_address_edit.text = here
@@ -332,20 +332,20 @@ func _build_web_multiplayer(box: VBoxContainer) -> void:
 	UiKit.style_input(_address_edit)
 	join_row.add_child(_address_edit)
 	var join := UiKit.outline_button("Join", _on_join)
-	join.custom_minimum_size = Vector2(150, 44)
+	join.custom_minimum_size = Vector2(140, 44)
 	join_row.add_child(join)
 	UiKit.rule(box)
 	var desktop_row := UiKit.hbox(box, 10)
 	var desktop_text := UiKit.vbox(desktop_row, 2)
 	desktop_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	desktop_text.add_child(UiKit.label("Desktop version", 16))
-	var why := UiKit.label("Smoother online play, hosting your own matches, LAN games and VR. Free for Windows.", 13, UiKit.DIM)
+	desktop_text.add_child(UiKit.label("Desktop version", UiKit.BODY_SIZE))
+	var why := UiKit.label("Smoother online play, hosting your own matches, LAN games and VR. Free for Windows.", UiKit.SMALL_SIZE, UiKit.DIM)
 	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desktop_text.add_child(why)
 	var download := UiKit.outline_button("Download", func() -> void: OS.shell_open(UiKit.RELEASES_URL))
 	download.name = "DownloadDesktop"
 	download.tooltip_text = "Opens the latest release on GitHub in a new tab"
-	download.custom_minimum_size = Vector2(150, 44)
+	download.custom_minimum_size = Vector2(140, 44)
 	download.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	desktop_row.add_child(download)
 	_ruleset_pick = OptionButton.new()  # unused in a browser, but read with the other choices

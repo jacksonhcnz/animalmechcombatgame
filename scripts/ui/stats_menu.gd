@@ -21,7 +21,7 @@ func _build() -> void:
 	var page := UiKit.page(self)
 	var back := UiKit.primary_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
 	back.name = "MainMenu"
-	back.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
+	back.custom_minimum_size = Vector2(140, UiKit.CONTROL_HEIGHT)
 	UiKit.header(page, [back])
 	UiKit.page_title(page, "Operations / Player stats", "Your stats", "Kept on this PC from every match you play: online, hosted and offline practice.")
 
@@ -32,7 +32,7 @@ func _build() -> void:
 	by_format.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lower.add_child(by_format)
 	var format_box := UiKit.vbox(by_format, 12)
-	format_box.add_child(UiKit.mono("Games by format", UiKit.DIM, 11))
+	format_box.add_child(UiKit.mono("Games by format", UiKit.DIM, UiKit.CAPTION_SIZE))
 	_formats = GridContainer.new()
 	_formats.columns = 4
 	_formats.add_theme_constant_override("h_separation", 28)
@@ -43,8 +43,8 @@ func _build() -> void:
 	about.custom_minimum_size = Vector2(420, 0)
 	lower.add_child(about)
 	var about_box := UiKit.vbox(about, 8)
-	about_box.add_child(UiKit.mono("Sharing", UiKit.DIM, 11))
-	var text := UiKit.label("Your stats stay on this PC. When you join a server they go with you, so everyone playing there can compare: in a match, open the pause menu (Esc) and pick Pilot stats. Servers don't keep them.\n\nAccuracy counts each trigger pull of a ranged weapon as one shot, and a shot that hurts an enemy as one hit. A game counts when you're still there at the end of the match; Other is free-for-all and uneven teams.", 13, UiKit.DIM)
+	about_box.add_child(UiKit.mono("Sharing", UiKit.DIM, UiKit.CAPTION_SIZE))
+	var text := UiKit.label("Your stats stay on this PC. When you join a server they go with you, so everyone playing there can compare: in a match, open the pause menu (Esc) and pick Pilot stats. Servers don't keep them.\n\nAccuracy counts each trigger pull of a ranged weapon as one shot, and a shot that hurts an enemy as one hit. A game counts when you're still there at the end of the match; Other is free-for-all and uneven teams.", UiKit.SMALL_SIZE, UiKit.DIM)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about_box.add_child(text)
 	_reset = UiKit.link_button("Reset my stats", UiKit.DIM, _press_reset, true)
@@ -63,14 +63,14 @@ func render() -> void:
 	for child in _formats.get_children():
 		child.queue_free()
 	for title in ["FORMAT", "GAMES", "WON", "WIN RATE"]:
-		_formats.add_child(UiKit.mono(title, UiKit.DIM, 11))
+		_formats.add_child(UiKit.mono(title, UiKit.DIM, UiKit.CAPTION_SIZE))
 	for format in StatsStore.FORMATS + ["other"]:
 		var games := StatsStore.games_in(me, format)
 		var wins := StatsStore.games_in(me, format, "wins")
-		_formats.add_child(UiKit.label(format if format != "other" else "Other", 16))
-		_formats.add_child(UiKit.mono(str(games), UiKit.TEXT, 15))
-		_formats.add_child(UiKit.mono(str(wins), UiKit.TEXT, 15))
-		_formats.add_child(UiKit.mono("%d%%" % roundi(100.0 * wins / games) if games > 0 else "-", UiKit.LIME if games > 0 else UiKit.DIM, 15))
+		_formats.add_child(UiKit.label(format if format != "other" else "Other", UiKit.BODY_SIZE))
+		_formats.add_child(UiKit.mono(str(games), UiKit.TEXT, UiKit.BODY_SIZE))
+		_formats.add_child(UiKit.mono(str(wins), UiKit.TEXT, UiKit.BODY_SIZE))
+		_formats.add_child(UiKit.mono("%d%%" % roundi(100.0 * wins / games) if games > 0 else "-", UiKit.LIME if games > 0 else UiKit.DIM, UiKit.BODY_SIZE))
 
 
 func _card(title: String, big: String, small: String) -> void:
@@ -78,9 +78,9 @@ func _card(title: String, big: String, small: String) -> void:
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cards.add_child(card)
 	var inner := UiKit.vbox(card, 2)
-	inner.add_child(UiKit.mono(title.to_upper(), UiKit.DIM, 10))
+	inner.add_child(UiKit.mono(title.to_upper(), UiKit.DIM, UiKit.CAPTION_SIZE))
 	inner.add_child(UiKit.heading(big, UiKit.PANEL_TITLE_SIZE))
-	inner.add_child(UiKit.label(small, 13, UiKit.DIM))
+	inner.add_child(UiKit.label(small, UiKit.SMALL_SIZE, UiKit.DIM))
 
 
 ## Asks once ("press again to reset"), then clears your stats.

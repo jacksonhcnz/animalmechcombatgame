@@ -612,7 +612,7 @@ func _build_ui() -> void:
 	# The name box takes what room is left, so the bar fits narrower windows.
 	_name_edit.custom_minimum_size = Vector2(140, 34)
 	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_edit.add_theme_font_size_override("font_size", 15)
+	_name_edit.add_theme_font_size_override("font_size", UiKit.BODY_SIZE)
 	bar.add_child(_name_edit)
 	for item: Array in [["New", _show_new], ["Open", _show_open], ["Save", func() -> void: save()], ["Test", test]]:
 		var b := UiKit.outline_button(item[0], item[1]) if item[0] != "Test" else UiKit.primary_button(item[0], item[1])
@@ -642,7 +642,7 @@ func _build_ui() -> void:
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_ui.add_child(bottom)
 	var column := UiKit.vbox(bottom, 4)
-	_status = UiKit.mono("", UiKit.LIME, 11)
+	_status = UiKit.mono("", UiKit.LIME, UiKit.CAPTION_SIZE)
 	column.add_child(_status)
 	_tabs = UiKit.hbox(column, 6)
 	for category: String in BlockMap.catalog().get("categories", []):
@@ -650,7 +650,7 @@ func _build_ui() -> void:
 			_category = category
 			_fill_palette(), true)
 		tab.set_meta("category", category)
-		tab.add_theme_font_size_override("font_size", 12)
+		tab.add_theme_font_size_override("font_size", UiKit.SMALL_SIZE)
 		_tabs.add_child(tab)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 46)
@@ -659,9 +659,9 @@ func _build_ui() -> void:
 	_palette = HBoxContainer.new()
 	_palette.add_theme_constant_override("separation", 6)
 	scroll.add_child(_palette)
-	var help := UiKit.label(HELP, 10, UiKit.DIM)
+	var help := UiKit.label(HELP, UiKit.CAPTION_SIZE, UiKit.DIM)
 	column.add_child(help)
-	_message = UiKit.label("", 12, UiKit.TEXT)
+	_message = UiKit.label("", UiKit.SMALL_SIZE, UiKit.TEXT)
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_message)
 	_fill_palette()
@@ -747,7 +747,7 @@ func _open_popup(title: String) -> VBoxContainer:
 	_popup.custom_minimum_size = Vector2(460, 0)
 	_ui.add_child(_popup)
 	var box := UiKit.vbox(_popup, 10)
-	box.add_child(UiKit.heading(title, 30))
+	box.add_child(UiKit.heading(title, UiKit.PANEL_TITLE_SIZE))
 	_popup.resized.connect(func() -> void:
 		if _popup != null:
 			_popup.position = (_ui.size - _popup.size) * 0.5)
@@ -759,16 +759,16 @@ func _show_new() -> void:
 	var name_edit := LineEdit.new()
 	name_edit.text = "New map"
 	UiKit.style_input(name_edit)
-	box.add_child(UiKit.mono("Name", UiKit.DIM, 10))
+	box.add_child(UiKit.mono("Name", UiKit.DIM, UiKit.CAPTION_SIZE))
 	box.add_child(name_edit)
-	box.add_child(UiKit.mono("Size (cells of 8 m)", UiKit.DIM, 10))
+	box.add_child(UiKit.mono("Size (cells of 8 m)", UiKit.DIM, UiKit.CAPTION_SIZE))
 	var size_pick := OptionButton.new()
 	for s in SIZES:
 		size_pick.add_item("%d × %d  (%d m across%s)" % [s, s, int(s * BlockMap.cell()), ", Crater Town size" if s == SIZES[-1] else ""])
 	size_pick.select(1)
 	UiKit.style_input(size_pick)
 	box.add_child(size_pick)
-	box.add_child(UiKit.mono("Shape", UiKit.DIM, 10))
+	box.add_child(UiKit.mono("Shape", UiKit.DIM, UiKit.CAPTION_SIZE))
 	var shape_pick := OptionButton.new()
 	shape_pick.add_item("Square, walled")
 	shape_pick.add_item("Round, under a dome")
@@ -786,11 +786,11 @@ func _show_open() -> void:
 	var box := _open_popup("Open a map")
 	var ids := MapStore.ids()
 	if ids.is_empty():
-		box.add_child(UiKit.label("No saved maps yet.", 14, UiKit.DIM))
+		box.add_child(UiKit.label("No saved maps yet.", UiKit.BODY_SIZE, UiKit.DIM))
 	for id in ids:
 		var row := UiKit.hbox(box, 8)
 		var def := MapStore.load_map(id)
-		var name_label := UiKit.label("%s   %s" % [def.get("name", id), "(%d blocks)" % def.get("blocks", []).size()], 15)
+		var name_label := UiKit.label("%s   %s" % [def.get("name", id), "(%d blocks)" % def.get("blocks", []).size()], UiKit.BODY_SIZE)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
 		row.add_child(UiKit.outline_button("Open", func() -> void:

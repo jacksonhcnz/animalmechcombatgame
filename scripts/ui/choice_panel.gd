@@ -76,7 +76,7 @@ func _on_match_changed() -> void:
 
 ## The team buttons, when the host lets pilots choose: each shows who is on it.
 func _build_teams() -> void:
-	_body.add_child(UiKit.mono("Team", UiKit.DIM, 10))
+	_body.add_child(UiKit.mono("Team", UiKit.DIM, UiKit.CAPTION_SIZE))
 	var row := UiKit.hbox(_body, 8)
 	var mine := int(session.teams.get(session.my_id, 0))
 	for team in [1, 2]:
@@ -100,9 +100,9 @@ func _build_loot() -> void:
 	var melted: Array = found.get("melted", [])
 	var row := UiKit.hbox(_body, 20)
 	row.name = "Loot"
-	row.add_child(UiKit.mono("Match loot  /  +%d scrap%s" % [int(found.get("scrap", 0)), "" if melted.is_empty() else "  /  inventory full: %d scrapped" % melted.size()], UiKit.LIME, 11))
+	row.add_child(UiKit.mono("Match loot  /  +%d scrap%s" % [int(found.get("scrap", 0)), "" if melted.is_empty() else "  /  inventory full: %d scrapped" % melted.size()], UiKit.LIME, UiKit.CAPTION_SIZE))
 	for g: Dictionary in guns:
-		var text := UiKit.label("%s  (%s %s)" % [Guns.gun_name(g), Guns.rarity(str(g["rarity"]))["name"], Guns.type(str(g["type"]))["name"]], 14, Guns.rarity_color(g))
+		var text := UiKit.label("%s  (%s %s)" % [Guns.gun_name(g), Guns.rarity(str(g["rarity"]))["name"], Guns.type(str(g["type"]))["name"]], UiKit.BODY_SIZE, Guns.rarity_color(g))
 		text.tooltip_text = "\n".join(Guns.details(g))
 		text.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(text)
@@ -125,14 +125,14 @@ func _build() -> void:
 	if session != null and session.loot:
 		_build_loot()
 	if session == null or session.loot_found.is_empty():
-		_body.add_child(UiKit.mono("Next round", UiKit.LIME, 11))
+		_body.add_child(UiKit.mono("Next round", UiKit.LIME, UiKit.CAPTION_SIZE))
 	var title_row := UiKit.hbox(_body, 12)
-	var title := UiKit.label("Choose your mech and loadout", 22)
+	var title := UiKit.label("Choose your mech and loadout", UiKit.SUBHEADING_SIZE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title)
 	if session != null and session.team_choice:
 		_build_teams()
-	_body.add_child(UiKit.mono("Mech", UiKit.DIM, 10))
+	_body.add_child(UiKit.mono("Mech", UiKit.DIM, UiKit.CAPTION_SIZE))
 	# Every mech in the hangar, three to a row (more than three when some were bought).
 	var mech_row := GridContainer.new()
 	mech_row.columns = 3
@@ -154,7 +154,7 @@ func _build() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mech_row.add_child(button)
 	if session == null or not session.inventory:
-		_body.add_child(UiKit.label("Each mech's loadout is made in Manage mechs on the main menu.", 12, UiKit.DIM))
+		_body.add_child(UiKit.label("Each mech's loadout is made in Manage mechs on the main menu.", UiKit.SMALL_SIZE, UiKit.DIM))
 	var label := "Waiting for the others" if _ready_sent else "Ready"
 	_ready_button = UiKit.primary_button(label, _on_ready) if _slot >= 0 else UiKit.outline_button(label, _on_ready)
 	_ready_button.disabled = _ready_sent or _slot < 0

@@ -66,7 +66,7 @@ static func shown(row: Dictionary, id: String) -> String:
 func render() -> void:
 	for child in _chips.get_children():
 		child.queue_free()
-	_chips.add_child(UiKit.mono("Rank by", UiKit.DIM, 11))
+	_chips.add_child(UiKit.mono("Rank by", UiKit.DIM, UiKit.CAPTION_SIZE))
 	for id in RANK_BY:
 		var chip := UiKit.outline_button(str(TITLES[id]), rank_by.bind(id))
 		chip.custom_minimum_size = Vector2(104, 34)
@@ -114,7 +114,7 @@ func render() -> void:
 
 
 func _cell(text: String, width: int, color: Color = UiKit.TEXT, mono: bool = false, expand: bool = false) -> Label:
-	var label := UiKit.mono(text, color, 13) if mono else UiKit.label(text, 14, color)
+	var label := UiKit.mono(text, color, UiKit.BODY_SIZE) if mono else UiKit.label(text, UiKit.BODY_SIZE, color)
 	label.custom_minimum_size = Vector2(width, 0)
 	if expand:
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL

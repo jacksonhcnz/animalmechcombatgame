@@ -17,21 +17,21 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 0)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	_summary = UiKit.label("", 14)
+	_summary = UiKit.label("", UiKit.BODY_SIZE)
 	_summary.name = "InventorySummary"
 	_row("Your inventory", "Kept on this PC, and taken to every server you join.", _summary)
 
 	_row("Save inventory", "Saves your guns, scrap, mechs, upgrades, loadouts and paint to a file. Keep it safe, or take it to another computer.", _button("Save to file", _save_file, "SaveInventory"))
 
 	if OS.has_feature("web"):
-		_row("Load inventory", "Loading a file isn't possible in a web browser yet. Use the game on a computer.", UiKit.label("", 12))
+		_row("Load inventory", "Loading a file isn't possible in a web browser yet. Use the game on a computer.", UiKit.label("", UiKit.SMALL_SIZE))
 	else:
 		_row("Load inventory", "Replaces the inventory on this PC with one from a file.", _button("Load from file", _open_file, "LoadInventory"))
 
 	UiKit.rule(self)
-	_backup_label = UiKit.label("", 13, UiKit.DIM)
+	_backup_label = UiKit.label("", UiKit.SMALL_SIZE, UiKit.DIM)
 	add_child(_backup_label)
-	_status = UiKit.label("", 13, UiKit.LIME)
+	_status = UiKit.label("", UiKit.SMALL_SIZE, UiKit.LIME)
 	_status.name = "AccountStatus"
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_status)
@@ -64,8 +64,8 @@ func _row(title: String, desc: String, control: Control) -> void:
 	var text := UiKit.vbox(row, 2)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	text.add_child(UiKit.label(title, 15))
-	var help := UiKit.label(desc, 12, UiKit.DIM)
+	text.add_child(UiKit.label(title, UiKit.BODY_SIZE))
+	var help := UiKit.label(desc, UiKit.SMALL_SIZE, UiKit.DIM)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.custom_minimum_size = Vector2(240, 0)
 	text.add_child(help)

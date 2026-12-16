@@ -34,7 +34,7 @@ func _ready() -> void:
 	titles.add_child(UiKit.heading("Pilots", UiKit.TITLE_SIZE))
 	var close := UiKit.outline_button("Close", queue_free)
 	close.name = "ClosePilots"
-	close.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
+	close.custom_minimum_size = Vector2(140, UiKit.CONTROL_HEIGHT)
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(close)
 	var columns := UiKit.hbox(page, 16)
@@ -50,7 +50,7 @@ func _ready() -> void:
 			_team(teams, Career.team(str(row["team"])), CareerPilots.lineup(str(row["team"])), false)
 	var side := _scroll(columns)
 	side.get_parent_control().custom_minimum_size = Vector2(230, 0)
-	side.add_child(UiKit.mono("News", UiKit.DIM, 11))
+	side.add_child(UiKit.mono("News", UiKit.DIM, UiKit.CAPTION_SIZE))
 	var any := false
 	for item: Dictionary in Career.current().get("pilot_news", []):
 		any = true
@@ -58,7 +58,7 @@ func _ready() -> void:
 	if not any:
 		_text(side, "Nothing yet. When a team keeps losing, its manager may drop the pilot who's costing them games.", 13)
 	UiKit.rule(side)
-	side.add_child(UiKit.mono("Free agents", UiKit.DIM, 11))
+	side.add_child(UiKit.mono("Free agents", UiKit.DIM, UiKit.CAPTION_SIZE))
 	_text(side, ", ".join(Career.current().get("free_agents", [])), 13)
 
 
@@ -85,12 +85,12 @@ func _team(parent: Control, team: Dictionary, names: Array, mine: bool) -> void:
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 6)
 	var head := UiKit.hbox(box, 12)
-	var title := UiKit.label(str(team.get("name", "")), 18)
+	var title := UiKit.label(str(team.get("name", "")), UiKit.SUBHEADING_SIZE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var manager := CareerPilots.manager_word(str(team.get("id", "")))
 	if manager != "" and (not Career.is_independent() or not mine):
-		head.add_child(UiKit.mono("Manager: %s" % manager, UiKit.DIM, 11))
+		head.add_child(UiKit.mono("Manager: %s" % manager, UiKit.DIM, UiKit.CAPTION_SIZE))
 	for name: Variant in names:
 		_pilot(box, str(name))
 
@@ -103,9 +103,9 @@ func _pilot(parent: Control, who: String) -> void:
 	var left := UiKit.vbox(row, 2)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.custom_minimum_size = Vector2(150, 0)
-	left.add_child(UiKit.label("%s  %d" % [who, CareerPilots.rating(who)], 15))
+	left.add_child(UiKit.label("%s  %d" % [who, CareerPilots.rating(who)], UiKit.BODY_SIZE))
 	var form := float(r["form"])
-	var line := UiKit.label("%s, %s  /  %d - %d  /  %d kills, %d deaths" % [CareerPilots.style_name(who), CareerPilots.form_word(form), int(r["w"]), int(r["l"]), int(r["kills"]), int(r["deaths"])], 12, UiKit.DIM)
+	var line := UiKit.label("%s, %s  /  %d - %d  /  %d kills, %d deaths" % [CareerPilots.style_name(who), CareerPilots.form_word(form), int(r["w"]), int(r["l"]), int(r["kills"]), int(r["deaths"])], UiKit.SMALL_SIZE, UiKit.DIM)
 	line.tooltip_text = str(PilotMind.style_info(str(r["style"])).get("text", ""))
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -115,7 +115,7 @@ func _pilot(parent: Control, who: String) -> void:
 		cell.custom_minimum_size = Vector2(TRAIT_WIDTH, 0)
 		cell.tooltip_text = str(entry["text"])
 		cell.mouse_filter = Control.MOUSE_FILTER_PASS
-		cell.add_child(UiKit.label("%s %d" % [str(entry["name"]).replace("Combat smarts", "Smarts"), roundi(float(r["traits"][entry["id"]]))], 11, UiKit.DIM))
+		cell.add_child(UiKit.label("%s %d" % [str(entry["name"]).replace("Combat smarts", "Smarts"), roundi(float(r["traits"][entry["id"]]))], UiKit.CAPTION_SIZE, UiKit.DIM))
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
 		bar.value = float(r["traits"][entry["id"]])

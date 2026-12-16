@@ -30,12 +30,12 @@ func _ready() -> void:
 	var column := UiKit.page(self)
 	var back := UiKit.primary_button(_back_text(), _go_back)
 	back.name = "BackButton"
-	back.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
+	back.custom_minimum_size = Vector2(140, UiKit.CONTROL_HEIGHT)
 	var shop := UiKit.outline_button("Shop", func() -> void:
 		LaunchConfig.mech_id = _mech_id()
 		LockerView.open(get_tree().root, null, false, false, true).closed.connect(_refresh))
 	shop.name = "ShopButton"
-	shop.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
+	shop.custom_minimum_size = Vector2(140, UiKit.CONTROL_HEIGHT)
 	UiKit.header(column, [shop, back])
 	UiKit.page_title(column, "Operations / Manage mechs", "Build your advantage.", "Pick a mech, fit what you've found, and take it to any server.")
 
@@ -47,10 +47,10 @@ func _ready() -> void:
 	_main.add_child(UiKit.mono("2. Loadout"))
 
 	var footer := UiKit.hbox(column, 0)
-	_footer_left = UiKit.mono("", UiKit.DIM, 10)
+	_footer_left = UiKit.mono("", UiKit.DIM, UiKit.CAPTION_SIZE)
 	_footer_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(_footer_left)
-	_footer_right = UiKit.mono("", UiKit.LIME, 11)
+	_footer_right = UiKit.mono("", UiKit.LIME, UiKit.CAPTION_SIZE)
 	footer.add_child(_footer_right)
 	_refresh()
 	_remind_backup.call_deferred()
@@ -104,7 +104,7 @@ func _build_side(parent: Control) -> void:
 	box.add_child(_mech_pick)
 	_fill_mech_pick(LoadoutStore.selected(LaunchConfig.mech_id))
 	UiKit.rule(box)
-	box.add_child(UiKit.mono("Your mech", UiKit.DIM, 11))
+	box.add_child(UiKit.mono("Your mech", UiKit.DIM, UiKit.CAPTION_SIZE))
 	_side = UiKit.vbox(box, 6)
 	_side.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var change := UiKit.primary_button("Change loadout", func() -> void:
@@ -204,7 +204,7 @@ func _refresh() -> void:
 		rename.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		name_row.add_child(rename)
 	if LoadoutStore.named(key) or key != mech_id:
-		_side.add_child(UiKit.label("%s Mk I" % UiKit.mech_name(mech_id), 13, UiKit.DIM))
+		_side.add_child(UiKit.label("%s Mk I" % UiKit.mech_name(mech_id), UiKit.SMALL_SIZE, UiKit.DIM))
 	_preview = MechPreview.new()
 	_preview.name = "MechPreview"
 	_preview.distance = 1.45 if mech_id == "pterodactyl" else 1.1  # the panel is narrow: room for a flyer's wings
@@ -214,7 +214,7 @@ func _refresh() -> void:
 	_preview.show_mech(mech_id, load, LoadoutStore.paint(key), {"guns": LockerProgress.fitted(load)})
 	(_card_buttons["paint"] as Button).text = "Done painting" if _painting else "Paint"
 	if _painting:
-		var note := UiKit.label("Your colours for this mech, everywhere it plays. Teams aren't painted: teammates are marked over their mechs.", 13, UiKit.DIM)
+		var note := UiKit.label("Your colours for this mech, everywhere it plays. Teams aren't painted: teammates are marked over their mechs.", UiKit.SMALL_SIZE, UiKit.DIM)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		note.custom_minimum_size = Vector2(200, 0)
 		_side.add_child(note)
@@ -231,9 +231,9 @@ func _refresh() -> void:
 		_side.add_child(grid)
 		var fitted := LockerProgress.fitted(load)
 		for slot in Loadout.SLOTS:
-			grid.add_child(UiKit.mono(slot.capitalize(), UiKit.DIM, 10))
+			grid.add_child(UiKit.mono(slot.capitalize(), UiKit.DIM, UiKit.CAPTION_SIZE))
 			var g: Dictionary = fitted.get(slot, {})
-			var item := UiKit.label(LockerProgress.gun_label(load, slot), 14, Guns.rarity_color(g) if not g.is_empty() else UiKit.TEXT)
+			var item := UiKit.label(LockerProgress.gun_label(load, slot), UiKit.BODY_SIZE, Guns.rarity_color(g) if not g.is_empty() else UiKit.TEXT)
 			item.name = "Fitted_" + slot
 			item.clip_text = true
 			item.custom_minimum_size = Vector2(120, 0)
@@ -242,14 +242,14 @@ func _refresh() -> void:
 		for mount: Dictionary in mech_def.get("mounts", []):
 			var weapon := GameData.get_entry("weapons", str(mount["weapon"]))
 			if str(weapon.get("slot", "")) not in ["primary", "secondary"]:
-				_side.add_child(UiKit.label("Built in: %s" % weapon.get("name", mount["weapon"]), 13, UiKit.DIM))
+				_side.add_child(UiKit.label("Built in: %s" % weapon.get("name", mount["weapon"]), UiKit.SMALL_SIZE, UiKit.DIM))
 				break
 		var levels := LockerProgress.upgrade_levels(key)
 		var tuned: Array[String] = []
 		for entry: Dictionary in PartUpgrades.tracks():
 			if int(levels.get(entry["id"], 0)) > 0:
 				tuned.append("%s %d" % [entry["name"], int(levels[entry["id"]])])
-		var upgrade_line := UiKit.label("Upgrades: " + (", ".join(tuned) if not tuned.is_empty() else "stock parts"), 13, UiKit.DIM)
+		var upgrade_line := UiKit.label("Upgrades: " + (", ".join(tuned) if not tuned.is_empty() else "stock parts"), UiKit.SMALL_SIZE, UiKit.DIM)
 		upgrade_line.name = "UpgradeLine"
 		upgrade_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		upgrade_line.custom_minimum_size = Vector2(200, 0)

@@ -55,12 +55,12 @@ func _ready() -> void:
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.add_child(UiKit.mono("Operations / Shop"))
 	titles.add_child(UiKit.heading("Shop", UiKit.TITLE_SIZE))
-	_sub = UiKit.label("", 14, UiKit.DIM)
+	_sub = UiKit.label("", UiKit.BODY_SIZE, UiKit.DIM)
 	_sub.name = "LockerLine"
 	titles.add_child(_sub)
 	var close := UiKit.outline_button("Close", close_view)
 	close.name = "CloseLocker"
-	close.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
+	close.custom_minimum_size = Vector2(140, UiKit.CONTROL_HEIGHT)
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(close)
 	_tabs = UiKit.hbox(page, 10)
@@ -181,7 +181,7 @@ func _render_tabs() -> void:
 		render.call_deferred())
 	kind.visible = not mechs_open and not upgrades_open
 	_tabs.add_child(kind)
-	_note = UiKit.label(_note_text, 14, UiKit.LIME)
+	_note = UiKit.label(_note_text, UiKit.BODY_SIZE, UiKit.LIME)
 	_note.name = "LockerNote"
 	_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_tabs.add_child(_note)
@@ -198,8 +198,8 @@ func _fitted_slot(uid: String) -> String:
 ## A gun in short: rarity and type, name, maker, element.
 static func fill_card(box: VBoxContainer, g: Dictionary) -> void:
 	var colour := Guns.rarity_color(g)
-	box.add_child(UiKit.mono("%s %s" % [Guns.rarity(str(g["rarity"]))["name"], Guns.type(str(g["type"]))["name"]], colour, 10))
-	var title := UiKit.heading(Guns.gun_name(g), 18, colour)
+	box.add_child(UiKit.mono("%s %s" % [Guns.rarity(str(g["rarity"]))["name"], Guns.type(str(g["type"]))["name"]], colour, UiKit.CAPTION_SIZE))
+	var title := UiKit.heading(Guns.gun_name(g), UiKit.CARD_TITLE_SIZE, colour)
 	title.name = "GunName"
 	title.clip_text = true
 	title.tooltip_text = Guns.gun_name(g)
@@ -208,7 +208,7 @@ static func fill_card(box: VBoxContainer, g: Dictionary) -> void:
 	var extra := "" if element.is_empty() else "  /  %s" % element["name"]
 	if Gear.is_gear(g):
 		extra = "  /  %s" % Gear.item(str(g["base"])).get("name", "")
-	var line := UiKit.label(str(Guns.maker(str(g["maker"]))["name"]) + extra, 12, UiKit.DIM)
+	var line := UiKit.label(str(Guns.maker(str(g["maker"]))["name"]) + extra, UiKit.SMALL_SIZE, UiKit.DIM)
 	line.clip_text = true
 	box.add_child(line)
 
@@ -231,7 +231,7 @@ func _card(g: Dictionary) -> Control:
 			marks.append("On your mech")
 		if bool(g.get("fav", false)):
 			marks.append("Favourite")
-	box.add_child(UiKit.mono("  /  ".join(marks) if not marks.is_empty() else " ", UiKit.LIME, 10))
+	box.add_child(UiKit.mono("  /  ".join(marks) if not marks.is_empty() else " ", UiKit.LIME, UiKit.CAPTION_SIZE))
 	var pick := Button.new()
 	pick.name = "Pick"
 	pick.flat = true
@@ -266,7 +266,7 @@ func _render_detail() -> void:
 		_odds()
 		return
 	var colour := Guns.rarity_color(g)
-	_detail.add_child(UiKit.mono(Guns.summary(g), colour, 11))
+	_detail.add_child(UiKit.mono(Guns.summary(g), colour, UiKit.CAPTION_SIZE))
 	var title := UiKit.heading(Guns.gun_name(g), UiKit.CARD_TITLE_SIZE, colour)
 	title.name = "DetailName"
 	_detail.add_child(title)
@@ -276,7 +276,7 @@ func _render_detail() -> void:
 	if Gear.is_gear(g):
 		UiKit.rule(_detail)
 		var loadout := LoadoutStore.active_loadout(mech_id)
-		_detail.add_child(UiKit.mono("Your %s has: %s" % [UiKit.mech_name(mech_id), LockerProgress.gun_label(loadout, str(g["type"]))], UiKit.DIM, 10))
+		_detail.add_child(UiKit.mono("Your %s has: %s" % [UiKit.mech_name(mech_id), LockerProgress.gun_label(loadout, str(g["type"]))], UiKit.DIM, UiKit.CAPTION_SIZE))
 	else:
 		_detail.add_child(_wrapped(Guns.parts_text(g)))
 		_compare(g)
@@ -296,7 +296,7 @@ func _compare(g: Dictionary) -> void:
 	var same := str(mine.get("uid", "")) == str(g["uid"])
 	var melee := float(now.get("fire_interval", 0.0)) <= 0.0 or str(now.get("kind", "ranged")) == "melee"
 	UiKit.rule(_detail)
-	_detail.add_child(UiKit.mono("On your mech now" if same else "Compared with your %s: %s" % [slot, LockerProgress.gun_label(loadout, slot)], UiKit.DIM, 10))
+	_detail.add_child(UiKit.mono("On your mech now" if same else "Compared with your %s: %s" % [slot, LockerProgress.gun_label(loadout, slot)], UiKit.DIM, UiKit.CAPTION_SIZE))
 	var grid := GridContainer.new()
 	grid.name = "Compare"
 	grid.columns = 3
@@ -305,17 +305,17 @@ func _compare(g: Dictionary) -> void:
 	_detail.add_child(grid)
 	for row: Array in STATS:
 		var a := _stat(new, row[1])
-		grid.add_child(UiKit.label(row[0], 13, UiKit.DIM))
+		grid.add_child(UiKit.label(row[0], UiKit.SMALL_SIZE, UiKit.DIM))
 		var text := _number(a)
 		if row[1] == "damage" and int(new.get("pellets", 1)) > 1:
 			text += " x%d" % int(new["pellets"])
-		grid.add_child(UiKit.label(text, 13))
+		grid.add_child(UiKit.label(text, UiKit.SMALL_SIZE))
 		var b := _stat(now, row[1])
 		if same or melee or is_equal_approx(a, b):
-			grid.add_child(UiKit.label("", 13))
+			grid.add_child(UiKit.label("", UiKit.SMALL_SIZE))
 			continue
 		var better := (a < b) == bool(row[2])
-		grid.add_child(UiKit.label("%s %s" % ["▲" if a > b else "▼", _number(absf(a - b))], 13, UiKit.LIME if better else Color("ff7a5c")))
+		grid.add_child(UiKit.label("%s %s" % ["▲" if a > b else "▼", _number(absf(a - b))], UiKit.SMALL_SIZE, UiKit.LIME if better else Color("ff7a5c")))
 
 
 static func _number(value: float) -> String:
@@ -378,7 +378,7 @@ func _own_rows(g: Dictionary) -> void:
 	if price < 0:
 		_detail.add_child(_wrapped("Equipment and perks have no parts to swap." if Gear.is_gear(g) else "A named gun: its parts can't be swapped."))
 	else:
-		_detail.add_child(UiKit.mono("Swap a part at random  /  %d scrap" % price, UiKit.DIM, 10))
+		_detail.add_child(UiKit.mono("Swap a part at random  /  %d scrap" % price, UiKit.DIM, UiKit.CAPTION_SIZE))
 		var parts := GridContainer.new()
 		parts.columns = 2
 		parts.add_theme_constant_override("h_separation", 8)
@@ -399,10 +399,10 @@ func _own_rows(g: Dictionary) -> void:
 ## How likely each rarity is.
 func _odds() -> void:
 	UiKit.rule(_detail)
-	_detail.add_child(UiKit.mono("What you find", UiKit.DIM, 10))
+	_detail.add_child(UiKit.mono("What you find", UiKit.DIM, UiKit.CAPTION_SIZE))
 	var odds: Dictionary = LockerStore.table()["rarity"]
 	for id: String in odds:
-		_detail.add_child(UiKit.label("%s  %s%%" % [Guns.rarity(id)["name"], Guns._short(float(odds[id]))], 14, Color.html(str(Guns.rarity(id)["color"]))))
+		_detail.add_child(UiKit.label("%s  %s%%" % [Guns.rarity(id)["name"], Guns._short(float(odds[id]))], UiKit.BODY_SIZE, Color.html(str(Guns.rarity(id)["color"]))))
 
 
 ## The Mechs tab: a card for each kind of mech, how many you have, and a Buy button.
@@ -416,10 +416,10 @@ func _render_mechs(state: Dictionary) -> void:
 		card.name = "BuyMech_" + kind
 		card.custom_minimum_size = Vector2(200, 0)
 		var box := UiKit.vbox(card, 6)
-		box.add_child(UiKit.label(UiKit.mech_name(kind), 18))
+		box.add_child(UiKit.label(UiKit.mech_name(kind), UiKit.SUBHEADING_SIZE))
 		var have := 1 + LockerProgress.extra_mechs(kind)
-		box.add_child(UiKit.label("In your hangar: %d" % have, 13, UiKit.DIM))
-		box.add_child(UiKit.label("%s scrap" % LockerStore.thousands(price), 14, UiKit.LIME))
+		box.add_child(UiKit.label("In your hangar: %d" % have, UiKit.SMALL_SIZE, UiKit.DIM))
+		box.add_child(UiKit.label("%s scrap" % LockerStore.thousands(price), UiKit.BODY_SIZE, UiKit.LIME))
 		var buy := UiKit.primary_button("Buy another", _act.bind("mech", "", kind))
 		buy.name = "Buy_" + kind
 		buy.disabled = full or int(state["scrap"]) < price
@@ -428,17 +428,17 @@ func _render_mechs(state: Dictionary) -> void:
 	for child in _detail.get_children():
 		_detail.remove_child(child)
 		child.queue_free()
-	_detail.add_child(UiKit.mono("More mechs", UiKit.DIM, 10))
+	_detail.add_child(UiKit.mono("More mechs", UiKit.DIM, UiKit.CAPTION_SIZE))
 	var lines := [
 		"You start with one of each mech. Buy more with scrap and each one gets its own name, loadout and paint: two Lions set up for different jobs, say.",
 		"A mech costs %s scrap, and you can own up to %d extra. Find new ones in Manage mechs on the main menu." % [LockerStore.thousands(price), most],
 	]
 	for line: String in lines:
-		var label := UiKit.label(line, 14, UiKit.DIM)
+		var label := UiKit.label(line, UiKit.BODY_SIZE, UiKit.DIM)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size = Vector2(300, 0)
 		_detail.add_child(label)
-	_note = UiKit.label(_note_text, 14, UiKit.LIME)
+	_note = UiKit.label(_note_text, UiKit.BODY_SIZE, UiKit.LIME)
 	_note.name = "LockerNote"
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.custom_minimum_size = Vector2(300, 0)
@@ -460,37 +460,37 @@ func _render_upgrades(state: Dictionary) -> void:
 		card.name = "Upgrade_" + id
 		card.custom_minimum_size = Vector2(200, 0)
 		var box := UiKit.vbox(card, 6)
-		box.add_child(UiKit.label(str(entry["name"]), 18))
-		box.add_child(UiKit.mono("Level %d of %d" % [level, top], UiKit.LIME if level > 0 else UiKit.DIM, 11))
-		var about := UiKit.label(str(entry.get("description", "")), 12, UiKit.DIM)
+		box.add_child(UiKit.label(str(entry["name"]), UiKit.SUBHEADING_SIZE))
+		box.add_child(UiKit.mono("Level %d of %d" % [level, top], UiKit.LIME if level > 0 else UiKit.DIM, UiKit.CAPTION_SIZE))
+		var about := UiKit.label(str(entry.get("description", "")), UiKit.SMALL_SIZE, UiKit.DIM)
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		about.custom_minimum_size = Vector2(170, 0)
 		box.add_child(about)
-		box.add_child(UiKit.label("Now: %s" % PartUpgrades.describe(id, level, strength), 13))
+		box.add_child(UiKit.label("Now: %s" % PartUpgrades.describe(id, level, strength), UiKit.SMALL_SIZE))
 		if level < top and price >= 0:
-			box.add_child(UiKit.label("Next: %s" % PartUpgrades.describe(id, level + 1, strength), 13, UiKit.DIM))
+			box.add_child(UiKit.label("Next: %s" % PartUpgrades.describe(id, level + 1, strength), UiKit.SMALL_SIZE, UiKit.DIM))
 			var buy := UiKit.primary_button("Buy for %s scrap" % LockerStore.thousands(price), _act.bind("upgrade", key, id))
 			buy.name = "BuyUpgrade_" + id
 			buy.disabled = int(state["scrap"]) < price
 			box.add_child(buy)
 		else:
-			box.add_child(UiKit.label("Fully upgraded", 13, UiKit.LIME))
+			box.add_child(UiKit.label("Fully upgraded", UiKit.SMALL_SIZE, UiKit.LIME))
 		_grid.add_child(card)
 	for child in _detail.get_children():
 		_detail.remove_child(child)
 		child.queue_free()
-	_detail.add_child(UiKit.mono("Mech upgrades", UiKit.DIM, 10))
+	_detail.add_child(UiKit.mono("Mech upgrades", UiKit.DIM, UiKit.CAPTION_SIZE))
 	_detail.add_child(UiKit.heading(LoadoutStore.name_of(key), UiKit.CARD_TITLE_SIZE))
 	var lines := [
 		"Upgrades for this mech only: a second Lion has its own. Online they're half as strong as in story mode, and a server can turn them off.",
 		"They're yours on every server, like the rest of your inventory. They count from your next spawn.",
 	]
 	for line: String in lines:
-		var label := UiKit.label(line, 14, UiKit.DIM)
+		var label := UiKit.label(line, UiKit.BODY_SIZE, UiKit.DIM)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size = Vector2(300, 0)
 		_detail.add_child(label)
-	_note = UiKit.label(_note_text, 14, UiKit.LIME)
+	_note = UiKit.label(_note_text, UiKit.BODY_SIZE, UiKit.LIME)
 	_note.name = "LockerNote"
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.custom_minimum_size = Vector2(300, 0)

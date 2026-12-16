@@ -28,7 +28,7 @@ func _ready() -> void:
 	var panel := UiKit.panel(Color(UiKit.PANEL, 0.94), UiKit.BORDER, 16)
 	anchor.add_child(panel)
 	var box := UiKit.vbox(panel, 10)
-	box.add_child(UiKit.mono("Vote for the next map", UiKit.LIME, 11))
+	box.add_child(UiKit.mono("Vote for the next map", UiKit.LIME, UiKit.CAPTION_SIZE))
 	_row = UiKit.hbox(box, 10)
 
 

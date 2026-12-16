@@ -33,7 +33,7 @@ static func mono_font() -> Font:
 
 
 ## Plain body text.
-static func label(text: String, size: int = 14, color: Color = TEXT) -> Label:
+static func label(text: String, size: int = BODY_SIZE, color: Color = TEXT) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
@@ -41,12 +41,20 @@ static func label(text: String, size: int = 14, color: Color = TEXT) -> Label:
 	return l
 
 
-## The menus' sizes, so every screen matches: a page's title and the line under it, a panel's big
-## title, a card's title, and the height of buttons, drop-downs and text boxes.
+## The menus' text sizes: seven in all, so every screen matches (docs: "menu text styles").
+## Titles, in the condensed heading font: a page's, a panel's and a card's.
 const TITLE_SIZE := 48
-const SUBTITLE_SIZE := 15
 const PANEL_TITLE_SIZE := 32
 const CARD_TITLE_SIZE := 24
+## Body text: a row's name, ordinary text (and buttons), and descriptions and notes.
+const SUBHEADING_SIZE := 18
+const BODY_SIZE := 15
+const SMALL_SIZE := 13
+## The small upper-case monospaced captions.
+const CAPTION_SIZE := 11
+## The line under a page's title.
+const SUBTITLE_SIZE := BODY_SIZE
+## The height of buttons, drop-downs and text boxes.
 const CONTROL_HEIGHT := 44.0
 
 
@@ -71,14 +79,14 @@ static func page_title(page_column: Control, crumb: String, title: String, subti
 
 
 ## A small upper-case monospaced caption.
-static func mono(text: String, color: Color = LIME, size: int = 11) -> Label:
+static func mono(text: String, color: Color = LIME, size: int = CAPTION_SIZE) -> Label:
 	var l := label(text.to_upper(), size, color)
 	l.add_theme_font_override("font", mono_font())
 	return l
 
 
 ## A big condensed upper-case title.
-static func heading(text: String, size: int = 34, color: Color = TEXT) -> Label:
+static func heading(text: String, size: int = PANEL_TITLE_SIZE, color: Color = TEXT) -> Label:
 	var l := FitLabel.new()
 	l.text = text.to_upper()
 	l.base_size = size
@@ -229,7 +237,7 @@ static func _button_styles(b: Button, fill: Color, hover: Color, border: Color, 
 	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(key, text_color)
 	b.add_theme_color_override("font_disabled_color", DIM)
-	b.add_theme_font_size_override("font_size", 15)
+	b.add_theme_font_size_override("font_size", BODY_SIZE)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.custom_minimum_size = Vector2(0, CONTROL_HEIGHT)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -261,7 +269,7 @@ static func link_button(text: String, color: Color, action: Callable, mono_style
 	b.add_theme_color_override("font_color", color)
 	b.add_theme_color_override("font_hover_color", TEXT)
 	b.add_theme_color_override("font_pressed_color", TEXT)
-	b.add_theme_font_size_override("font_size", 12 if mono_style else 14)
+	b.add_theme_font_size_override("font_size", CAPTION_SIZE if mono_style else BODY_SIZE)
 	if mono_style:
 		b.add_theme_font_override("font", mono_font())
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -413,13 +421,13 @@ static func header(page_column: VBoxContainer, buttons: Array = [], show_version
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_child(mono("A M C   /   Combat Systems"))
 	var name_row := hbox(title, 12)
-	var game_name := heading("Animal Mech Combat", 22)
+	var game_name := heading("Animal Mech Combat", CARD_TITLE_SIZE)
 	# It shrinks to fit its width, so it needs room of its own beside the version.
-	game_name.custom_minimum_size = Vector2(heading_font().get_string_size(game_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 8.0, 0)
+	game_name.custom_minimum_size = Vector2(heading_font().get_string_size(game_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, CARD_TITLE_SIZE).x + 8.0, 0)
 	name_row.add_child(game_name)
 	var version := str(ProjectSettings.get_setting("application/config/version", ""))
 	if show_version and version != "":
-		var shown := mono("v" + version, DIM, 11)
+		var shown := mono("v" + version, DIM, CAPTION_SIZE)
 		shown.name = "Version"
 		shown.size_flags_vertical = Control.SIZE_SHRINK_END
 		name_row.add_child(shown)
@@ -427,23 +435,23 @@ static func header(page_column: VBoxContainer, buttons: Array = [], show_version
 		var b := each as Control
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		# Every top-bar button is at least as wide as Feedback, so they line up as a set.
-		b.custom_minimum_size = Vector2(maxf(b.custom_minimum_size.x, 150.0), maxf(b.custom_minimum_size.y, CONTROL_HEIGHT))
+		b.custom_minimum_size = Vector2(maxf(b.custom_minimum_size.x, 140.0), maxf(b.custom_minimum_size.y, CONTROL_HEIGHT))
 		top.add_child(b)
 		var b_gap := Control.new()
 		b_gap.custom_minimum_size = Vector2(12, 0)
 		top.add_child(b_gap)
 	var feedback := outline_button("Feedback", func() -> void: OS.shell_open(FEEDBACK_URL))
-	feedback.custom_minimum_size = Vector2(150, 0)
+	feedback.custom_minimum_size = Vector2(140, 0)
 	feedback.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(feedback)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(12, 0)
 	top.add_child(gap)
 	var pilot := panel(PANEL, BORDER, 12)
-	pilot.custom_minimum_size = Vector2(220, 0)
+	pilot.custom_minimum_size = Vector2(200, 0)
 	top.add_child(pilot)
 	var inner := vbox(pilot, 2)
-	inner.add_child(mono("Pilot name", DIM, 10))
+	inner.add_child(mono("Pilot name", DIM, CAPTION_SIZE))
 	var row := hbox(inner, 4)
 	GameSettings.load_settings()
 	var edit := LineEdit.new()
@@ -453,7 +461,7 @@ static func header(page_column: VBoxContainer, buttons: Array = [], show_version
 	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	edit.add_theme_color_override("font_color", TEXT)
 	edit.add_theme_color_override("caret_color", LIME)
-	edit.add_theme_font_size_override("font_size", 16)
+	edit.add_theme_font_size_override("font_size", BODY_SIZE)
 	edit.text_changed.connect(func(t: String) -> void:
 		LaunchConfig.player_name = t.strip_edges() if t.strip_edges() != "" else "Pilot"
 		GameSettings.save_settings())
@@ -503,7 +511,7 @@ class Toggle:
 	func _init(start_on: bool = false) -> void:
 		on = start_on
 		add_theme_constant_override("separation", 12)
-		_caption = UiKit.mono("", UiKit.DIM, 11)
+		_caption = UiKit.mono("", UiKit.DIM, CAPTION_SIZE)
 		_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		add_child(_caption)
 		_pill = Control.new()

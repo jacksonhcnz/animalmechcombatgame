@@ -28,9 +28,9 @@ func _ready() -> void:
 	var titles := UiKit.vbox(top, 4)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.add_child(UiKit.mono("Pilot stats"))
-	_title = UiKit.heading("Pilots here", 30)
+	_title = UiKit.heading("Pilots here", UiKit.PANEL_TITLE_SIZE)
 	titles.add_child(_title)
-	titles.add_child(UiKit.label("Each pilot's own stats, from all their matches. Kept on their PCs, not by the server.", 13, UiKit.DIM))
+	titles.add_child(UiKit.label("Each pilot's own stats, from all their matches. Kept on their PCs, not by the server.", UiKit.SMALL_SIZE, UiKit.DIM))
 	var close_button := UiKit.outline_button("Close", close)
 	close_button.custom_minimum_size = Vector2(120, 0)
 	close_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER

@@ -28,7 +28,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var page := UiKit.page(self)
 	_main_menu = UiKit.primary_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
-	_main_menu.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
+	_main_menu.custom_minimum_size = Vector2(140, UiKit.CONTROL_HEIGHT)
 	UiKit.header(page, [_main_menu])
 	var title_row := UiKit.page_title(page, "Operations / Story mode", "")
 	_title = title_row.find_child("PageTitle", true, false)
@@ -78,13 +78,13 @@ func _render_starters() -> void:
 		var box := UiKit.vbox(panel, 10)
 		box.add_child(UiKit.mono("Starter / Mk I"))
 		box.add_child(UiKit.heading(_mech_name(mech_id), UiKit.PANEL_TITLE_SIZE))
-		var role := UiKit.label(str(starters[mech_id].get("role", "")), 14, UiKit.DIM)
+		var role := UiKit.label(str(starters[mech_id].get("role", "")), UiKit.BODY_SIZE, UiKit.DIM)
 		role.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(role)
 		UiKit.rule(box)
-		box.add_child(UiKit.mono("Comes with", UiKit.DIM, 10))
+		box.add_child(UiKit.mono("Comes with", UiKit.DIM, UiKit.CAPTION_SIZE))
 		for line in _loadout_lines(mech_id, Loadout.complete(starters[mech_id].get("loadout", {}), mech_id)):
-			box.add_child(UiKit.label(line, 14))
+			box.add_child(UiKit.label(line, UiKit.BODY_SIZE))
 		UiKit.spacer(box)
 		var choose := UiKit.primary_button("Choose %s" % _mech_name(mech_id), func() -> void:
 			_picked = mech_id
@@ -109,7 +109,7 @@ func _render_contract() -> void:
 	var box := UiKit.vbox(terms, 10)
 	box.add_child(UiKit.mono("Contract terms"))
 	box.add_child(UiKit.heading(str(team["name"]), UiKit.PANEL_TITLE_SIZE))
-	var pitch := UiKit.label(str(team.get("pitch", "")), 14, UiKit.DIM)
+	var pitch := UiKit.label(str(team.get("pitch", "")), UiKit.BODY_SIZE, UiKit.DIM)
 	pitch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(pitch)
 	UiKit.rule(box)
@@ -236,19 +236,19 @@ func _last_result(parent: Control, last: Dictionary) -> void:
 			line += "   You lost to the team your image clause names: the team isn't pleased."
 		"kept":
 			line += "   You beat the team your image clause names."
-	var text := UiKit.label(line, 13, UiKit.DIM)
+	var text := UiKit.label(line, UiKit.SMALL_SIZE, UiKit.DIM)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(text)
 	var loot := UiKit.vbox(box, 2)
 	loot.name = "Loot"
 	for g: Variant in last.get("loot", []):
 		if Guns.valid(g):
-			var found := UiKit.label("Found: %s  (%s)" % [Guns.gun_name(g), Guns.summary(g)], 13, Guns.rarity_color(g))
+			var found := UiKit.label("Found: %s  (%s)" % [Guns.gun_name(g), Guns.summary(g)], UiKit.SMALL_SIZE, Guns.rarity_color(g))
 			found.tooltip_text = "\n".join(Guns.details(g))
 			found.mouse_filter = Control.MOUSE_FILTER_STOP
 			loot.add_child(found)
 	if int(last.get("loot_sold", 0)) > 0:
-		loot.add_child(UiKit.label("Your inventory was full, so what didn't fit was sold for %s." % _cr(int(last["loot_sold"])), 13, UiKit.DIM))
+		loot.add_child(UiKit.label("Your inventory was full, so what didn't fit was sold for %s." % _cr(int(last["loot_sold"])), UiKit.SMALL_SIZE, UiKit.DIM))
 
 
 ## At the start of a season with a new team: where you came from.
@@ -263,7 +263,7 @@ func _moved_banner(parent: Control) -> void:
 	var line := "You've left %s and signed with %s in the %s. Your new teammates are %s." % [Career.team(str(Career.moved()["from"])).get("name", "?"), Career.my_team().get("name", "?"), Career.league()["name"], " and ".join(mates)]
 	if Career.is_independent():
 		line = "You've left %s and gone independent in the %s. Every prize is yours now; pick the pilots you hire for each match on the next-match card." % [Career.team(str(Career.moved()["from"])).get("name", "?"), Career.league()["name"]]
-	var text := UiKit.label(line, 14)
+	var text := UiKit.label(line, UiKit.BODY_SIZE)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(text)
 
@@ -300,7 +300,7 @@ func _news_banner(parent: Control) -> void:
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 4)
 	box.add_child(UiKit.mono("Between seasons", UiKit.DIM))
-	var text := UiKit.label(_season_news(), 14)
+	var text := UiKit.label(_season_news(), UiKit.BODY_SIZE)
 	text.name = "SeasonNews"
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(text)
@@ -332,7 +332,7 @@ func _event_panel(parent: Control) -> void:
 			text = "Press day: the reporters want a word. Humble pleases the team; confident gets your name around; quiet changes nothing."
 	if answered and str(e.get("said", "")) != "":
 		text = str(e["said"])
-	var line := UiKit.label(text, 13)
+	var line := UiKit.label(text, UiKit.SMALL_SIZE)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(line)
 	if answered:
@@ -365,7 +365,7 @@ func _poach_panel(parent: Control) -> void:
 		_count(int(offer["seasons"]), "season", "seasons"), roundi(float(offer["team_cut"]) * 100.0), _cr(int(offer["signing_bonus"])),
 		", with a clause: %s" % Career.clause_text(offer["clause"]).to_lower() if not (offer.get("clause", {}) as Dictionary).is_empty() else "",
 		"; ".join(Contracts.describe(offer["services"])).to_lower(), Career.my_team()["name"], _cr(int(offer["buyout"]))]
-	var text := UiKit.label(line, 13)
+	var text := UiKit.label(line, UiKit.SMALL_SIZE)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(text)
 	var buttons := UiKit.hbox(box, 8)
@@ -382,7 +382,7 @@ func _poach_panel(parent: Control) -> void:
 	decline.name = "DeclinePoach"
 	buttons.add_child(decline)
 	if _contract_notice != "" and not Career.poach().is_empty():
-		var notice := UiKit.label(_contract_notice, 13, UiKit.LIME)
+		var notice := UiKit.label(_contract_notice, UiKit.SMALL_SIZE, UiKit.LIME)
 		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(notice)
 
@@ -397,7 +397,7 @@ func _new_faces(parent: Control) -> void:
 	for entry: Dictionary in Career.joined():
 		var came := "up from" if Career.league_index(str(entry["from"])) < Career.league_index() else "down from"
 		names.append("%s (%s the %s)" % [Career.team(str(entry["team"])).get("name", entry["team"]), came, Career.league_name(str(entry["from"]))])
-	var text := UiKit.label(", ".join(names) + ".", 14)
+	var text := UiKit.label(", ".join(names) + ".", UiKit.BODY_SIZE)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(text)
 
@@ -413,7 +413,7 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	box.add_child(UiKit.heading("vs %s" % them.get("name", "?"), UiKit.PANEL_TITLE_SIZE))
 	var goal := Career.season_goal()
 	if not goal.is_empty() and stage == "":
-		var goal_line := UiKit.mono("Season goal: %s%s" % [Career.goal_text(goal), "  (done)" if bool(goal.get("done", false)) else ""], UiKit.LIME if bool(goal.get("done", false)) else UiKit.TEXT, 10)
+		var goal_line := UiKit.mono("Season goal: %s%s" % [Career.goal_text(goal), "  (done)" if bool(goal.get("done", false)) else ""], UiKit.LIME if bool(goal.get("done", false)) else UiKit.TEXT, UiKit.CAPTION_SIZE)
 		goal_line.name = "GoalLine"
 		goal_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(goal_line)
@@ -431,7 +431,7 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	var mechs: Array = them.get("mechs", [])
 	for i in mechs.size():
 		lineup.append("%s (%s)" % [pilots[i] if i < pilots.size() else "?", _mech_name(str(mechs[i]))])
-	var who := UiKit.label(", ".join(lineup), 14, UiKit.DIM)
+	var who := UiKit.label(", ".join(lineup), UiKit.BODY_SIZE, UiKit.DIM)
 	who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(who)
 	UiKit.rule(box)
@@ -468,7 +468,7 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	if not notes.is_empty():
 		_pair(grid, "This week", ", ".join(notes).capitalize() if notes.size() == 1 else ", ".join(notes))
 	if Career.is_independent():
-		grid.add_child(UiKit.mono("Hired pilots", UiKit.DIM, 10))
+		grid.add_child(UiKit.mono("Hired pilots", UiKit.DIM, UiKit.CAPTION_SIZE))
 		var hire := OptionButton.new()
 		hire.name = "HireLevel"
 		for entry: Dictionary in Career.hire_options():
@@ -484,7 +484,7 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	_pair(grid, "Your mech", "Condition %d%%: damage carries into the match" % roundi(Career.overall_condition() * 100.0) if Career.overall_condition() < 1.0 else "Like new")
 	UiKit.spacer(box)
 	if not Career.can_play():
-		var warning := UiKit.label("Your mech has destroyed parts: rebuild or replace them in Repairs before you can play.", 14, UiKit.LIME)
+		var warning := UiKit.label("Your mech has destroyed parts: rebuild or replace them in Repairs before you can play.", UiKit.BODY_SIZE, UiKit.LIME)
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(warning)
 	var play := UiKit.primary_button("Play match", _play.bind(fixture))
@@ -514,7 +514,7 @@ func _season_summary(parent: Control) -> void:
 		"down":
 			headline += ": relegated"
 	box.add_child(UiKit.heading(headline, UiKit.PANEL_TITLE_SIZE))
-	box.add_child(UiKit.label("%s, %s. You earned %s this season." % [_count(int(mine["w"]), "win", "wins"), _count(int(mine["l"]), "loss", "losses"), _cr(earned)], 14, UiKit.DIM))
+	box.add_child(UiKit.label("%s, %s. You earned %s this season." % [_count(int(mine["w"]), "win", "wins"), _count(int(mine["l"]), "loss", "losses"), _cr(earned)], UiKit.BODY_SIZE, UiKit.DIM))
 	var champion := str(Career.team(str(Career.playoffs().get("champion", ""))).get("name", "?"))
 	var playoff_line: String = {
 		"champion": "Playoffs: you won the %s title!" % Career.league()["name"],
@@ -523,7 +523,7 @@ func _season_summary(parent: Control) -> void:
 		"none": "Playoffs: you missed the top %d. %s won the title." % [int(Career.table()["playoffs"]["teams"]), champion],
 	}.get(Career.playoff_finish(), "")
 	if playoff_line != "":
-		var line := UiKit.label(playoff_line, 14, UiKit.LIME if Career.playoff_finish() == "champion" else UiKit.TEXT)
+		var line := UiKit.label(playoff_line, UiKit.BODY_SIZE, UiKit.LIME if Career.playoff_finish() == "champion" else UiKit.TEXT)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(line)
 	var what: String = {
@@ -531,12 +531,12 @@ func _season_summary(parent: Control) -> void:
 		"down": "Next season you drop to the %s: easier teams, smaller prizes (%s a win). Finish in the top %d to come back up." % [next_league["name"], _cr(int(next_league["prize_win"])), int(Career.table()["promotion"])],
 		"stay": "Next season you stay in the %s." % next_league["name"],
 	}[outcome]
-	var note := UiKit.label(what, 13, UiKit.DIM)
+	var note := UiKit.label(what, UiKit.SMALL_SIZE, UiKit.DIM)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(note)
 	var goal := Career.season_goal()
 	if str(goal.get("kind", "")) == "promotion":
-		var goal_note := UiKit.label("Season goal: %s." % ("promoted, for a %s bonus" % _cr(int(goal["reward"])) if outcome == "up" else "missed: no promotion this time"), 14, UiKit.LIME if outcome == "up" else UiKit.DIM)
+		var goal_note := UiKit.label("Season goal: %s." % ("promoted, for a %s bonus" % _cr(int(goal["reward"])) if outcome == "up" else "missed: no promotion this time"), UiKit.BODY_SIZE, UiKit.LIME if outcome == "up" else UiKit.DIM)
 		goal_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(goal_note)
 	var left := int(Career.current()["contract"]["seasons_left"]) - 1
@@ -548,7 +548,7 @@ func _season_summary(parent: Control) -> void:
 		next.name = "NextSeason"
 		box.add_child(next)
 	else:
-		box.add_child(UiKit.label("This was the last season of your contract: teams are making offers.", 14))
+		box.add_child(UiKit.label("This was the last season of your contract: teams are making offers.", UiKit.BODY_SIZE))
 		var offers := UiKit.primary_button("See contract offers", func() -> void:
 			Career.finish_season()
 			render())
@@ -561,49 +561,49 @@ func _league_table(parent: Control) -> void:
 	panel.custom_minimum_size = Vector2(330, 0)
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 8)
-	box.add_child(UiKit.mono("%s table" % Career.league()["name"], UiKit.DIM, 11))
+	box.add_child(UiKit.mono("%s table" % Career.league()["name"], UiKit.DIM, UiKit.CAPTION_SIZE))
 	var grid := _grid(box, 5)
 	grid.add_theme_constant_override("h_separation", 16)
 	for heading in ["#", "Team", "W", "L", ""]:
-		grid.add_child(UiKit.mono(heading, UiKit.DIM, 10))
+		grid.add_child(UiKit.mono(heading, UiKit.DIM, UiKit.CAPTION_SIZE))
 	var rows := Career.standings()
 	for i in rows.size():
 		var color := UiKit.LIME if rows[i]["mine"] else UiKit.TEXT
-		grid.add_child(UiKit.label(str(i + 1), 14, color))
-		var name := UiKit.label(str(rows[i]["name"]), 14, color)
+		grid.add_child(UiKit.label(str(i + 1), UiKit.BODY_SIZE, color))
+		var name := UiKit.label(str(rows[i]["name"]), UiKit.BODY_SIZE, color)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(name)
-		grid.add_child(UiKit.label(str(rows[i]["w"]), 14, color))
-		grid.add_child(UiKit.label(str(rows[i]["l"]), 14, color))
+		grid.add_child(UiKit.label(str(rows[i]["w"]), UiKit.BODY_SIZE, color))
+		grid.add_child(UiKit.label(str(rows[i]["l"]), UiKit.BODY_SIZE, color))
 		# The places that go up or down a league at the end of the season.
 		var zone := Career.outcome_for(i + 1)
-		grid.add_child(UiKit.mono({"up": "Up", "down": "Down", "stay": ""}[zone], UiKit.LIME if zone == "up" else UiKit.DIM, 10))
+		grid.add_child(UiKit.mono({"up": "Up", "down": "Down", "stay": ""}[zone], UiKit.LIME if zone == "up" else UiKit.DIM, UiKit.CAPTION_SIZE))
 	var t := Career.table()
-	var key := UiKit.label("Top %d go up a league, bottom %d go down." % [int(t["promotion"]), int(t["relegation"])], 12, UiKit.DIM)
+	var key := UiKit.label("Top %d go up a league, bottom %d go down." % [int(t["promotion"]), int(t["relegation"])], UiKit.SMALL_SIZE, UiKit.DIM)
 	key.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(key)
 	# Your contract's services, and how your build fits the team.
 	UiKit.rule(box)
-	box.add_child(UiKit.mono("Your contract", UiKit.DIM, 11))
+	box.add_child(UiKit.mono("Your contract", UiKit.DIM, UiKit.CAPTION_SIZE))
 	var team := Career.my_team()
 	var need := str(Contracts.profile(team).get("need", "any"))
-	var fit := UiKit.label("Your build reads as %s." % Contracts.role_name(Career.role()) if Career.is_independent() else "%s needs %s; your build reads as %s (%s)." % [team.get("name", "Your team"), "any role" if need == "any" else Contracts.role_name(need), Contracts.role_name(Career.role()), Contracts.fit_name(Career.fit_with(Career.my_team_id())).to_lower()], 12, UiKit.DIM)
+	var fit := UiKit.label("Your build reads as %s." % Contracts.role_name(Career.role()) if Career.is_independent() else "%s needs %s; your build reads as %s (%s)." % [team.get("name", "Your team"), "any role" if need == "any" else Contracts.role_name(need), Contracts.role_name(Career.role()), Contracts.fit_name(Career.fit_with(Career.my_team_id())).to_lower()], UiKit.SMALL_SIZE, UiKit.DIM)
 	fit.name = "FitLine"
 	fit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(fit)
 	var trust := Career.trust()
-	var trust_line := UiKit.label("Team trust: %s (%d of 100)" % [Career.trust_name(trust), trust], 12, UiKit.LIME if trust >= 75 else (UiKit.TEXT if trust >= 50 else UiKit.DIM))
+	var trust_line := UiKit.label("Team trust: %s (%d of 100)" % [Career.trust_name(trust), trust], UiKit.SMALL_SIZE, UiKit.LIME if trust >= 75 else (UiKit.TEXT if trust >= 50 else UiKit.DIM))
 	trust_line.name = "TrustLine"
 	box.add_child(trust_line)
 	var clause: Dictionary = Career.current()["contract"].get("clause", {})
 	if not clause.is_empty():
-		var clause_line := UiKit.label("Clause: %s every season" % Career.clause_text(clause).to_lower(), 12, UiKit.LIME)
+		var clause_line := UiKit.label("Clause: %s every season" % Career.clause_text(clause).to_lower(), UiKit.SMALL_SIZE, UiKit.LIME)
 		clause_line.name = "ClauseLine"
 		clause_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(clause_line)
 	var extra: Dictionary = Career.current()["contract"].get("extra", {})
 	if not extra.is_empty():
-		var extra_line := UiKit.label(Career.extra_text(extra), 12, UiKit.LIME)
+		var extra_line := UiKit.label(Career.extra_text(extra), UiKit.SMALL_SIZE, UiKit.LIME)
 		extra_line.name = "ExtraLine"
 		extra_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(extra_line)
@@ -611,22 +611,22 @@ func _league_table(parent: Control) -> void:
 	for perk: Dictionary in Career.loyalty_perks():
 		perks.append(Career.loyalty_text(perk))
 	if not perks.is_empty():
-		var loyal_line := UiKit.label("Loyalty (re-signed %d): %s" % [Career.loyalty(), ", ".join(perks)], 12, UiKit.LIME)
+		var loyal_line := UiKit.label("Loyalty (re-signed %d): %s" % [Career.loyalty(), ", ".join(perks)], UiKit.SMALL_SIZE, UiKit.LIME)
 		loyal_line.name = "LoyaltyLine"
 		loyal_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(loyal_line)
 	if Career.is_independent():
-		var own := UiKit.label("Independent: no cut, no services. Two hired pilots cost %s a match." % _cr(Career.hire_fee()), 12)
+		var own := UiKit.label("Independent: no cut, no services. Two hired pilots cost %s a match." % _cr(Career.hire_fee()), UiKit.SMALL_SIZE)
 		own.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(own)
 	for line in Contracts.describe(Career.services()) if not Career.is_independent() else []:
-		var item := UiKit.label(line, 12)
+		var item := UiKit.label(line, UiKit.SMALL_SIZE)
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(item)
 	UiKit.rule(box)
-	box.add_child(UiKit.mono("Career goals", UiKit.DIM, 11))
+	box.add_child(UiKit.mono("Career goals", UiKit.DIM, UiKit.CAPTION_SIZE))
 	for goal: Dictionary in Career.career_goals():
-		var goal_line := UiKit.label(("Done: " if goal["done"] else "") + str(goal["text"]), 12, UiKit.LIME if goal["done"] else UiKit.DIM)
+		var goal_line := UiKit.label(("Done: " if goal["done"] else "") + str(goal["text"]), UiKit.SMALL_SIZE, UiKit.LIME if goal["done"] else UiKit.DIM)
 		box.add_child(goal_line)
 	if Career.can_ask():
 		var ask := UiKit.outline_button("Ask for a lower cut", func() -> void:
@@ -635,7 +635,7 @@ func _league_table(parent: Control) -> void:
 		ask.name = "AskCut"
 		box.add_child(ask)
 	if _contract_notice != "" and Career.poach().is_empty():
-		var notice := UiKit.label(_contract_notice, 12, UiKit.LIME)
+		var notice := UiKit.label(_contract_notice, UiKit.SMALL_SIZE, UiKit.LIME)
 		notice.name = "ContractNotice"
 		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(notice)
@@ -651,7 +651,7 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 	panel.custom_minimum_size = Vector2(300, 0)
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 6)
-	box.add_child(UiKit.mono("Your mech", UiKit.DIM, 11))
+	box.add_child(UiKit.mono("Your mech", UiKit.DIM, UiKit.CAPTION_SIZE))
 	box.add_child(UiKit.heading(("\"%s\"  " % Career.mech_name() if Career.mech_name() != "" else "") + "%s Mk I" % _mech_name(mech_id), UiKit.CARD_TITLE_SIZE))
 	var preview := MechPreview.new()
 	preview.name = "HubMech"
@@ -663,32 +663,32 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 	var grid := _grid(box, 2)
 	grid.add_theme_constant_override("h_separation", 12)
 	for slot in Loadout.SLOTS:
-		grid.add_child(UiKit.mono(slot.capitalize(), UiKit.DIM, 10))
+		grid.add_child(UiKit.mono(slot.capitalize(), UiKit.DIM, UiKit.CAPTION_SIZE))
 		var g := Career.gun_in(slot) if slot in ["primary", "secondary"] else {}
-		var fitted := UiKit.label(Guns.gun_name(g) if not g.is_empty() else _item_name(slot, str(loadout[slot])), 14, Guns.rarity_color(g) if not g.is_empty() else UiKit.TEXT)
+		var fitted := UiKit.label(Guns.gun_name(g) if not g.is_empty() else _item_name(slot, str(loadout[slot])), UiKit.BODY_SIZE, Guns.rarity_color(g) if not g.is_empty() else UiKit.TEXT)
 		fitted.name = "Fitted_" + slot
 		grid.add_child(fitted)
 	var melee := _loadout_lines(mech_id, loadout)
 	for line in melee:
 		if line.begins_with("Built in"):
-			box.add_child(UiKit.label(line, 13, UiKit.DIM))
-	var role := UiKit.label("Role: %s" % Contracts.role_name(Career.role()), 13, UiKit.DIM)
+			box.add_child(UiKit.label(line, UiKit.SMALL_SIZE, UiKit.DIM))
+	var role := UiKit.label("Role: %s" % Contracts.role_name(Career.role()), UiKit.SMALL_SIZE, UiKit.DIM)
 	role.name = "RoleLine"
 	box.add_child(role)
 	var tuned: Array[String] = []
 	for info: Dictionary in Career.upgrade_tracks():
 		if int(info["level"]) > 0:
 			tuned.append("%s %d" % [info["name"], info["level"]])
-	var upgrade_line := UiKit.label("Upgrades: " + (", ".join(tuned) if not tuned.is_empty() else "stock parts"), 13, UiKit.DIM)
+	var upgrade_line := UiKit.label("Upgrades: " + (", ".join(tuned) if not tuned.is_empty() else "stock parts"), UiKit.SMALL_SIZE, UiKit.DIM)
 	upgrade_line.name = "UpgradeLine"
 	upgrade_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(upgrade_line)
 	var broken := Career.destroyed_parts().size()
-	var condition := UiKit.label("Condition %d%%%s" % [roundi(Career.overall_condition() * 100.0), "  /  %d part%s destroyed" % [broken, "" if broken == 1 else "s"] if broken > 0 else ""], 13, UiKit.LIME if broken > 0 else UiKit.DIM)
+	var condition := UiKit.label("Condition %d%%%s" % [roundi(Career.overall_condition() * 100.0), "  /  %d part%s destroyed" % [broken, "" if broken == 1 else "s"] if broken > 0 else ""], UiKit.SMALL_SIZE, UiKit.LIME if broken > 0 else UiKit.DIM)
 	condition.name = "Condition"
 	box.add_child(condition)
 	if _notice != "":
-		var notice := UiKit.label(_notice, 13, UiKit.LIME)
+		var notice := UiKit.label(_notice, UiKit.SMALL_SIZE, UiKit.LIME)
 		notice.name = "Notice"
 		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(notice)
@@ -765,12 +765,12 @@ func _render_repairs() -> void:
 			render())
 		everything.name = "RepairAll"
 		top.add_child(everything)
-	var notice := UiKit.label(_notice, 14, UiKit.LIME)
+	var notice := UiKit.label(_notice, UiKit.BODY_SIZE, UiKit.LIME)
 	notice.name = "Notice"
 	notice.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(notice)
 	if int(data["credits"]) < 0:
-		_body.add_child(UiKit.label("You owe the team %s for repairs: it comes out of your next prizes, and the shop is closed until then." % _cr(-int(data["credits"])), 14, UiKit.LIME))
+		_body.add_child(UiKit.label("You owe the team %s for repairs: it comes out of your next prizes, and the shop is closed until then." % _cr(-int(data["credits"])), UiKit.BODY_SIZE, UiKit.LIME))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -782,18 +782,18 @@ func _render_repairs() -> void:
 	var grid := _grid(panel, 6)
 	grid.add_theme_constant_override("v_separation", 10)
 	for heading in ["Part", "Condition", "Bill", "Team pays", "You pay", ""]:
-		grid.add_child(UiKit.mono(heading, UiKit.DIM, 10))
+		grid.add_child(UiKit.mono(heading, UiKit.DIM, UiKit.CAPTION_SIZE))
 	for part: Dictionary in Career.parts():
 		var id := str(part["id"])
 		var ratio := Career.condition_of(id)
 		var cost := Career.repair_cost(id)
-		var name := UiKit.label(str(part["name"]) + ("  (vital)" if part["fatal"] else ""), 14, UiKit.TEXT if ratio < 1.0 else UiKit.DIM)
+		var name := UiKit.label(str(part["name"]) + ("  (vital)" if part["fatal"] else ""), UiKit.BODY_SIZE, UiKit.TEXT if ratio < 1.0 else UiKit.DIM)
 		name.custom_minimum_size = Vector2(230, 0)
 		grid.add_child(name)
 		var state := "Destroyed" if ratio <= 0.0 else ("Like new" if ratio >= 1.0 else "%d%%" % roundi(ratio * 100.0))
-		grid.add_child(UiKit.label(state, 14, UiKit.LIME if ratio <= 0.0 else (UiKit.DIM if ratio >= 1.0 else UiKit.TEXT)))
+		grid.add_child(UiKit.label(state, UiKit.BODY_SIZE, UiKit.LIME if ratio <= 0.0 else (UiKit.DIM if ratio >= 1.0 else UiKit.TEXT)))
 		for amount in ([cost["full"], cost["team"], cost["you"]] if ratio < 1.0 else [0, 0, 0]):
-			grid.add_child(UiKit.label(_cr(int(amount)) if ratio < 1.0 else "-", 14, UiKit.TEXT if ratio < 1.0 else UiKit.DIM))
+			grid.add_child(UiKit.label(_cr(int(amount)) if ratio < 1.0 else "-", UiKit.BODY_SIZE, UiKit.TEXT if ratio < 1.0 else UiKit.DIM))
 		var actions := UiKit.hbox(grid, 8)
 		if ratio < 1.0:
 			var fix := UiKit.primary_button(("Rebuild for %s" if ratio <= 0.0 else "Repair for %s") % _cr(int(cost["you"])), _repair.bind(id, str(part["name"])))
@@ -884,7 +884,7 @@ func _independent_strip(index: int, offer: Dictionary) -> void:
 	panel.name = "IndependentStrip"
 	_body.add_child(panel)
 	var row := UiKit.hbox(panel, 16)
-	var text := UiKit.label(("Stay independent for another season" if bool(offer["loyal"]) else "Or go independent") + ": no team cut, so every prize is yours, but no services (you pay all your repairs) and you hire two pilots for each match (from %s a match)." % _cr(int(Career.hire_options()[0]["fee"]) * 2), 14)
+	var text := UiKit.label(("Stay independent for another season" if bool(offer["loyal"]) else "Or go independent") + ": no team cut, so every prize is yours, but no services (you pay all your repairs) and you hire two pilots for each match (from %s a match)." % _cr(int(Career.hire_options()[0]["fee"]) * 2), UiKit.BODY_SIZE)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
@@ -906,15 +906,15 @@ func _offer_card(parent: Control, index: int, offer: Dictionary) -> void:
 	panel.custom_minimum_size = Vector2(width + 32, 0)
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 4)
-	box.add_child(UiKit.mono(("Re-sign  /  " if bool(offer["loyal"]) else "") + str(league["name"]), UiKit.LIME if Career.league_index(str(offer["league"])) > Career.league_index() else UiKit.DIM, 10))
+	box.add_child(UiKit.mono(("Re-sign  /  " if bool(offer["loyal"]) else "") + str(league["name"]), UiKit.LIME if Career.league_index(str(offer["league"])) > Career.league_index() else UiKit.DIM, UiKit.CAPTION_SIZE))
 	var name := UiKit.heading(str(team.get("name", offer["team"])), UiKit.CARD_TITLE_SIZE)
 	name.custom_minimum_size = Vector2(width, 0)
 	box.add_child(name)
-	var about := UiKit.label("%s.  %s, needs %s." % [prof.get("theme", ""), Contracts.requirement_text(team), "any role" if str(prof.get("need", "any")) == "any" else Contracts.role_name(str(prof["need"]))], 13, UiKit.DIM)
+	var about := UiKit.label("%s.  %s, needs %s." % [prof.get("theme", ""), Contracts.requirement_text(team), "any role" if str(prof.get("need", "any")) == "any" else Contracts.role_name(str(prof["need"]))], UiKit.SMALL_SIZE, UiKit.DIM)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.custom_minimum_size = Vector2(width, 0)
 	box.add_child(about)
-	box.add_child(UiKit.label(Contracts.fit_name(str(offer["fit"])), 14, UiKit.LIME if offer["fit"] == "perfect" else (UiKit.TEXT if offer["fit"] == "partial" else UiKit.DIM)))
+	box.add_child(UiKit.label(Contracts.fit_name(str(offer["fit"])), UiKit.BODY_SIZE, UiKit.LIME if offer["fit"] == "perfect" else (UiKit.TEXT if offer["fit"] == "partial" else UiKit.DIM)))
 	UiKit.rule(box)
 	var cut := float(offer["team_cut"])
 	var win := int(league["prize_win"])
@@ -926,7 +926,7 @@ func _offer_card(parent: Control, index: int, offer: Dictionary) -> void:
 	]:
 		if (bool(offer.get("independent", false)) and pair[0] != "Length") or pair[1] == "None":
 			continue
-		var line := UiKit.label("%s: %s" % pair, 13)
+		var line := UiKit.label("%s: %s" % pair, UiKit.SMALL_SIZE)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.custom_minimum_size = Vector2(width, 0)
 		box.add_child(line)
@@ -940,25 +940,25 @@ func _offer_card(parent: Control, index: int, offer: Dictionary) -> void:
 	if bool(offer.get("independent", false)):
 		extras.append("No team cut: every prize is yours. No services: you pay all your repairs, and hire two pilots for each match.")
 	for text in extras:
-		var line := UiKit.label(text, 12, UiKit.LIME)
+		var line := UiKit.label(text, UiKit.SMALL_SIZE, UiKit.LIME)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.custom_minimum_size = Vector2(width, 0)
 		box.add_child(line)
 	UiKit.rule(box)
-	box.add_child(UiKit.mono("Services", UiKit.DIM, 10))
+	box.add_child(UiKit.mono("Services", UiKit.DIM, UiKit.CAPTION_SIZE))
 	if (offer["services"] as Dictionary).is_empty():
-		box.add_child(UiKit.label("None", 12, UiKit.DIM))
+		box.add_child(UiKit.label("None", UiKit.SMALL_SIZE, UiKit.DIM))
 	for text in Contracts.describe(offer["services"]) if not (offer["services"] as Dictionary).is_empty() else []:
-		var line := UiKit.label(text, 12)
+		var line := UiKit.label(text, UiKit.SMALL_SIZE)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.custom_minimum_size = Vector2(width, 0)
 		box.add_child(line)
 	UiKit.rule(box)
-	box.add_child(UiKit.mono("Teammates", UiKit.DIM, 10))
+	box.add_child(UiKit.mono("Teammates", UiKit.DIM, UiKit.CAPTION_SIZE))
 	if bool(offer.get("independent", false)):
-		box.add_child(UiKit.label("Hired for each match", 13, UiKit.DIM))
+		box.add_child(UiKit.label("Hired for each match", UiKit.SMALL_SIZE, UiKit.DIM))
 	for mate: Dictionary in Career.teammates_of(str(offer["team"])) if not bool(offer.get("independent", false)) else []:
-		box.add_child(UiKit.label("%s  /  %s" % [mate["name"], _mech_name(str(mate["mech"]))], 13))
+		box.add_child(UiKit.label("%s  /  %s" % [mate["name"], _mech_name(str(mate["mech"]))], UiKit.SMALL_SIZE))
 	UiKit.spacer(box)
 	var label := "Re-sign" if bool(offer["loyal"]) else "Sign with " + str(team.get("name", ""))
 	if bool(offer.get("independent", false)):
@@ -986,7 +986,7 @@ func _render_upgrades() -> void:
 		render())
 	back.name = "CloseUpgrades"
 	top.add_child(back)
-	var notice := UiKit.label(_notice, 14, UiKit.LIME)
+	var notice := UiKit.label(_notice, UiKit.BODY_SIZE, UiKit.LIME)
 	notice.name = "Notice"
 	notice.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(notice)
@@ -1006,14 +1006,14 @@ func _render_upgrades() -> void:
 		var row := UiKit.hbox(panel, 20)
 		var about := UiKit.vbox(row, 4)
 		about.custom_minimum_size = Vector2(380, 0)
-		about.add_child(UiKit.label(str(info["name"]), 18))
-		var line := UiKit.label(str(info["description"]), 13, UiKit.DIM)
+		about.add_child(UiKit.label(str(info["name"]), UiKit.SUBHEADING_SIZE))
+		var line := UiKit.label(str(info["description"]), UiKit.SMALL_SIZE, UiKit.DIM)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.custom_minimum_size = Vector2(380, 0)
 		about.add_child(line)
 		var level_box := UiKit.vbox(row, 4)
 		level_box.custom_minimum_size = Vector2(130, 0)
-		level_box.add_child(UiKit.mono("Level %d of %d" % [info["level"], info["max"]], UiKit.DIM, 10))
+		level_box.add_child(UiKit.mono("Level %d of %d" % [info["level"], info["max"]], UiKit.DIM, UiKit.CAPTION_SIZE))
 		var pips := UiKit.hbox(level_box, 6)
 		for i in int(info["max"]):
 			var pip := ColorRect.new()
@@ -1023,9 +1023,9 @@ func _render_upgrades() -> void:
 		var effect := UiKit.vbox(row, 4)
 		effect.custom_minimum_size = Vector2(240, 0)
 		effect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		effect.add_child(UiKit.label("Now: " + str(info["now"]), 14))
+		effect.add_child(UiKit.label("Now: " + str(info["now"]), UiKit.BODY_SIZE))
 		if str(info["next"]) != "":
-			effect.add_child(UiKit.label("Next: " + str(info["next"]), 14, UiKit.DIM))
+			effect.add_child(UiKit.label("Next: " + str(info["next"]), UiKit.BODY_SIZE, UiKit.DIM))
 		var action: Button
 		if int(info["level"]) >= int(info["max"]):
 			action = UiKit.outline_button("Fully upgraded", func() -> void: pass)
@@ -1062,7 +1062,7 @@ func _render_shop() -> void:
 		render())
 	back.name = "CloseShop"
 	top.add_child(back)
-	var notice := UiKit.label(_notice, 14, UiKit.LIME)
+	var notice := UiKit.label(_notice, UiKit.BODY_SIZE, UiKit.LIME)
 	notice.name = "Notice"
 	notice.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(notice)
@@ -1076,14 +1076,14 @@ func _render_shop() -> void:
 	var list := UiKit.vbox(scroll, 14)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var market := Career.gun_stock()
-	list.add_child(UiKit.mono("Market  /  new guns, equipment and perks after every match", UiKit.LIME, 11))
+	list.add_child(UiKit.mono("Market  /  new guns, equipment and perks after every match", UiKit.LIME, UiKit.CAPTION_SIZE))
 	var market_grid := _card_grid(list)
 	for g: Dictionary in market:
 		_gun_card(market_grid, g, false, int(data["credits"]))
 	var mine := Career.guns()
-	list.add_child(UiKit.mono("Your inventory  /  %d of %d" % [mine.size(), int(Guns.table()["locker"])], UiKit.LIME, 11))
+	list.add_child(UiKit.mono("Your inventory  /  %d of %d" % [mine.size(), int(Guns.table()["locker"])], UiKit.LIME, UiKit.CAPTION_SIZE))
 	if mine.is_empty():
-		list.add_child(UiKit.label("Empty. You find guns, equipment and perks after every match you finish, more when you win.", 13, UiKit.DIM))
+		list.add_child(UiKit.label("Empty. You find guns, equipment and perks after every match you finish, more when you win.", UiKit.SMALL_SIZE, UiKit.DIM))
 	else:
 		var locker := _card_grid(list)
 		for g: Dictionary in mine:
@@ -1096,7 +1096,7 @@ func _render_shop() -> void:
 	for league_id: String in by_league:
 		var items: Array = by_league[league_id]
 		var open := bool(items[0]["unlocked"])
-		list.add_child(UiKit.mono("%s  /  %s" % [Career.league_name(league_id), "for sale" if open else "unlocks when your team reaches it"], UiKit.LIME if open else UiKit.DIM, 11))
+		list.add_child(UiKit.mono("%s  /  %s" % [Career.league_name(league_id), "for sale" if open else "unlocks when your team reaches it"], UiKit.LIME if open else UiKit.DIM, UiKit.CAPTION_SIZE))
 		var grid := _card_grid(list)
 		for item: Dictionary in items:
 			_shop_card(grid, item, int(data["credits"]))
@@ -1119,13 +1119,13 @@ func _gun_card(parent: Control, g: Dictionary, owned: bool, credits: int) -> voi
 	panel.custom_minimum_size = Vector2(266, 0)
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 4)
-	box.add_child(UiKit.mono("Lv %d %s %s" % [int(g["level"]), Guns.rarity(str(g["rarity"]))["name"], Guns.type(str(g["type"]))["name"]], colour, 10))
-	var title := UiKit.heading(Guns.gun_name(g), 18, colour)
+	box.add_child(UiKit.mono("Lv %d %s %s" % [int(g["level"]), Guns.rarity(str(g["rarity"]))["name"], Guns.type(str(g["type"]))["name"]], colour, UiKit.CAPTION_SIZE))
+	var title := UiKit.heading(Guns.gun_name(g), UiKit.CARD_TITLE_SIZE, colour)
 	title.name = "GunName"
 	box.add_child(title)
-	box.add_child(UiKit.label(str(Guns.maker(str(g["maker"]))["name"]), 12, UiKit.TEXT))
+	box.add_child(UiKit.label(str(Guns.maker(str(g["maker"]))["name"]), UiKit.SMALL_SIZE, UiKit.TEXT))
 	for line in Guns.details(g) + [Guns.parts_text(g)]:
-		var text := UiKit.label(line, 12, UiKit.DIM)
+		var text := UiKit.label(line, UiKit.SMALL_SIZE, UiKit.DIM)
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(text)
 	var fill := Control.new()
@@ -1160,9 +1160,9 @@ func _shop_card(parent: Control, item: Dictionary, credits: int) -> void:
 	panel.custom_minimum_size = Vector2(266, 0)
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 4)
-	box.add_child(UiKit.mono(str(item["kind"]).capitalize(), UiKit.DIM, 10))
-	box.add_child(UiKit.heading(str(item["name"]), 18, UiKit.TEXT if open else UiKit.DIM))
-	var about := UiKit.label(_first_sentence(str(item["description"])), 12, UiKit.DIM)
+	box.add_child(UiKit.mono(str(item["kind"]).capitalize(), UiKit.DIM, UiKit.CAPTION_SIZE))
+	box.add_child(UiKit.heading(str(item["name"]), UiKit.CARD_TITLE_SIZE, UiKit.TEXT if open else UiKit.DIM))
+	var about := UiKit.label(_first_sentence(str(item["description"])), UiKit.SMALL_SIZE, UiKit.DIM)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.custom_minimum_size = Vector2(0, 34)
 	box.add_child(about)
@@ -1216,7 +1216,7 @@ func _teammates_panel(parent: Control, mates: Array, wide: bool = false) -> void
 	parent.add_child(panel)
 	var outer := UiKit.vbox(panel, 6)
 	var head := UiKit.hbox(outer, 12)
-	var label := UiKit.mono("Teammates", UiKit.DIM, 11)
+	var label := UiKit.mono("Teammates", UiKit.DIM, UiKit.CAPTION_SIZE)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(label)
 	if Career.has_career() and wide:
@@ -1224,7 +1224,7 @@ func _teammates_panel(parent: Control, mates: Array, wide: bool = false) -> void
 		all.name = "AllPilots"
 		head.add_child(all)
 		for line in CareerPilots.headlines(1):
-			var news := UiKit.label(line, 12, UiKit.TEXT)
+			var news := UiKit.label(line, UiKit.SMALL_SIZE, UiKit.TEXT)
 			news.name = "PilotNews"
 			news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			outer.add_child(news)
@@ -1234,12 +1234,12 @@ func _teammates_panel(parent: Control, mates: Array, wide: bool = false) -> void
 		var box: BoxContainer = UiKit.vbox(columns, 4) if wide else outer
 		if wide:
 			box.custom_minimum_size = Vector2(300, 0)
-		box.add_child(UiKit.label("%s  /  %s" % [mate["name"], _mech_name(str(mate["mech"]))], 15))
+		box.add_child(UiKit.label("%s  /  %s" % [mate["name"], _mech_name(str(mate["mech"]))], UiKit.BODY_SIZE))
 		var about := str(mate.get("about", ""))
 		if mate.has("chemistry") and Career.has_career():
 			about = "%s, %s, rated %d and %s, chemistry %d" % [about, CareerPilots.style_name(str(mate["name"])).to_lower(), CareerPilots.rating(str(mate["name"])), CareerPilots.form_word(float(CareerPilots.record(str(mate["name"]))["form"])), int(mate["chemistry"])]
 		if about != "":
-			var about_label := UiKit.label(about, 12, UiKit.DIM)
+			var about_label := UiKit.label(about, UiKit.SMALL_SIZE, UiKit.DIM)
 			about_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			if wide:
 				about_label.custom_minimum_size = Vector2(300, 0)
@@ -1247,7 +1247,7 @@ func _teammates_panel(parent: Control, mates: Array, wide: bool = false) -> void
 		if mate.has("chemistry") and Career.has_career():
 			var said := Career.mate_line(mate)
 			if said != "":
-				var quote := UiKit.label("\u201c%s\u201d" % said, 12, UiKit.TEXT)
+				var quote := UiKit.label("\u201c%s\u201d" % said, UiKit.SMALL_SIZE, UiKit.TEXT)
 				quote.name = "MateLine_%d" % i
 				quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				if wide:
@@ -1309,9 +1309,9 @@ func _stat(parent: Control, caption: String, value: String, note: String) -> voi
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 2)
-	box.add_child(UiKit.mono(caption, UiKit.DIM, 10))
+	box.add_child(UiKit.mono(caption, UiKit.DIM, UiKit.CAPTION_SIZE))
 	box.add_child(UiKit.heading(value, UiKit.CARD_TITLE_SIZE))
-	box.add_child(UiKit.label(note, 12, UiKit.DIM))
+	box.add_child(UiKit.label(note, UiKit.SMALL_SIZE, UiKit.DIM))
 
 
 func _grid(parent: Control, columns: int) -> GridContainer:
@@ -1324,8 +1324,8 @@ func _grid(parent: Control, columns: int) -> GridContainer:
 
 
 func _pair(grid: GridContainer, caption: String, value: String) -> void:
-	grid.add_child(UiKit.mono(caption, UiKit.DIM, 11))
-	grid.add_child(UiKit.label(value, 14))
+	grid.add_child(UiKit.mono(caption, UiKit.DIM, UiKit.CAPTION_SIZE))
+	grid.add_child(UiKit.label(value, UiKit.BODY_SIZE))
 
 
 func _loadout_lines(mech_id: String, loadout: Dictionary) -> Array[String]:

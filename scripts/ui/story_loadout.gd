@@ -55,7 +55,7 @@ func _build_top() -> void:
 		var back := UiKit.outline_button("Back to the garage", func() -> void: closed.emit())
 		back.name = "CloseLoadout"
 		top.add_child(back)
-	_notice_label = UiKit.label("", 14, UiKit.LIME)
+	_notice_label = UiKit.label("", UiKit.BODY_SIZE, UiKit.LIME)
 	_notice_label.name = "Notice"
 	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notice_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -111,7 +111,7 @@ func _build_inventory() -> void:
 	add_child(tray)
 	var box := UiKit.vbox(tray, 10)
 	_tabs = UiKit.hbox(box, 8)
-	var title := UiKit.heading("Inventory", 22)
+	var title := UiKit.heading("Inventory", UiKit.CARD_TITLE_SIZE)
 	title.custom_minimum_size = Vector2(130, 0)
 	_tabs.add_child(title)
 	for id: String in FILTERS:
@@ -121,7 +121,7 @@ func _build_inventory() -> void:
 			refresh())
 		tab.name = "Filter_" + id
 		_tabs.add_child(tab)
-	_count = UiKit.label("", 13, UiKit.DIM)
+	_count = UiKit.label("", UiKit.SMALL_SIZE, UiKit.DIM)
 	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -187,7 +187,7 @@ func refresh() -> void:
 	for item in items:
 		_row.add_child(Card.new(self, item, "", false, online_key != ""))
 	if items.is_empty():
-		_row.add_child(UiKit.label("Nothing spare here. You find more after online matches." if online_key != "" else "Nothing spare here. The shop sells more, and you find guns after matches.", 14, UiKit.DIM))
+		_row.add_child(UiKit.label("Nothing spare here. You find more after online matches." if online_key != "" else "Nothing spare here. The shop sells more, and you find guns after matches.", UiKit.BODY_SIZE, UiKit.DIM))
 	_count.text = "Drag a card onto a slot   /   %d card%s" % [items.size(), "" if items.size() == 1 else "s"]
 
 
@@ -500,7 +500,7 @@ class Card:
 		var caption := str(item["kind"]).capitalize() if item["kind"] != "weapon" else "Close combat"
 		if not gun.is_empty():
 			caption = "Lv %d %s %s" % [int(gun["level"]), Guns.rarity(str(gun["rarity"]))["name"], Guns.type(str(gun["type"]))["name"]]
-		var top := UiKit.mono(caption, _colour(), 9)
+		var top := UiKit.mono(caption, _colour(), UiKit.CAPTION_SIZE)
 		top.clip_text = true
 		box.add_child(top)
 		var weapon_id := str(item["id"]) if item["kind"] == "weapon" else Loadout.equipment_weapon(str(item["id"]))
@@ -513,7 +513,7 @@ class Card:
 			rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			box.add_child(rect)
-		var title := UiKit.heading(StoryLoadout.item_name(item), 19)
+		var title := UiKit.heading(StoryLoadout.item_name(item), UiKit.CARD_TITLE_SIZE)
 		title.name = "CardName"
 		box.add_child(title)
 		var lines: Array[String] = []
@@ -530,7 +530,7 @@ class Card:
 		else:
 			lines.append(tip if image == null else CareerHub._first_sentence(tip))
 		for line in lines:
-			var text := UiKit.label(line, 12, UiKit.DIM)
+			var text := UiKit.label(line, UiKit.SMALL_SIZE, UiKit.DIM)
 			text.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
 			if lines.size() == 1:
 				text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -544,13 +544,13 @@ class Card:
 		elif item["kind"] == "weapon" and Loadout.is_two_slot(str(item["id"])):
 			foot.append("Both slots")
 		if not foot.is_empty():
-			box.add_child(UiKit.mono("  /  ".join(foot), UiKit.TEXT, 10))
+			box.add_child(UiKit.mono("  /  ".join(foot), UiKit.TEXT, UiKit.CAPTION_SIZE))
 		if _scrappable:
 			var uid := str(gun["uid"])
 			var sure := _page.scrap_sure == uid
 			var scrap := UiKit.link_button("Sure? Click again" if sure else "Scrap for %d" % LockerStore.scrap_value(gun), UiKit.LIME if sure else UiKit.DIM, func() -> void: _page.scrap(uid))
 			scrap.name = "Scrap"
-			scrap.add_theme_font_size_override("font_size", 12)
+			scrap.add_theme_font_size_override("font_size", UiKit.SMALL_SIZE)
 			scrap.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			box.add_child(scrap)
 		tooltip_text = tip
@@ -611,10 +611,10 @@ class Slot:
 		for child in _box.get_children():
 			_box.remove_child(child)
 			child.queue_free()
-		_box.add_child(UiKit.mono({"primary": "Primary gun", "secondary": "Secondary gun"}.get(slot, slot), UiKit.DIM, 10))
+		_box.add_child(UiKit.mono({"primary": "Primary gun", "secondary": "Secondary gun"}.get(slot, slot), UiKit.DIM, UiKit.CAPTION_SIZE))
 		var item := _page.item_in(slot)
 		if item.is_empty():
-			var empty := UiKit.label("Empty\nDrop %s here" % ("a perk" if slot == "perk" else "equipment"), 14, UiKit.DIM)
+			var empty := UiKit.label("Empty\nDrop %s here" % ("a perk" if slot == "perk" else "equipment"), UiKit.BODY_SIZE, UiKit.DIM)
 			empty.custom_minimum_size = CARD_SIZE
 			empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

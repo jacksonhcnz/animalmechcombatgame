@@ -30,7 +30,7 @@ func _build() -> void:
 	var page := UiKit.page(self)
 	var back := UiKit.primary_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
 	back.name = "MainMenu"
-	back.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
+	back.custom_minimum_size = Vector2(140, UiKit.CONTROL_HEIGHT)
 	var start := UiKit.primary_button("Start hosting", start_hosting)
 	start.name = "StartHosting"
 	start.tooltip_text = FIREWALL_TIP
@@ -39,7 +39,7 @@ func _build() -> void:
 
 	# Presets.
 	var presets := UiKit.hbox(page, 10)
-	presets.add_child(UiKit.mono("Preset", UiKit.DIM, 11))
+	presets.add_child(UiKit.mono("Preset", UiKit.DIM, UiKit.CAPTION_SIZE))
 	_preset_pick = OptionButton.new()
 	UiKit.style_input(_preset_pick)
 	_preset_pick.custom_minimum_size = Vector2(230, UiKit.CONTROL_HEIGHT)
@@ -60,7 +60,7 @@ func _build() -> void:
 	var save := UiKit.outline_button("Save as preset", _save_preset)
 	save.custom_minimum_size = Vector2(160, UiKit.CONTROL_HEIGHT)
 	presets.add_child(save)
-	_note = UiKit.label("", 13, UiKit.DIM)
+	_note = UiKit.label("", UiKit.SMALL_SIZE, UiKit.DIM)
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	presets.add_child(_note)
 
@@ -149,8 +149,8 @@ func _row(title: String, desc: String, control: Control) -> void:
 	var text := UiKit.vbox(row, 2)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	text.add_child(UiKit.label(title, 15))
-	var help := UiKit.label(desc, 12, UiKit.DIM)
+	text.add_child(UiKit.label(title, UiKit.BODY_SIZE))
+	var help := UiKit.label(desc, UiKit.SMALL_SIZE, UiKit.DIM)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(help)
 	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -196,9 +196,9 @@ func map_order() -> Array[String]:
 func _render_maps() -> void:
 	for child in _maps_box.get_children():
 		child.queue_free()
-	_maps_box.add_child(UiKit.mono("Map rotation", UiKit.DIM, 11))
+	_maps_box.add_child(UiKit.mono("Map rotation", UiKit.DIM, UiKit.CAPTION_SIZE))
 	var order_row := UiKit.hbox(_maps_box, 10)
-	var order_text := UiKit.label("Order", 15)
+	var order_text := UiKit.label("Order", UiKit.BODY_SIZE)
 	order_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	order_row.add_child(order_text)
 	var rotation := OptionButton.new()
@@ -216,7 +216,7 @@ func _render_maps() -> void:
 		"shuffle": "Played in a random order, shuffled again each time round.",
 		"vote": "At the end of each match, pilots vote between %d of the other maps." % HostSettings.VOTE_CHOICES,
 	}
-	var help_label := UiKit.label(str(help[settings["rotation"]]), 12, UiKit.DIM)
+	var help_label := UiKit.label(str(help[settings["rotation"]]), UiKit.SMALL_SIZE, UiKit.DIM)
 	help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_maps_box.add_child(help_label)
 	UiKit.rule(_maps_box)
@@ -229,7 +229,7 @@ func _render_maps() -> void:
 		var tick := UiKit.Toggle.new(on)
 		tick.toggled.connect(func(want: bool) -> void: set_map(id, want))
 		row.add_child(tick)
-		var name := UiKit.label(HostSettings.map_name(id) + ("  (yours)" if MapStore.is_custom(id) else ""), 15, UiKit.TEXT if on else UiKit.DIM)
+		var name := UiKit.label(HostSettings.map_name(id) + ("  (yours)" if MapStore.is_custom(id) else ""), UiKit.BODY_SIZE, UiKit.TEXT if on else UiKit.DIM)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name)
 		if on and settings["rotation"] == "in_order":
@@ -240,7 +240,7 @@ func _render_maps() -> void:
 			var down := UiKit.link_button("▼", UiKit.LIME if at < chosen.size() - 1 else UiKit.DIM, move_map.bind(id, 1), true)
 			down.disabled = at == chosen.size() - 1
 			row.add_child(down)
-	_maps_box.add_child(UiKit.label("%d map%s in rotation." % [chosen.size(), "" if chosen.size() == 1 else "s"], 12, UiKit.DIM))
+	_maps_box.add_child(UiKit.label("%d map%s in rotation." % [chosen.size(), "" if chosen.size() == 1 else "s"], UiKit.SMALL_SIZE, UiKit.DIM))
 
 
 ## Puts a map in the rotation (at the end) or takes it out (at least one map stays in).

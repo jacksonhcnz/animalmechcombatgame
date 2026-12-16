@@ -37,7 +37,7 @@ func _ready() -> void:
 	titles.add_child(UiKit.heading("Chat logs", UiKit.TITLE_SIZE))
 	var close := UiKit.outline_button("Close", queue_free)
 	close.name = "CloseChatLogs"
-	close.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
+	close.custom_minimum_size = Vector2(140, UiKit.CONTROL_HEIGHT)
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(close)
 	var columns := UiKit.hbox(page, 16)

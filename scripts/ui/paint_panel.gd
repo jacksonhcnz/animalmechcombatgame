@@ -34,7 +34,7 @@ func rebuild() -> void:
 	var scheme := LoadoutStore.paint(mech_id)
 	var shown := PaintScheme.shown(LoadoutStore.kind_of(mech_id), scheme)
 	for tone in PaintScheme.TONES:
-		add_child(UiKit.mono(str(PaintScheme.NAMES[tone]), UiKit.DIM, 10))
+		add_child(UiKit.mono(str(PaintScheme.NAMES[tone]), UiKit.DIM, UiKit.CAPTION_SIZE))
 		var row := HFlowContainer.new()
 		row.add_theme_constant_override("h_separation", 5)
 		row.add_theme_constant_override("v_separation", 5)
