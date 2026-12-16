@@ -31,6 +31,9 @@ static func take(found: Dictionary) -> Dictionary:
 
 
 const FILE_KIND := "animal-mech-inventory"
+## A cheat: name a mech this and the bank pays out.
+const ROB_THE_BANK := "robabank"
+const ROB_THE_BANK_SCRAP := 1000000
 
 
 ## The inventory as a file to keep: guns, scrap, mechs, upgrades, and the mechs' loadouts, names and
@@ -54,6 +57,17 @@ static func import_text(text: String) -> String:
 	if parsed.get("loadouts") is Dictionary:
 		LoadoutStore.import_all(parsed["loadouts"])
 	return ""
+
+
+## The robabank cheat: true (and 1,000,000 scrap more) when the name typed is "robabank".
+static func rob_the_bank(typed: String) -> bool:
+	if typed.strip_edges().to_lower() != ROB_THE_BANK:
+		return false
+	var store := LockerStore.shared()
+	var entry := store._player(_key())
+	entry["scrap"] = int(entry["scrap"]) + ROB_THE_BANK_SCRAP
+	store.save()
+	return true
 
 
 ## A hangar mech's upgrade levels ({track: level}).

@@ -190,7 +190,12 @@ func _refresh() -> void:
 			if not _renaming:
 				return
 			_renaming = false
-			LoadoutStore.rename(key, edit.text)
+			if LockerProgress.rob_the_bank(edit.text):
+				# The cheat pays out and the mech keeps its name.
+				_page.notice = "You robbed the bank: 1,000,000 scrap!"
+				_page.refresh.call_deferred()
+			else:
+				LoadoutStore.rename(key, edit.text)
 			_fill_mech_pick(key)
 			_refresh.call_deferred()
 		edit.text_submitted.connect(done)

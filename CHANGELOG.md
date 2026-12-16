@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.52.0
+
+- A secret: in Manage mechs, rename your mech to "robabank" and the bank pays you 1,000,000 scrap. Your mech keeps its old name.
+
+Online play needs 0.52.0 on both sides.
+
 ## 0.51.1
 
 - In the Inventory screen, the "Your guns" tab is now called "Inventory", since it holds your gear and perks too.

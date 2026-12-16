@@ -121,5 +121,8 @@ func _account() -> void:
 	panel.load_file(junk)
 	_check("isn't an inventory file" in panel.status_text(), "a file that isn't an inventory is refused")
 	_check(LockerProgress.import_text(JSON.stringify({"kind": LockerProgress.FILE_KIND, "inventory": {"guns": [{"uid": "x", "base": "nope"}], "scrap": -50, "mechs": {"dragon": 9}}})) == "" and LockerProgress.state()["guns"].is_empty() and int(LockerProgress.state()["scrap"]) == 0 and LockerProgress.state()["mechs"].is_empty(), "made-up guns, scrap and mechs in a file are dropped")
+	var before := int(LockerProgress.state()["scrap"])
+	_check(LockerProgress.rob_the_bank("  RobABank ") and int(LockerProgress.state()["scrap"]) == before + 1000000, "naming a mech robabank gives 1,000,000 scrap")
+	_check(not LockerProgress.rob_the_bank("Goldie") and int(LockerProgress.state()["scrap"]) == before + 1000000, "other names give nothing")
 	options.queue_free()
 	await process_frame
