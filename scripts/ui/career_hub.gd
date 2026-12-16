@@ -30,14 +30,9 @@ func _ready() -> void:
 	_main_menu = UiKit.outline_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
 	_main_menu.custom_minimum_size = Vector2(150, 44)
 	UiKit.header(page, [_main_menu])
-	page.add_child(UiKit.mono("Operations / Story mode"))
-	var title_row := UiKit.hbox(page, 12)
-	var titles := UiKit.vbox(title_row, 4)
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title = UiKit.heading("", 44)
-	titles.add_child(_title)
-	_subtitle = UiKit.label("", 15, UiKit.DIM)
-	titles.add_child(_subtitle)
+	var title_row := UiKit.page_title(page, "Operations / Story mode", "")
+	_title = title_row.find_child("PageTitle", true, false)
+	_subtitle = title_row.find_child("PageSubtitle", true, false)
 	_body = UiKit.vbox(page, 16)
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	render()
@@ -71,7 +66,7 @@ func render() -> void:
 ## --- New career ---
 
 func _render_starters() -> void:
-	_title.text = "Start your career"
+	_title.text = ("Start your career").to_upper()
 	_subtitle.text = "Pick your starter mech. It's a stripped-down Mk I: better guns and upgrades are earned in matches."
 	var cards := UiKit.hbox(_body, 16)
 	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -82,7 +77,7 @@ func _render_starters() -> void:
 		cards.add_child(panel)
 		var box := UiKit.vbox(panel, 10)
 		box.add_child(UiKit.mono("Starter / Mk I"))
-		box.add_child(UiKit.heading(_mech_name(mech_id), 34))
+		box.add_child(UiKit.heading(_mech_name(mech_id), UiKit.PANEL_TITLE_SIZE))
 		var role := UiKit.label(str(starters[mech_id].get("role", "")), 14, UiKit.DIM)
 		role.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(role)
@@ -104,7 +99,7 @@ func _render_contract() -> void:
 	var rookie: Dictionary = t["rookie_contract"]
 	var league: Dictionary = t["leagues"][0]
 	var cut := float(rookie["team_cut"])
-	_title.text = "Rookie contract"
+	_title.text = ("Rookie contract").to_upper()
 	_subtitle.text = "%s wants you as their third pilot, flying the %s." % [team["name"], _mech_name(_picked)]
 	var row := UiKit.hbox(_body, 16)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -113,7 +108,7 @@ func _render_contract() -> void:
 	row.add_child(terms)
 	var box := UiKit.vbox(terms, 10)
 	box.add_child(UiKit.mono("Contract terms"))
-	box.add_child(UiKit.heading(str(team["name"]), 30))
+	box.add_child(UiKit.heading(str(team["name"]), UiKit.PANEL_TITLE_SIZE))
 	var pitch := UiKit.label(str(team.get("pitch", "")), 14, UiKit.DIM)
 	pitch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(pitch)
@@ -149,7 +144,7 @@ func _render_hub() -> void:
 	var season := Career.season()
 	var played := (season["played"] as Array).size()
 	var total := (season["schedule"] as Array).size()
-	_title.text = str(team.get("name", "Your team"))
+	_title.text = (str(team.get("name", "Your team"))).to_upper()
 	var stage := "Match %d of %d" % [played + 1, total]
 	if Career.season_over():
 		stage = "Season complete"
@@ -219,7 +214,7 @@ func _last_result(parent: Control, last: Dictionary) -> void:
 	var rounds: Array = last.get("rounds", [0, 0])
 	var stage: String = {"semi": "Playoff semi-final / ", "final": "Playoff final / "}.get(str(last.get("playoff", "")), "Last match / ")
 	box.add_child(UiKit.mono("%s%s" % [stage, outcome], UiKit.LIME if won else UiKit.DIM))
-	box.add_child(UiKit.heading("%s %d - %d vs %s" % [outcome, int(rounds[0]), int(rounds[1]), Career.team(str(last["opponent"])).get("name", last["opponent"])], 22))
+	box.add_child(UiKit.heading("%s %d - %d vs %s" % [outcome, int(rounds[0]), int(rounds[1]), Career.team(str(last["opponent"])).get("name", last["opponent"])], UiKit.CARD_TITLE_SIZE))
 	var extras: Array[String] = []
 	if int(last.get("win_bonus", 0)) > 0:
 		extras.append("%s win bonus" % _cr(int(last["win_bonus"])))
@@ -421,7 +416,7 @@ func _next_match(parent: Control, fixture: Dictionary) -> void:
 	var box := UiKit.vbox(panel, 10)
 	var stage := str(fixture.get("playoff", ""))
 	box.add_child(UiKit.mono({"semi": "Playoff semi-final / 3v3, best of 5", "final": "Playoff final / for the league title"}.get(stage, "Next match / 3v3, best of 5")))
-	box.add_child(UiKit.heading("vs %s" % them.get("name", "?"), 30))
+	box.add_child(UiKit.heading("vs %s" % them.get("name", "?"), UiKit.PANEL_TITLE_SIZE))
 	var goal := Career.season_goal()
 	if not goal.is_empty() and stage == "":
 		var goal_line := UiKit.mono("Season goal: %s%s" % [Career.goal_text(goal), "  (done)" if bool(goal.get("done", false)) else ""], UiKit.LIME if bool(goal.get("done", false)) else UiKit.TEXT, 10)
@@ -524,7 +519,7 @@ func _season_summary(parent: Control) -> void:
 			headline += ": promoted!"
 		"down":
 			headline += ": relegated"
-	box.add_child(UiKit.heading(headline, 30))
+	box.add_child(UiKit.heading(headline, UiKit.PANEL_TITLE_SIZE))
 	box.add_child(UiKit.label("%s, %s. You earned %s this season." % [_count(int(mine["w"]), "win", "wins"), _count(int(mine["l"]), "loss", "losses"), _cr(earned)], 14, UiKit.DIM))
 	var champion := str(Career.team(str(Career.playoffs().get("champion", ""))).get("name", "?"))
 	var playoff_line: String = {
@@ -663,7 +658,7 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 6)
 	box.add_child(UiKit.mono("Your mech", UiKit.DIM, 11))
-	box.add_child(UiKit.heading(("\"%s\"  " % Career.mech_name() if Career.mech_name() != "" else "") + "%s Mk I" % _mech_name(mech_id), 24))
+	box.add_child(UiKit.heading(("\"%s\"  " % Career.mech_name() if Career.mech_name() != "" else "") + "%s Mk I" % _mech_name(mech_id), UiKit.CARD_TITLE_SIZE))
 	var preview := MechPreview.new()
 	preview.name = "HubMech"
 	preview.distance = 1.45  # the panel is narrow: room for a flyer's wings
@@ -744,7 +739,7 @@ func _loadout_panel(parent: Control, data: Dictionary) -> void:
 ## --- Loadout ---
 
 func _render_loadout() -> void:
-	_title.text = "Loadout"
+	_title.text = ("Loadout").to_upper()
 	_subtitle.text = "Drag cards onto your %s. Double-click one to fit it straight away." % _mech_name(str(Career.current()["mech"]))
 	var page := StoryLoadout.new()
 	page.name = "StoryLoadout"
@@ -759,7 +754,7 @@ func _render_loadout() -> void:
 func _render_repairs() -> void:
 	var data := Career.current()
 	var share := float(Career.service("repair_share", 0.0))
-	_title.text = "Repairs"
+	_title.text = ("Repairs").to_upper()
 	_subtitle.text = "Condition %d%%.  Repairs put a part back to 100%%; the worse the damage, the steeper the bill. Your team pays %d%%. Credits: %s." % [roundi(Career.overall_condition() * 100.0), roundi(share * 100.0), _cr(int(data["credits"]))]
 	var top := UiKit.hbox(_body, 12)
 	var back := UiKit.outline_button("Back to the garage", func() -> void:
@@ -834,7 +829,7 @@ func _replace(part_id: String, part_name: String) -> void:
 func _render_paint() -> void:
 	var data := Career.current()
 	var mech_id := str(data["mech"])
-	_title.text = "Paint"
+	_title.text = ("Paint").to_upper()
 	_subtitle.text = "Your %s's colours: body, trim and detail. They're the same in story mode and online, and the other teams wear their own colours." % _mech_name(mech_id)
 	var back := UiKit.outline_button("Back to the garage", func() -> void:
 		_paint_open = false
@@ -866,7 +861,7 @@ func _render_paint() -> void:
 func _render_offers() -> void:
 	var data := Career.current()
 	var rank := Career.rank()
-	_title.text = "Contract offers"
+	_title.text = ("Contract offers").to_upper()
 	var opening := "%s has released you after you missed your clause." % Career.my_team().get("name", "Your team") if bool(data.get("released", false)) else "Your contract with %s is up." % Career.my_team().get("name", "your team")
 	_subtitle.text = opening + " You're %s %s pilot flying a %s: pick your next team." % ["an" if str(rank["name"]).left(1) in "AEIOU" else "a", rank["name"], Contracts.role_name(Career.role())]
 	var scroll := ScrollContainer.new()
@@ -918,7 +913,7 @@ func _offer_card(parent: Control, index: int, offer: Dictionary) -> void:
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 4)
 	box.add_child(UiKit.mono(("Re-sign  /  " if bool(offer["loyal"]) else "") + str(league["name"]), UiKit.LIME if Career.league_index(str(offer["league"])) > Career.league_index() else UiKit.DIM, 10))
-	var name := UiKit.heading(str(team.get("name", offer["team"])), 22)
+	var name := UiKit.heading(str(team.get("name", offer["team"])), UiKit.CARD_TITLE_SIZE)
 	name.custom_minimum_size = Vector2(width, 0)
 	box.add_child(name)
 	var about := UiKit.label("%s.  %s, needs %s." % [prof.get("theme", ""), Contracts.requirement_text(team), "any role" if str(prof.get("need", "any")) == "any" else Contracts.role_name(str(prof["need"]))], 13, UiKit.DIM)
@@ -988,7 +983,7 @@ func _offer_card(parent: Control, index: int, offer: Dictionary) -> void:
 
 func _render_upgrades() -> void:
 	var data := Career.current()
-	_title.text = "Part upgrades"
+	_title.text = ("Part upgrades").to_upper()
 	_subtitle.text = "Credits: %s.  Upgrades stay on your %s for good; higher levels unlock as your team climbs the leagues." % [_cr(int(data["credits"])), _mech_name(str(data["mech"]))]
 	var top := UiKit.hbox(_body, 12)
 	var back := UiKit.outline_button("Back to the garage", func() -> void:
@@ -1064,7 +1059,7 @@ func _buy_upgrade(track_id: String, track_name: String) -> void:
 
 func _render_shop() -> void:
 	var data := Career.current()
-	_title.text = "Shop"
+	_title.text = ("Shop").to_upper()
 	_subtitle.text = "Credits: %s.  New gear unlocks league by league; gear sells back for %d%%, market and found guns for %d%%." % [_cr(int(data["credits"])), roundi(float(Career.table()["shop"]["sell_back"]) * 100.0), roundi(float(Guns.table()["price"]["sell_back"]) * 100.0)]
 	var top := UiKit.hbox(_body, 12)
 	var back := UiKit.outline_button("Back to the garage", func() -> void:
@@ -1321,7 +1316,7 @@ func _stat(parent: Control, caption: String, value: String, note: String) -> voi
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 2)
 	box.add_child(UiKit.mono(caption, UiKit.DIM, 10))
-	box.add_child(UiKit.heading(value, 26))
+	box.add_child(UiKit.heading(value, UiKit.CARD_TITLE_SIZE))
 	box.add_child(UiKit.label(note, 12, UiKit.DIM))
 
 

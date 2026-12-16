@@ -87,14 +87,7 @@ func _ready() -> void:
 	_apply_button = UiKit.primary_button("Apply settings", _apply)
 	_apply_button.custom_minimum_size = Vector2(190, 44)
 	UiKit.header(column, [reset, cancel, _apply_button])
-	column.add_child(UiKit.mono("System / Preferences"))
-	var title_row := UiKit.hbox(column, 0)
-	var title := UiKit.heading("Options", 56)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_row.add_child(title)
-	var hint := UiKit.label("Make the battlefield feel like home.", 15, UiKit.DIM)
-	hint.size_flags_vertical = Control.SIZE_SHRINK_END
-	title_row.add_child(hint)
+	UiKit.page_title(column, "Operations / Options", "Options", "Make the battlefield feel like home.")
 
 	var tabs := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 0)
 	column.add_child(tabs)
@@ -366,7 +359,7 @@ func _ask_keep() -> void:
 	centre.add_child(panel)
 	var box := UiKit.vbox(panel, 12)
 	box.add_child(UiKit.mono("Display changed"))
-	box.add_child(UiKit.heading("Keep these settings?", 30))
+	box.add_child(UiKit.heading("Keep these settings?", UiKit.PANEL_TITLE_SIZE))
 	var countdown := UiKit.label("", 14, UiKit.DIM)
 	countdown.name = "Countdown"
 	box.add_child(countdown)
@@ -499,9 +492,9 @@ func _row(parent: Control, title: String, desc: String, control: Control) -> voi
 
 func _dropdown(key: String, labels: Array, values: Array) -> OptionButton:
 	var pick := OptionButton.new()
-	pick.custom_minimum_size = Vector2(210, 40)
+	pick.custom_minimum_size = Vector2(210, UiKit.CONTROL_HEIGHT)
 	UiKit.style_input(pick)
-	pick.custom_minimum_size = Vector2(210, 40)
+	pick.custom_minimum_size = Vector2(210, UiKit.CONTROL_HEIGHT)
 	for i in labels.size():
 		pick.add_item(str(labels[i]))
 		pick.set_item_metadata(i, values[i])
@@ -576,7 +569,7 @@ func _key_cap(actions: Array) -> Button:
 	var binding := Settings.binding_for(actions[0], _draft["bindings"])
 	var waiting := _listening == actions
 	b.text = "..." if waiting else Settings.binding_text(binding)
-	b.custom_minimum_size = Vector2(52, 38)
+	b.custom_minimum_size = Vector2(52, UiKit.CONTROL_HEIGHT)
 	b.add_theme_font_override("font", UiKit.mono_font())
 	b.add_theme_font_size_override("font_size", 11)
 	for key in ["normal", "hover", "pressed", "focus"]:
@@ -625,7 +618,7 @@ func _build_hotas(box: Control) -> void:
 		var guid := str(pad["guid"])
 		var pick := OptionButton.new()
 		UiKit.style_input(pick)
-		pick.custom_minimum_size = Vector2(210, 40)
+		pick.custom_minimum_size = Vector2(210, UiKit.CONTROL_HEIGHT)
 		pick.add_item("HOTAS")
 		pick.add_item("Gamepad")
 		pick.select(0 if _draft_hotas(pad) else 1)
@@ -667,7 +660,7 @@ func _build_hotas(box: Control) -> void:
 func _hotas_cap(text: String, waiting: bool, on_press: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(110, 38)
+	b.custom_minimum_size = Vector2(110, UiKit.CONTROL_HEIGHT)
 	b.add_theme_font_override("font", UiKit.mono_font())
 	b.add_theme_font_size_override("font_size", 11)
 	for key in ["normal", "hover", "pressed", "focus"]:
@@ -683,7 +676,7 @@ func _hotas_clear(clear: Callable) -> Button:
 	var b := Button.new()
 	b.text = "×"
 	b.tooltip_text = "Unbind"
-	b.custom_minimum_size = Vector2(32, 38)
+	b.custom_minimum_size = Vector2(32, UiKit.CONTROL_HEIGHT)
 	b.flat = true
 	b.add_theme_color_override("font_color", UiKit.DIM)
 	b.pressed.connect(func() -> void:
@@ -700,7 +693,7 @@ func _build_vr(box: Control) -> void:
 			Settings.replace_all(_draft)
 			Settings.save()
 		Vr.restart(not in_vr))
-	start.custom_minimum_size = Vector2(210, 40)
+	start.custom_minimum_size = Vector2(210, UiKit.CONTROL_HEIGHT)
 	_row(box, "Play in VR" if not in_vr else "Playing in VR", "Start SteamVR or the Quest Link app first. The game restarts in your headset (the \"(VR)\" shortcut starts it that way too)." if not in_vr else "The game restarts on the monitor.", start)
 	_row(box, "VR controls", "Motion controllers: sticks drive, triggers fire. Usual: keyboard, gamepad or HOTAS. Cockpit levers: grab a throttle and joystick.", _dropdown("vr_controls", ["Motion controllers", "Usual controls", "Cockpit levers"], Settings.VR_CONTROLS))
 	_row(box, "VR aiming", "The guns follow your head, or your right controller.", _dropdown("vr_aim", ["Where you look", "Where your hand points"], Settings.VR_AIMS))
@@ -724,39 +717,39 @@ func _build_side() -> void:
 			var h := int(parts[1])
 			var mode_names := {"windowed": "Windowed", "borderless": "Borderless", "fullscreen": "Full screen"}
 			box.add_child(UiKit.mono("Display profile"))
-			box.add_child(UiKit.heading("%d × %d" % [w, h], 44))
+			box.add_child(UiKit.heading("%d × %d" % [w, h], UiKit.PANEL_TITLE_SIZE))
 			box.add_child(UiKit.label("%s  /  %s" % [mode_names[_draft["display_mode"]], _aspect(w, h)], 13, UiKit.DIM))
 			_side_tip(box, "Clarity first", "Keep your target in focus.", "Turn off motion blur for a cleaner view during fast turns and close-range combat.", "Display changes require confirmation before they are kept.")
 		"Controls":
 			box.add_child(UiKit.mono("Input profile"))
-			box.add_child(UiKit.heading("Keyboard + mouse", 38))
+			box.add_child(UiKit.heading("Keyboard + mouse", UiKit.PANEL_TITLE_SIZE))
 			box.add_child(UiKit.label("Precision starts with a familiar setup.", 13, UiKit.DIM))
 			_side_tip(box, "Make it yours", "Every action within reach.", "Select a binding to assign another key or mouse button. A warning appears if that input is already in use.", _binding_note if _binding_note != "" else "LMB: left mouse button\nRMB: right mouse button")
 		"Audio":
 			box.add_child(UiKit.mono("Output profile"))
 			var device := str(_draft["output_device"])
-			box.add_child(UiKit.heading("System default" if device == "Default" else device, 38))
+			box.add_child(UiKit.heading("System default" if device == "Default" else device, UiKit.PANEL_TITLE_SIZE))
 			box.add_child(UiKit.label("Use the audio device selected by your system.", 13, UiKit.DIM))
 			_side_tip(box, "Hear the battlefield", "Let the important sounds through.", "Keep effects above music to make incoming fire and nearby combat easier to hear.", "Master volume affects every audio channel.")
 		"HOTAS":
 			var hotas := _hotas_ids().size()
 			box.add_child(UiKit.mono("Flight stick & throttle"))
-			box.add_child(UiKit.heading("%d device%s" % [hotas, "" if hotas == 1 else "s"] if hotas > 0 else "None plugged in", 38))
+			box.add_child(UiKit.heading("%d device%s" % [hotas, "" if hotas == 1 else "s"] if hotas > 0 else "None plugged in", UiKit.PANEL_TITLE_SIZE))
 			box.add_child(UiKit.label("Stick and throttle can be separate devices.", 13, UiKit.DIM))
 			_side_tip(box, "How it flies", "Throttle drives, stick aims, twist turns.", "The throttle stays where you leave it. The stick swings the guns; the twist or rudder pedals turn the legs. Flying as a jet, the stick banks and pitches and the throttle sets the speed. Select an axis or button, then move or press it on the HOTAS.", _hotas_note if _hotas_note != "" else "The bars show where each axis sits now, so you can check the bindings before applying.")
 		"VR":
 			box.add_child(UiKit.mono("Headset"))
-			box.add_child(UiKit.heading("In VR" if Vr.active() else "On the monitor", 38))
+			box.add_child(UiKit.heading("In VR" if Vr.active() else "On the monitor", UiKit.PANEL_TITLE_SIZE))
 			box.add_child(UiKit.label("You sit in the mech's cockpit, life size.", 13, UiKit.DIM))
 			_side_tip(box, "Motion controllers", "Left stick drives, right stick turns.", "Left trigger: primary. Right trigger: secondary. Right grip: melee. Left grip: sprint. A: jump. B: equipment. X: bomb. Y: re-centre the view. Menu: pause. In menus, point and pull the trigger to click; the stick scrolls.", "Cockpit levers: squeeze the grip on a handle to hold it. The throttle stays where you leave it; the joystick springs back.")
 		"Account":
 			box.add_child(UiKit.mono("Your inventory"))
-			box.add_child(UiKit.heading("Yours, on every server.", 38))
+			box.add_child(UiKit.heading("Yours, on every server.", UiKit.PANEL_TITLE_SIZE))
 			box.add_child(UiKit.label("Your guns, scrap, mechs and upgrades are kept on this PC, and come with you to every server you join.", 13, UiKit.DIM))
 			_side_tip(box, "Keep it safe", "Save it to a file now and then.", "On a new computer, load the file here to carry on where you left off.", "Story mode keeps its own careers, apart from this.")
 		_:
 			box.add_child(UiKit.mono("Pilot preferences"))
-			box.add_child(UiKit.heading("Your comfort. Your call.", 38))
+			box.add_child(UiKit.heading("Your comfort. Your call.", UiKit.PANEL_TITLE_SIZE))
 			box.add_child(UiKit.label("Tune how information looks and feels.", 13, UiKit.DIM))
 			_side_tip(box, "Built around you", "Stay focused on the fight.", "Use a comfortable HUD size and reduce camera shake to keep combat information easy to follow.", "Match rules are set separately by the host.")
 

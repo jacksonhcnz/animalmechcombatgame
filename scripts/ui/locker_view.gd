@@ -53,14 +53,14 @@ func _ready() -> void:
 	var top := UiKit.hbox(page, 12)
 	var titles := UiKit.vbox(top, 4)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_child(UiKit.mono("Online loot"))
-	titles.add_child(UiKit.heading("Shop", 36))
+	titles.add_child(UiKit.mono("Operations / Shop"))
+	titles.add_child(UiKit.heading("Shop", UiKit.TITLE_SIZE))
 	_sub = UiKit.label("", 14, UiKit.DIM)
 	_sub.name = "LockerLine"
 	titles.add_child(_sub)
 	var close := UiKit.outline_button("Close", close_view)
 	close.name = "CloseLocker"
-	close.custom_minimum_size = Vector2(150, 0)
+	close.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(close)
 	_tabs = UiKit.hbox(page, 10)
@@ -168,7 +168,7 @@ func _render_tabs() -> void:
 	_tabs.add_child(upgrades_tab)
 	var kind := OptionButton.new()
 	UiKit.style_input(kind)
-	kind.custom_minimum_size = Vector2(190, 40)
+	kind.custom_minimum_size = Vector2(190, UiKit.CONTROL_HEIGHT)
 	kind.add_item("Every type")
 	kind.set_item_metadata(0, "")
 	for entry: Dictionary in (Guns.table()["types"] as Array) + [Guns.type("equipment"), Guns.type("perk")]:
@@ -267,7 +267,7 @@ func _render_detail() -> void:
 		return
 	var colour := Guns.rarity_color(g)
 	_detail.add_child(UiKit.mono(Guns.summary(g), colour, 11))
-	var title := UiKit.heading(Guns.gun_name(g), 28, colour)
+	var title := UiKit.heading(Guns.gun_name(g), UiKit.CARD_TITLE_SIZE, colour)
 	title.name = "DetailName"
 	_detail.add_child(title)
 	var about := Guns.details(g)
@@ -480,7 +480,7 @@ func _render_upgrades(state: Dictionary) -> void:
 		_detail.remove_child(child)
 		child.queue_free()
 	_detail.add_child(UiKit.mono("Mech upgrades", UiKit.DIM, 10))
-	_detail.add_child(UiKit.heading(LoadoutStore.name_of(key), 24))
+	_detail.add_child(UiKit.heading(LoadoutStore.name_of(key), UiKit.CARD_TITLE_SIZE))
 	var lines := [
 		"Upgrades for this mech only: a second Lion has its own. Online they're half as strong as in story mode, and a server can turn them off.",
 		"They're yours on every server, like the rest of your inventory. They count from your next spawn.",

@@ -31,10 +31,10 @@ func _ready() -> void:
 	var titles := UiKit.vbox(top, 4)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.add_child(UiKit.mono(str(Career.league()["name"])))
-	titles.add_child(UiKit.heading("Pilots", 36))
+	titles.add_child(UiKit.heading("Pilots", UiKit.TITLE_SIZE))
 	var close := UiKit.outline_button("Close", queue_free)
 	close.name = "ClosePilots"
-	close.custom_minimum_size = Vector2(150, 0)
+	close.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(close)
 	var columns := UiKit.hbox(page, 16)

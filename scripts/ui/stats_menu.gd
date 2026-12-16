@@ -23,12 +23,7 @@ func _build() -> void:
 	back.name = "MainMenu"
 	back.custom_minimum_size = Vector2(150, 44)
 	UiKit.header(page, [back])
-	page.add_child(UiKit.mono("Operations / Player stats"))
-	var title_row := UiKit.hbox(page, 12)
-	var titles := UiKit.vbox(title_row, 4)
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_child(UiKit.heading("Your stats", 44))
-	titles.add_child(UiKit.label("Kept on this PC from every match you play: online, hosted and offline practice.", 15, UiKit.DIM))
+	UiKit.page_title(page, "Operations / Player stats", "Your stats", "Kept on this PC from every match you play: online, hosted and offline practice.")
 
 	_cards = UiKit.hbox(page, 10)
 
@@ -84,7 +79,7 @@ func _card(title: String, big: String, small: String) -> void:
 	_cards.add_child(card)
 	var inner := UiKit.vbox(card, 2)
 	inner.add_child(UiKit.mono(title.to_upper(), UiKit.DIM, 10))
-	inner.add_child(UiKit.heading(big, 34))
+	inner.add_child(UiKit.heading(big, UiKit.PANEL_TITLE_SIZE))
 	inner.add_child(UiKit.label(small, 13, UiKit.DIM))
 
 

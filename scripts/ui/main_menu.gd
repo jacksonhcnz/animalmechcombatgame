@@ -68,12 +68,7 @@ func _build() -> void:
 		top_buttons.append(full)
 	_name_edit = UiKit.header(column, top_buttons, true)
 
-	column.add_child(UiKit.mono("Operations / Main menu"))
-	var title_row := UiKit.hbox(column, 0)
-	var titles := UiKit.vbox(title_row, 6)
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_child(UiKit.heading("Ready for deployment?", 52))
-	titles.add_child(UiKit.label("Configure your mech. Test your build. Enter the fight.", 15, UiKit.DIM))
+	var title_row := UiKit.page_title(column, "Operations / Main menu", "Ready for deployment?", "Configure your mech. Test your build. Enter the fight.")
 	_status = UiKit.mono("", UiKit.DIM, 11)
 	_status.size_flags_vertical = Control.SIZE_SHRINK_END
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -97,7 +92,7 @@ func _card(parent: Control, stretch: float, step: String, title: String, subtitl
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 10)
 	box.add_child(UiKit.mono(step))
-	box.add_child(UiKit.heading(title, 38))
+	box.add_child(UiKit.heading(title, UiKit.PANEL_TITLE_SIZE))
 	box.add_child(_wrapped(subtitle, 14))
 	return box
 

@@ -53,7 +53,7 @@ func _hb() -> HBoxContainer:
 func _button(text: String, action: Callable, node_name: String) -> Button:
 	var b := UiKit.outline_button(text, action)
 	b.name = node_name
-	b.custom_minimum_size = Vector2(190, 40)
+	b.custom_minimum_size = Vector2(190, UiKit.CONTROL_HEIGHT)
 	return b
 
 

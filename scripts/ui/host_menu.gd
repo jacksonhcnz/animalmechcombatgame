@@ -24,24 +24,18 @@ func _ready() -> void:
 
 func _build() -> void:
 	var page := UiKit.page(self)
-	UiKit.header(page)
-	page.add_child(UiKit.mono("Operations / Host a match"))
-	var title_row := UiKit.hbox(page, 12)
-	var titles := UiKit.vbox(title_row, 4)
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_child(UiKit.heading("Host a match", 44))
-	titles.add_child(UiKit.label("Others join from Join by address or Scan on their main menu. You fly %s with your active loadout." % UiKit.mech_name(LaunchConfig.mech_id), 15, UiKit.DIM))
-	var back := UiKit.outline_button("Back", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
-	back.custom_minimum_size = Vector2(130, 0)
-	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	title_row.add_child(back)
+	var back := UiKit.outline_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+	back.name = "MainMenu"
+	back.custom_minimum_size = Vector2(150, UiKit.CONTROL_HEIGHT)
+	UiKit.header(page, [back])
+	UiKit.page_title(page, "Operations / Host a match", "Host a match", "Others join from Join by address or Scan on their main menu. You fly %s with your active loadout." % UiKit.mech_name(LaunchConfig.mech_id))
 
 	# Presets.
 	var presets := UiKit.hbox(page, 10)
 	presets.add_child(UiKit.mono("Preset", UiKit.DIM, 11))
 	_preset_pick = OptionButton.new()
 	UiKit.style_input(_preset_pick)
-	_preset_pick.custom_minimum_size = Vector2(230, 38)
+	_preset_pick.custom_minimum_size = Vector2(230, UiKit.CONTROL_HEIGHT)
 	_preset_pick.item_selected.connect(_load_preset)
 	presets.add_child(_preset_pick)
 	var delete := UiKit.link_button("Delete", UiKit.DIM, _delete_preset, true)
@@ -52,12 +46,12 @@ func _build() -> void:
 	_preset_name = LineEdit.new()
 	UiKit.style_input(_preset_name)
 	_preset_name.placeholder_text = "Preset name"
-	_preset_name.custom_minimum_size = Vector2(220, 38)
+	_preset_name.custom_minimum_size = Vector2(220, UiKit.CONTROL_HEIGHT)
 	_preset_name.max_length = 32
 	_preset_name.text_submitted.connect(func(_t: String) -> void: _save_preset())
 	presets.add_child(_preset_name)
 	var save := UiKit.outline_button("Save as preset", _save_preset)
-	save.custom_minimum_size = Vector2(160, 38)
+	save.custom_minimum_size = Vector2(160, UiKit.CONTROL_HEIGHT)
 	presets.add_child(save)
 	_note = UiKit.label("", 13, UiKit.DIM)
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -89,8 +83,8 @@ func _build() -> void:
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start_row.add_child(fill)
-	var start := UiKit.primary_button("START HOSTING", start_hosting)
-	start.custom_minimum_size = Vector2(260, 50)
+	var start := UiKit.primary_button("Start hosting", start_hosting)
+	start.custom_minimum_size = Vector2(260, UiKit.CONTROL_HEIGHT)
 	start_row.add_child(start)
 
 
@@ -113,7 +107,7 @@ func _render_rows() -> void:
 	var teams: bool = settings["mode"] == "teams"
 	var name_edit := LineEdit.new()
 	UiKit.style_input(name_edit)
-	name_edit.custom_minimum_size = Vector2(260, 40)
+	name_edit.custom_minimum_size = Vector2(260, UiKit.CONTROL_HEIGHT)
 	name_edit.max_length = 48
 	name_edit.placeholder_text = HostSettings.server_name_for({}, LaunchConfig.player_name)
 	name_edit.text = str(settings["server_name"])
@@ -121,7 +115,7 @@ func _render_rows() -> void:
 	_row("Server name", "What others see when they scan for games.", name_edit)
 	var password := LineEdit.new()
 	UiKit.style_input(password)
-	password.custom_minimum_size = Vector2(260, 40)
+	password.custom_minimum_size = Vector2(260, UiKit.CONTROL_HEIGHT)
 	password.max_length = 32
 	password.placeholder_text = "No password"
 	password.secret = true
@@ -166,7 +160,7 @@ func _row(title: String, desc: String, control: Control) -> void:
 func _pick(key: String, labels: Array, values: Array, rebuild: bool = false) -> OptionButton:
 	var pick := OptionButton.new()
 	UiKit.style_input(pick)
-	pick.custom_minimum_size = Vector2(210, 40)
+	pick.custom_minimum_size = Vector2(210, UiKit.CONTROL_HEIGHT)
 	for i in labels.size():
 		pick.add_item(str(labels[i]))
 		pick.set_item_metadata(i, values[i])
@@ -209,7 +203,7 @@ func _render_maps() -> void:
 	order_row.add_child(order_text)
 	var rotation := OptionButton.new()
 	UiKit.style_input(rotation)
-	rotation.custom_minimum_size = Vector2(210, 40)
+	rotation.custom_minimum_size = Vector2(210, UiKit.CONTROL_HEIGHT)
 	for label in ["In order", "Shuffle", "Pilots vote"]:
 		rotation.add_item(label)
 	rotation.select(HostSettings.ROTATIONS.find(settings["rotation"]))

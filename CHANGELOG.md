@@ -2,6 +2,14 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.54.4
+
+- The menus now match each other. Every page has the same title block (a small caption, a big title and a line under it), the same text sizes for titles and panels, and buttons, drop-downs and text boxes all the same height.
+- Host a match has a Main menu button by Feedback, like the other screens, and its Start hosting button matches the rest.
+- Story mode's page titles are in capitals, like every other page's.
+
+Online play needs 0.54.4 on both sides.
+
 ## 0.54.3
 
 - The Shop no longer has an Inventory tab: your inventory lives on the Manage mechs page.

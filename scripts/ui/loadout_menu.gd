@@ -37,12 +37,7 @@ func _ready() -> void:
 	shop.name = "ShopButton"
 	shop.custom_minimum_size = Vector2(130, 44)
 	UiKit.header(column, [shop, back])
-	column.add_child(UiKit.mono("01 / Prepare"))
-	var title_row := UiKit.hbox(column, 0)
-	var title := UiKit.heading("Build your advantage.", 50)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_row.add_child(title)
-	title_row.add_theme_constant_override("separation", 12)
+	UiKit.page_title(column, "Operations / Manage mechs", "Build your advantage.", "Pick a mech, fit what you've found, and take it to any server.")
 
 	var body := UiKit.hbox(column, 18)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -196,7 +191,7 @@ func _refresh() -> void:
 		edit.call_deferred("grab_focus")
 		edit.call_deferred("select_all")
 	else:
-		var title := UiKit.heading(LoadoutStore.name_of(key), 26)
+		var title := UiKit.heading(LoadoutStore.name_of(key), UiKit.CARD_TITLE_SIZE)
 		title.name = "MechTitle"
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title.clip_text = true

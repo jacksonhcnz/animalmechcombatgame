@@ -41,6 +41,34 @@ static func label(text: String, size: int = 14, color: Color = TEXT) -> Label:
 	return l
 
 
+## The menus' sizes, so every screen matches: a page's title and the line under it, a panel's big
+## title, a card's title, and the height of buttons, drop-downs and text boxes.
+const TITLE_SIZE := 48
+const SUBTITLE_SIZE := 15
+const PANEL_TITLE_SIZE := 32
+const CARD_TITLE_SIZE := 24
+const CONTROL_HEIGHT := 44.0
+
+
+## A page's title block, the same on every menu: a caption ("Operations / Shop"), the title and a
+## line under it. Returns the row, so a screen can add things at its right; the title and line are
+## named PageTitle and PageSubtitle.
+static func page_title(column: Control, crumb: String, title: String, subtitle: String = "") -> HBoxContainer:
+	column.add_child(mono(crumb))
+	var row := hbox(column, 12)
+	var titles := vbox(row, 4)
+	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var big := heading(title, TITLE_SIZE)
+	big.name = "PageTitle"
+	titles.add_child(big)
+	var line := label(subtitle, SUBTITLE_SIZE, DIM)
+	line.name = "PageSubtitle"
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.custom_minimum_size = Vector2(300, 0)
+	titles.add_child(line)
+	return row
+
+
 ## A small upper-case monospaced caption.
 static func mono(text: String, color: Color = LIME, size: int = 11) -> Label:
 	var l := label(text.to_upper(), size, color)
@@ -202,7 +230,7 @@ static func _button_styles(b: Button, fill: Color, hover: Color, border: Color, 
 	b.add_theme_color_override("font_disabled_color", DIM)
 	b.add_theme_font_size_override("font_size", 15)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(0, 44)
+	b.custom_minimum_size = Vector2(0, CONTROL_HEIGHT)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 

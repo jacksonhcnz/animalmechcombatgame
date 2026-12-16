@@ -495,12 +495,12 @@ func _contracts() -> void:
 	(hub.find_child("SeeOffers", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
-	_check(hub._title.text == "Contract offers" and hub.find_child("Sign_0", true, false) != null and hub.find_child("Sign_%d" % (Career.offers().size() - 1), true, false) != null, "the last season's end opens the contract offers")
+	_check(hub._title.text == "CONTRACT OFFERS" and hub.find_child("Sign_0", true, false) != null and hub.find_child("Sign_%d" % (Career.offers().size() - 1), true, false) != null, "the last season's end opens the contract offers")
 	var leaving: Dictionary = Career.offers()[1]
 	(hub.find_child("Sign_1", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
-	_check(hub._title.text == str(Career.team(str(leaving["team"]))["name"]) and hub.find_child("PlayMatch", true, false) != null, "signing one opens your new team's garage")
+	_check(hub._title.text == str(Career.team(str(leaving["team"]))["name"]).to_upper() and hub.find_child("PlayMatch", true, false) != null, "signing one opens your new team's garage")
 	_check(hub.find_child("FitLine", true, false) != null and hub.find_child("RoleLine", true, false) != null, "which shows your contract, fit and role")
 	hub.queue_free()
 	await process_frame
@@ -712,7 +712,7 @@ func _step6_rest() -> void:
 	go.pressed.emit()
 	await process_frame
 	await process_frame
-	_check(hub._title.text == "Vex Independent" and hub.find_child("HireLevel", true, false) != null, "your own outfit's garage, hiring pilots for the match")
+	_check(hub._title.text == "VEX INDEPENDENT" and hub.find_child("HireLevel", true, false) != null, "your own outfit's garage, hiring pilots for the match")
 	hub.queue_free()
 	await process_frame
 	Career.retire()
@@ -1235,12 +1235,12 @@ func _hub() -> void:
 	(hub.find_child("Choose_lion", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
-	_check(hub._title.text == "Rookie contract" and hub.find_child("SignContract", true, false) != null, "picking one shows the rookie contract")
+	_check(hub._title.text == "ROOKIE CONTRACT" and hub.find_child("SignContract", true, false) != null, "picking one shows the rookie contract")
 	(hub.find_child("SignContract", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
 	_check(Career.has_career() and Career.current()["mech"] == "lion" and Career.current()["pilot"] == "Vex", "signing starts the career")
-	_check(hub._title.text == "Cinder Valley Mechworks" and hub.find_child("PlayMatch", true, false) != null, "and opens the team garage with the next match")
+	_check(hub._title.text == "CINDER VALLEY MECHWORKS" and hub.find_child("PlayMatch", true, false) != null, "and opens the team garage with the next match")
 	while not Career.season_over():
 		Career.record_result(true, [3, 0], 1, 0)
 	hub.render()
@@ -1254,7 +1254,7 @@ func _hub() -> void:
 	(hub.find_child("OpenShop", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
-	_check(hub._title.text == "Shop" and hub.find_child("Buy_equipment_smoke_screen", true, false) != null, "the garage opens the shop")
+	_check(hub._title.text == "SHOP" and hub.find_child("Buy_equipment_smoke_screen", true, false) != null, "the garage opens the shop")
 	(hub.find_child("Buy_equipment_smoke_screen", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
@@ -1267,7 +1267,7 @@ func _hub() -> void:
 	await process_frame
 	var page := hub.find_child("StoryLoadout", true, false) as StoryLoadout
 	var bought := page.inventory("equipment").filter(func(e: Dictionary) -> bool: return e["id"] == "smoke_screen" and (e["gun"] as Dictionary).is_empty())
-	_check(hub._title.text == "Loadout" and bought.size() == 1, "the loadout page has a card for the smoke screen")
+	_check(hub._title.text == "LOADOUT" and bought.size() == 1, "the loadout page has a card for the smoke screen")
 	page.fit(bought[0], "equipment")
 	await process_frame
 	await process_frame
@@ -1283,7 +1283,7 @@ func _hub() -> void:
 	(hub.find_child("OpenRepairs", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
-	_check(hub._title.text == "Repairs" and hub.find_child("Replace_torso", true, false) != null and hub.find_child("Repair_leg_fl", true, false) != null, "the repairs screen lists the damage: rebuild or replace the torso, repair the leg")
+	_check(hub._title.text == "REPAIRS" and hub.find_child("Replace_torso", true, false) != null and hub.find_child("Repair_leg_fl", true, false) != null, "the repairs screen lists the damage: rebuild or replace the torso, repair the leg")
 	(hub.find_child("Repair_torso", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
@@ -1296,7 +1296,7 @@ func _hub() -> void:
 	(hub.find_child("OpenUpgrades", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
-	_check(hub._title.text == "Part upgrades" and (hub.find_child("Upgrade_armour", true, false) as Button).text == "Upgrade for 1,500 CR", "the part upgrades screen offers armour 1 for 1,500 CR")
+	_check(hub._title.text == "PART UPGRADES" and (hub.find_child("Upgrade_armour", true, false) as Button).text == "Upgrade for 1,500 CR", "the part upgrades screen offers armour 1 for 1,500 CR")
 	(hub.find_child("Upgrade_armour", true, false) as Button).pressed.emit()
 	await process_frame
 	await process_frame
