@@ -18,16 +18,17 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	var page := UiKit.page(self)
+	var page := UiKit.page(self, UiKit.WIDE_SIDE)
 	var back := UiKit.primary_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
 	back.name = "MainMenu"
 	back.custom_minimum_size = Vector2(140, UiKit.CONTROL_HEIGHT)
 	UiKit.header(page, [back])
-	UiKit.page_title(page, "Operations / Player stats", "Your stats", "Kept on this PC from every match you play: online, hosted and offline practice.")
+	UiKit.page_title(page, "Operations / Player stats", "Your stats", "Kept on this PC from every match you play: online, hosted and offline practice.", true)
 
 	_cards = UiKit.hbox(page, 10)
 
 	var lower := UiKit.hbox(page, 16)
+	lower.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var by_format := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 18)
 	by_format.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lower.add_child(by_format)

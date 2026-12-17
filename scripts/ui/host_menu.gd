@@ -27,7 +27,7 @@ const FIREWALL_TIP := "For players outside your home network, open these ports o
 
 
 func _build() -> void:
-	var page := UiKit.page(self)
+	var page := UiKit.page(self, UiKit.WIDE_SIDE)
 	var back := UiKit.primary_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
 	back.name = "MainMenu"
 	back.custom_minimum_size = Vector2(140, UiKit.CONTROL_HEIGHT)
@@ -35,7 +35,7 @@ func _build() -> void:
 	start.name = "StartHosting"
 	start.tooltip_text = FIREWALL_TIP
 	UiKit.header(page, [start, back])
-	UiKit.page_title(page, "Operations / Host a match", "Host a match", "Others join from Join by address or Scan on their main menu. You fly %s with your active loadout." % UiKit.mech_name(LaunchConfig.mech_id))
+	UiKit.page_title(page, "Operations / Host a match", "Host a match", "Others join from Join by address or Scan on their main menu. You fly %s with your active loadout." % UiKit.mech_name(LaunchConfig.mech_id), true)
 
 	# Presets.
 	var presets := UiKit.hbox(page, 10)

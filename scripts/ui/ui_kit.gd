@@ -67,11 +67,20 @@ const WIDE_SIDE := 16
 static func page_title(page_column: Control, crumb: String, title: String, subtitle: String = "", in_bar: bool = false) -> HBoxContainer:
 	var column := page_top(page_column)
 	var bar: Variant = column.get_meta("bar", null)
+	var version: Node = null
 	if in_bar and bar is VBoxContainer:
+		version = (bar as Node).find_child("Version", true, false)
+		if version != null:
+			version.get_parent().remove_child(version)
 		for child in (bar as Node).get_children():
 			child.free()
 		column = bar
-	column.add_child(mono(crumb))
+	if version != null:
+		var crumb_row := hbox(column, 12)
+		crumb_row.add_child(mono(crumb))
+		crumb_row.add_child(version)
+	else:
+		column.add_child(mono(crumb))
 	var row := hbox(column, 12)
 	var titles := vbox(row, 4)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -81,7 +90,8 @@ static func page_title(page_column: Control, crumb: String, title: String, subti
 	var line := label(subtitle, SUBTITLE_SIZE, DIM)
 	line.name = "PageSubtitle"
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	line.custom_minimum_size = Vector2(300, 0)
+	# In the top bar it shares the row with the buttons, so it may wrap narrower.
+	line.custom_minimum_size = Vector2(200 if column == bar else 300, 0)
 	titles.add_child(line)
 	return row
 

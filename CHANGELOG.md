@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.55.1
+
+- The main menu, Host a match and Your stats now use the whole screen too, like story mode, Options and Manage mechs: the title sits in the top bar and the panels stretch to the edges and the bottom.
+
+Online play needs 0.55.1 on both sides.
+
 ## 0.55.0
 
 - Story mode, Options and Manage mechs now use the whole screen. The page's title sits up in the top bar beside the buttons, the panels reach almost to the edges of the window, and they stretch down to the bottom.

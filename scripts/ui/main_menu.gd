@@ -47,7 +47,7 @@ func _set_status(text: String) -> void:
 
 
 func _build() -> void:
-	var column := UiKit.page(self)
+	var column := UiKit.page(self, UiKit.WIDE_SIDE)
 	var top_buttons: Array = []
 	for item: Array in [["Player stats", "res://scenes/stats_menu.tscn"], ["Map editor", "res://scenes/map_editor.tscn"], ["Options", "res://scenes/options_menu.tscn"]]:
 		var scene_path: String = item[1]
@@ -68,13 +68,17 @@ func _build() -> void:
 		top_buttons.append(full)
 	_name_edit = UiKit.header(column, top_buttons, true)
 
-	var title_row := UiKit.page_title(column, "Operations / Main menu", "Ready for deployment?", "Configure your mech. Test your build. Enter the fight.")
+	var title_row := UiKit.page_title(column, "Operations / Main menu", "Ready for deployment?", "Configure your mech. Test your build. Enter the fight.", true)
 	_status = UiKit.mono("", UiKit.DIM, UiKit.CAPTION_SIZE)
-	_status.size_flags_vertical = Control.SIZE_SHRINK_END
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.custom_minimum_size = Vector2(220, 0)
-	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	title_row.add_child(_status)
+	# Beside the crumb and version, to leave the top bar room for its buttons.
+	var version := UiKit.page_top(column).find_child("Version", true, false)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(12, 0)
+	if version != null:
+		version.get_parent().add_child(gap)
+		version.get_parent().add_child(_status)
+	else:
+		title_row.add_child(_status)
 
 	var cards := UiKit.hbox(column, 22)
 	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
