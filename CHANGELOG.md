@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.55.0
+
+- Story mode, Options and Manage mechs now use the whole screen. The page's title sits up in the top bar beside the buttons, the panels reach almost to the edges of the window, and they stretch down to the bottom.
+- In story mode, your league, season and next match are back on their own line under your team's name.
+
+Online play needs 0.55.0 on both sides.
+
 ## 0.54.10
 
 - Story mode: the league, season and match line now sits beside your team's name at the top, instead of under it, so it can no longer hide behind the panels below and leaves them more room.

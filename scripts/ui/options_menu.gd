@@ -70,7 +70,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	InputSetup.ensure_actions()
 	_draft = Settings.snapshot()
-	var column := UiKit.page(self)
+	var column := UiKit.page(self, UiKit.WIDE_SIDE)
 	var reset := UiKit.outline_button("", _reset_tab)
 	reset.text = "Reset tab to defaults"
 	reset.name = "ResetTab"
@@ -87,7 +87,7 @@ func _ready() -> void:
 	_apply_button = UiKit.primary_button("Apply settings", _apply)
 	_apply_button.custom_minimum_size = Vector2(140, 44)
 	UiKit.header(column, [reset, cancel, _apply_button])
-	UiKit.page_title(column, "Operations / Options", "Options", "Make the battlefield feel like home.")
+	UiKit.page_title(column, "Operations / Options", "Options", "Make the battlefield feel like home.", true)
 
 	var tabs := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 0)
 	column.add_child(tabs)

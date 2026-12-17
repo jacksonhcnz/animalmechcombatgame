@@ -27,7 +27,7 @@ var embedded: bool = false
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var column := UiKit.page(self)
+	var column := UiKit.page(self, UiKit.WIDE_SIDE)
 	var back := UiKit.primary_button(_back_text(), _go_back)
 	back.name = "BackButton"
 	back.custom_minimum_size = Vector2(140, UiKit.CONTROL_HEIGHT)
@@ -37,7 +37,7 @@ func _ready() -> void:
 	shop.name = "ShopButton"
 	shop.custom_minimum_size = Vector2(140, UiKit.CONTROL_HEIGHT)
 	UiKit.header(column, [shop, back])
-	UiKit.page_title(column, "Operations / Manage mechs", "Build your advantage.", "Pick a mech, fit what you've found, and take it to any server.")
+	UiKit.page_title(column, "Operations / Manage mechs", "Build your advantage.", "Pick a mech, fit what you've found, and take it to any server.", true)
 
 	var body := UiKit.hbox(column, 18)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL

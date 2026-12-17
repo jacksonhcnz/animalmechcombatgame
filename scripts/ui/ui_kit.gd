@@ -56,13 +56,21 @@ const CAPTION_SIZE := 11
 const SUBTITLE_SIZE := BODY_SIZE
 ## The height of buttons, drop-downs and text boxes.
 const CONTROL_HEIGHT := 44.0
+## The edge gap of pages that use the whole width (story mode, Options, Manage mechs).
+const WIDE_SIDE := 16
 
 
 ## A page's title block, the same on every menu: a caption ("Operations / Shop"), the title and a
 ## line under it. Returns the row, so a screen can add things at its right; the title and line are
 ## named PageTitle and PageSubtitle.
-static func page_title(page_column: Control, crumb: String, title: String, subtitle: String = "") -> HBoxContainer:
+## in_bar: the title takes the game name's place in the top bar, beside the buttons (call header first).
+static func page_title(page_column: Control, crumb: String, title: String, subtitle: String = "", in_bar: bool = false) -> HBoxContainer:
 	var column := page_top(page_column)
+	var bar: Variant = column.get_meta("bar", null)
+	if in_bar and bar is VBoxContainer:
+		for child in (bar as Node).get_children():
+			child.free()
+		column = bar
 	column.add_child(mono(crumb))
 	var row := hbox(column, 12)
 	var titles := vbox(row, 4)
@@ -319,7 +327,8 @@ static func background(parent: Control) -> void:
 const PAGE_SIZE := Vector2(1280, 820)
 
 
-static func page(parent: Control) -> VBoxContainer:
+## side: the gap at the page's left and right edges, before scaling (wide pages use less).
+static func page(parent: Control, side: int = 72) -> VBoxContainer:
 	background(parent)
 	var holder := Control.new()
 	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -328,8 +337,8 @@ static func page(parent: Control) -> VBoxContainer:
 	# The top bar and the page's title sit in their own part, always drawn at the same size, so every
 	# screen's top matches. The rest of the page sits below and shrinks on its own if it's too tall.
 	var top_margin := MarginContainer.new()
-	for side in ["left", "right"]:
-		top_margin.add_theme_constant_override("margin_" + side, 72)
+	for edge in ["left", "right"]:
+		top_margin.add_theme_constant_override("margin_" + edge, side)
 	top_margin.add_theme_constant_override("margin_top", 18)
 	holder.add_child(top_margin)
 	var top := VBoxContainer.new()
@@ -393,8 +402,8 @@ static func page(parent: Control) -> VBoxContainer:
 		var factor := minf(base, room / tall)
 		factor = maxf(factor, 0.55)
 		# The same side margins as the top, on screen, whatever the body's scale.
-		for side in ["left", "right"]:
-			margin.add_theme_constant_override("margin_" + side, int(round(72.0 * base / factor)))
+		for edge in ["left", "right"]:
+			margin.add_theme_constant_override("margin_" + edge, int(round(float(side) * base / factor)))
 		margin.scale = Vector2(factor, factor)
 		margin.position = Vector2(0, top_tall)
 		margin.size = Vector2(holder.size.x, room) / factor
@@ -426,6 +435,7 @@ static func header(page_column: VBoxContainer, buttons: Array = [], show_version
 	var top := hbox(column, 0)
 	var title := vbox(top, 4)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.set_meta("bar", title)  # page_title(..., true) puts the page's title here instead
 	title.add_child(mono("A M C   /   Combat Systems"))
 	var name_row := hbox(title, 12)
 	var game_name := heading("Animal Mech Combat", CARD_TITLE_SIZE)

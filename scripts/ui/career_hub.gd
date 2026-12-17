@@ -9,7 +9,6 @@ extends Control
 var _body: VBoxContainer
 var _title: Label
 var _subtitle: Label
-var _title_side: Label
 ## Leaves story mode. Hidden on the loadout, shop, repairs, upgrades and paint screens, which go back to the garage.
 var _main_menu: Button
 var _picked: String = ""
@@ -26,26 +25,13 @@ var _contract_notice: String = ""
 func _ready() -> void:
 	Settings.apply_all()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var page := UiKit.page(self)
+	var page := UiKit.page(self, UiKit.WIDE_SIDE)
 	_main_menu = UiKit.primary_button("Main menu", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
 	_main_menu.custom_minimum_size = Vector2(140, UiKit.CONTROL_HEIGHT)
 	UiKit.header(page, [_main_menu])
-	var title_row := UiKit.page_title(page, "Operations / Story mode", "")
+	var title_row := UiKit.page_title(page, "Operations / Story mode", "", "", true)
 	_title = title_row.find_child("PageTitle", true, false)
 	_subtitle = title_row.find_child("PageSubtitle", true, false)
-	# The team garage puts its league line beside the team name, not under it.
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 18)
-	line.name = "TitleLine"
-	var titles := _title.get_parent()
-	titles.add_child(line)
-	titles.move_child(line, _title.get_index())
-	titles.remove_child(_title)
-	line.add_child(_title)
-	_title_side = UiKit.label("", UiKit.SUBHEADING_SIZE, UiKit.DIM)
-	_title_side.name = "TitleSide"
-	_title_side.size_flags_vertical = Control.SIZE_SHRINK_END
-	line.add_child(_title_side)
 	_body = UiKit.vbox(page, 16)
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	render()
@@ -163,9 +149,8 @@ func _render_hub() -> void:
 		stage = "Season complete"
 	elif Career.regular_over():
 		stage = {"semi": "Playoff semi-final", "final": "Playoff final"}.get(str(Career.next_fixture().get("playoff", "")), "Playoffs")
-	_title_side.text = "%s  /  Season %d  /  %s" % [league["name"], int(season["number"]), stage]
-	_subtitle.text = ""
-	_subtitle.visible = false
+	_subtitle.text = "%s  /  Season %d  /  %s" % [league["name"], int(season["number"]), stage]
+	_subtitle.add_theme_font_size_override("font_size", UiKit.SUBHEADING_SIZE)
 
 	var mine: Dictionary = season["standings"].get(Career.my_team_id(), {"w": 0, "l": 0})
 	var contract: Dictionary = data["contract"]
@@ -1299,13 +1284,10 @@ func _play(fixture: Dictionary) -> void:
 
 ## --- Helpers ---
 
-## The page's title, and nothing beside it (the team garage adds its league line after).
+## The page's title (the team garage then puts its league line under it, a size up).
 func _set_title(text: String) -> void:
 	_title.text = text.to_upper()
-	# Wide enough for the whole name, so what's beside it sits just after.
-	_title.custom_minimum_size.x = UiKit.heading_font().get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.TITLE_SIZE).x + 8.0
-	_title_side.text = ""
-	_subtitle.visible = true
+	_subtitle.add_theme_font_size_override("font_size", UiKit.SUBTITLE_SIZE)
 
 
 func _stat(parent: Control, caption: String, value: String, note: String) -> void:
