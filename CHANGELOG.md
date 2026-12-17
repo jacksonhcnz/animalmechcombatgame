@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.55.3
+
+- The line under the top bar now sits at the same height on every menu: the main menu, story mode, Manage mechs, Host a match, Your stats and Options.
+
+Online play needs 0.55.3 on both sides.
+
 ## 0.55.2
 
 - Manage mechs: the "1. Select mech" and "2. Loadout" labels are gone, and the loadout now starts at the top of the page and fills the space.

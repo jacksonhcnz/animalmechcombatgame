@@ -58,6 +58,8 @@ const SUBTITLE_SIZE := BODY_SIZE
 const CONTROL_HEIGHT := 44.0
 ## The edge gap of pages that use the whole width (story mode, Options, Manage mechs).
 const WIDE_SIDE := 16
+## The height of the title area in the top bar: a crumb, a title and one line under it.
+const BAR_TITLE_TALL := 91.0
 
 
 ## A page's title block, the same on every menu: a caption ("Operations / Shop"), the title and a
@@ -75,6 +77,8 @@ static func page_title(page_column: Control, crumb: String, title: String, subti
 		for child in (bar as Node).get_children():
 			child.free()
 		column = bar
+		# Every page's title area is this tall, so the line under the top bar sits at one height.
+		(bar as Control).custom_minimum_size.y = BAR_TITLE_TALL
 	if version != null:
 		var crumb_row := hbox(column, 12)
 		crumb_row.add_child(mono(crumb))
