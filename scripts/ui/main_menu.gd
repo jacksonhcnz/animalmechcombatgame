@@ -43,7 +43,9 @@ func _ready() -> void:
 
 
 func _set_status(text: String) -> void:
-	_status.text = "System status   /   %s" % (text.to_upper() if text != "" else "Standby")
+	_status.text = text.to_upper() if text != "" else "STANDBY"
+	_status.tooltip_text = _status.text  # the whole message, if it is cut short
+	_status.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 func _build() -> void:
@@ -70,6 +72,10 @@ func _build() -> void:
 
 	var title_row := UiKit.page_title(column, "Operations / Main menu", "Ready?", "Configure your mech. Test your build. Enter the fight.", true)
 	_status = UiKit.mono("", UiKit.DIM, UiKit.CAPTION_SIZE)
+	# A long status is cut short with "..." rather than widening the top bar and moving the page.
+	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_status.custom_minimum_size = Vector2(1, 0)
 	# Beside the crumb and version, to leave the top bar room for its buttons.
 	var version := UiKit.page_top(column).find_child("Version", true, false)
 	var gap := Control.new()

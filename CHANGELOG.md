@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.55.8
+
+- Main menu: pressing Scan no longer moves the title and page. The scan's message shows beside the version number, and a long one is cut short instead of pushing things aside (hover over it to read it all).
+
+Online play needs 0.55.8 on both sides.
+
 ## 0.55.7
 
 - Manage mechs and the story loadout: cards no longer change size when you fit or take off an item, switch inventory tabs, or see a message. Cards on your mech and in your inventory now stay exactly the same size.
