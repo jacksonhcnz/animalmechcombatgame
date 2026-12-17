@@ -2,6 +2,12 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.55.9
+
+- Main menu: the Server browser row is gone from the Multiplayer card. In its place a Status line shows what joining and scanning are up to, such as "No servers found on this network".
+
+Online play needs 0.55.9 on both sides.
+
 ## 0.55.8
 
 - Main menu: pressing Scan no longer moves the title and page. The scan's message shows beside the version number, and a long one is cut short instead of pushing things aside (hover over it to read it all).

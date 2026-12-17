@@ -43,9 +43,7 @@ func _ready() -> void:
 
 
 func _set_status(text: String) -> void:
-	_status.text = text.to_upper() if text != "" else "STANDBY"
-	_status.tooltip_text = _status.text  # the whole message, if it is cut short
-	_status.mouse_filter = Control.MOUSE_FILTER_PASS
+	_status.text = text if text != "" else "Standby"
 
 
 func _build() -> void:
@@ -71,20 +69,7 @@ func _build() -> void:
 	_name_edit = UiKit.header(column, top_buttons, true, true)
 
 	var title_row := UiKit.page_title(column, "Operations / Main menu", "Ready?", "Configure your mech. Test your build. Enter the fight.", true)
-	_status = UiKit.mono("", UiKit.DIM, UiKit.CAPTION_SIZE)
-	# A long status is cut short with "..." rather than widening the top bar and moving the page.
-	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_status.custom_minimum_size = Vector2(1, 0)
-	# Beside the crumb and version, to leave the top bar room for its buttons.
-	var version := UiKit.page_top(column).find_child("Version", true, false)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(12, 0)
-	if version != null:
-		version.get_parent().add_child(gap)
-		version.get_parent().add_child(_status)
-	else:
-		title_row.add_child(_status)
+	title_row.name = "TitleRow"
 
 	var cards := UiKit.hbox(column, 22)
 	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -286,16 +271,12 @@ func _build_multiplayer_card(parent: Control) -> void:
 	scan.custom_minimum_size = Vector2(130, 44)
 	lan_row.add_child(scan)
 	UiKit.rule(box)
-	var browse_row := UiKit.hbox(box, 10)
-	var browse_text := UiKit.vbox(browse_row, 2)
-	browse_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	browse_text.add_child(UiKit.label("Server browser", UiKit.BODY_SIZE))
-	browse_text.add_child(_wrapped("Find public matches online. Coming soon."))
-	var browse := UiKit.outline_button("Browse", func() -> void: _set_status("The server browser is coming soon"))
-	browse.name = "ServerBrowser"
-	browse.tooltip_text = "Coming soon"
-	browse.custom_minimum_size = Vector2(130, 44)
-	browse_row.add_child(browse)
+	# What joining and scanning are up to.
+	var status_box := UiKit.vbox(box, 2)
+	status_box.add_child(UiKit.mono("Status", UiKit.DIM, UiKit.CAPTION_SIZE))
+	_status = _wrapped("")
+	_status.name = "Status"
+	status_box.add_child(_status)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 6)
 	box.add_child(_list)
