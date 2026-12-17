@@ -66,7 +66,7 @@ func _build() -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if on else DisplayServer.WINDOW_MODE_FULLSCREEN))
 		full.custom_minimum_size = Vector2(140, 44)
 		top_buttons.append(full)
-	_name_edit = UiKit.header(column, top_buttons, true)
+	_name_edit = UiKit.header(column, top_buttons, true, true)
 
 	var title_row := UiKit.page_title(column, "Operations / Main menu", "Ready?", "Configure your mech. Test your build. Enter the fight.", true)
 	_status = UiKit.mono("", UiKit.DIM, UiKit.CAPTION_SIZE)

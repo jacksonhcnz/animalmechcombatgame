@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.55.5
+
+- The pilot name box is now only on the main menu.
+- In Manage mechs and the story loadout, the inventory cards stretch down to the scroll bar, so there's no empty gap under them.
+
+Online play needs 0.55.5 on both sides.
+
 ## 0.55.4
 
 - Every menu's title, the small line above it and the line under it are now the same size on every screen.

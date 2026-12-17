@@ -138,6 +138,7 @@ func _build_inventory() -> void:
 	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	belt.add_child(_scroll)
 	_row = UiKit.hbox(_scroll, 12)
+	_row.size_flags_vertical = Control.SIZE_EXPAND_FILL  # the cards reach down to the scroll bar
 	_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	belt.add_child(_arrow(">", 1))
 

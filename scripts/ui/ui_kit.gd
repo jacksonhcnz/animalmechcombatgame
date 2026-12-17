@@ -444,7 +444,8 @@ const RELEASES_URL := "https://github.com/jacksonhcnz/animalmechcombatgame/relea
 ## The top bar: game name at the left, the pilot's name at the right, and the screen's own
 ## buttons (`buttons`, such as Main menu) just left of Feedback. `show_version` puts the game's
 ## version after the name. Returns the name field.
-static func header(page_column: VBoxContainer, buttons: Array = [], show_version: bool = false) -> LineEdit:
+## show_pilot: the pilot name box, kept to the main menu.
+static func header(page_column: VBoxContainer, buttons: Array = [], show_version: bool = false, show_pilot: bool = false) -> LineEdit:
 	var column := page_top(page_column)
 	var top := hbox(column, 0)
 	var title := vbox(top, 4)
@@ -475,6 +476,9 @@ static func header(page_column: VBoxContainer, buttons: Array = [], show_version
 	feedback.custom_minimum_size = Vector2(140, 0)
 	feedback.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(feedback)
+	if not show_pilot:
+		rule(column)
+		return null
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(12, 0)
 	top.add_child(gap)
