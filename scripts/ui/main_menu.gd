@@ -68,7 +68,7 @@ func _build() -> void:
 		top_buttons.append(full)
 	_name_edit = UiKit.header(column, top_buttons, true)
 
-	var title_row := UiKit.page_title(column, "Operations / Main menu", "Ready for deployment?", "Configure your mech. Test your build. Enter the fight.", true)
+	var title_row := UiKit.page_title(column, "Operations / Main menu", "Ready?", "Configure your mech. Test your build. Enter the fight.", true)
 	_status = UiKit.mono("", UiKit.DIM, UiKit.CAPTION_SIZE)
 	# Beside the crumb and version, to leave the top bar room for its buttons.
 	var version := UiKit.page_top(column).find_child("Version", true, false)

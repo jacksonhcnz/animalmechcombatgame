@@ -150,9 +150,6 @@ func _render_hub() -> void:
 	elif Career.regular_over():
 		stage = {"semi": "Playoff semi-final", "final": "Playoff final"}.get(str(Career.next_fixture().get("playoff", "")), "Playoffs")
 	_subtitle.text = "%s  /  Season %d  /  %s" % [league["name"], int(season["number"]), stage]
-	_subtitle.add_theme_font_size_override("font_size", UiKit.SUBHEADING_SIZE)
-	# Closer under the title, so the bigger line keeps the top the same height as other pages.
-	_title.get_parent().add_theme_constant_override("separation", 0)
 
 	var mine: Dictionary = season["standings"].get(Career.my_team_id(), {"w": 0, "l": 0})
 	var contract: Dictionary = data["contract"]
@@ -1286,11 +1283,9 @@ func _play(fixture: Dictionary) -> void:
 
 ## --- Helpers ---
 
-## The page's title (the team garage then puts its league line under it, a size up).
+## The page's title (the team garage then puts its league line under it).
 func _set_title(text: String) -> void:
 	_title.text = text.to_upper()
-	_subtitle.add_theme_font_size_override("font_size", UiKit.SUBTITLE_SIZE)
-	_title.get_parent().add_theme_constant_override("separation", 4)
 
 
 func _stat(parent: Control, caption: String, value: String, note: String) -> void:
