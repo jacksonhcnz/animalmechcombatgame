@@ -36,6 +36,11 @@ var _tabs: HBoxContainer
 var _count: Label
 var _scroll: ScrollContainer
 var _row: HBoxContainer
+var _stage: HBoxContainer
+var _tray: Control
+## Every card's size, fitted and spare alike: as wide as a slot, and tall enough that the slots
+## and the inventory share the page's height between them.
+var card_size: Vector2 = CARD_SIZE
 ## A picture of each weapon's model, drawn once: {weapon id: Texture2D}.
 var _pictures: Dictionary = {}
 
@@ -47,6 +52,7 @@ func _ready() -> void:
 	_build_stage()
 	_build_inventory()
 	refresh()
+	resized.connect(func() -> void: _fit_cards.call_deferred())
 
 
 func _build_top() -> void:
@@ -80,6 +86,7 @@ func _build_top() -> void:
 
 func _build_stage() -> void:
 	var stage := UiKit.hbox(self, 12)
+	_stage = stage
 	for slot: String in ["primary", "secondary"]:
 		_add_slot(stage, slot)
 	# Online, the mech is already shown on the card beside the page.
@@ -109,6 +116,7 @@ func _build_inventory() -> void:
 	tray.name = "Inventory"
 	tray.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(tray)
+	_tray = tray
 	var box := UiKit.vbox(tray, 10)
 	_tabs = UiKit.hbox(box, 8)
 	var title := UiKit.heading("Inventory", UiKit.CARD_TITLE_SIZE)
@@ -138,7 +146,6 @@ func _build_inventory() -> void:
 	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	belt.add_child(_scroll)
 	_row = UiKit.hbox(_scroll, 12)
-	_row.size_flags_vertical = Control.SIZE_EXPAND_FILL  # the cards reach down to the scroll bar
 	_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	belt.add_child(_arrow(">", 1))
 
@@ -188,10 +195,37 @@ func refresh() -> void:
 		child.queue_free()
 	var items := inventory(_filter)
 	for item in items:
-		_row.add_child(Card.new(self, item, "", false, online_key != ""))
+		var card := Card.new(self, item, "", false, online_key != "")
+		card.custom_minimum_size = card_size
+		_row.add_child(card)
 	if items.is_empty():
 		_row.add_child(UiKit.label("Nothing spare here. You find more after online matches." if online_key != "" else "Nothing spare here. The shop sells more, and you find guns after matches.", UiKit.BODY_SIZE, UiKit.DIM))
 	_count.text = "Drag a card onto a slot   /   %d card%s" % [items.size(), "" if items.size() == 1 else "s"]
+	_fit_cards.call_deferred()
+
+
+## Sizes the cards so the slots and the inventory fill the page with no gap, every card the same.
+## The parts around the cards don't change with the cards' height, so one pass is enough.
+func _fit_cards() -> void:
+	if not is_inside_tree() or _slots.is_empty():
+		return
+	var first := _slots["primary"] as Slot
+	var in_slot := first.shown()
+	if in_slot == null:
+		return
+	var around_stage := _stage.get_combined_minimum_size().y - in_slot.get_combined_minimum_size().y
+	var around_row := _tray.get_combined_minimum_size().y - _row.get_combined_minimum_size().y
+	var rest := size.y - _stage.size.y - _tray.size.y  # the notice row and the gaps
+	var tall := floorf((size.y - rest - around_stage - around_row) / 2.0)
+	var want := Vector2(floorf(first.inner_width()), maxf(tall, CARD_SIZE.y))
+	if absf(want.x - card_size.x) < 1.0 and absf(want.y - card_size.y) < 1.0:
+		return
+	card_size = want
+	for slot: String in _slots:
+		(_slots[slot] as Slot).size_card()
+	for child in _row.get_children():
+		if child is Card:
+			(child as Control).custom_minimum_size = card_size
 
 
 ## The cards in the carousel: what you own that isn't on your mech, best guns first.
@@ -567,7 +601,7 @@ class Card:
 		var holder := Control.new()
 		holder.z_index = 100
 		var ghost := Card.new(_page, item, "", true)
-		ghost.size = CARD_SIZE
+		ghost.size = _page.card_size
 		ghost.pivot_offset = at
 		ghost.position = -at
 		ghost.rotation_degrees = 3.0
@@ -622,12 +656,30 @@ class Slot:
 		var item := _page.item_in(slot)
 		if item.is_empty():
 			var empty := UiKit.label("Empty\nDrop %s here" % ("a perk" if slot == "perk" else "equipment"), UiKit.BODY_SIZE, UiKit.DIM)
-			empty.custom_minimum_size = CARD_SIZE
+			empty.custom_minimum_size = Vector2(0, _page.card_size.y)
 			empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			_box.add_child(empty)
 		else:
-			_box.add_child(Card.new(_page, item, slot))
+			var card := Card.new(_page, item, slot)
+			card.custom_minimum_size = Vector2(0, _page.card_size.y)
+			_box.add_child(card)
+
+
+	## The card or empty note in the slot.
+	func shown() -> Control:
+		return _box.get_child(1) as Control if _box.get_child_count() > 1 else null
+
+
+	## How wide a card in the slot is.
+	func inner_width() -> float:
+		return _box.size.x
+
+
+	func size_card() -> void:
+		var c := shown()
+		if c != null:
+			c.custom_minimum_size = Vector2(0, _page.card_size.y)
 
 
 	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
