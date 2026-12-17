@@ -44,7 +44,6 @@ func _ready() -> void:
 	_build_side(body)
 	_main = UiKit.vbox(body, 14)
 	_main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_main.add_child(UiKit.mono("2. Loadout"))
 
 	var footer := UiKit.hbox(column, 0)
 	_footer_left = UiKit.mono("", UiKit.DIM, UiKit.CAPTION_SIZE)
@@ -85,7 +84,6 @@ func _build_side(parent: Control) -> void:
 	panel.custom_minimum_size = Vector2(320, 0)
 	parent.add_child(panel)
 	var box := UiKit.vbox(panel, 6)
-	box.add_child(UiKit.mono("1. Select mech"))
 	_mech_pick = OptionButton.new()
 	_mech_pick.name = "MechPick"
 	_mech_pick.clip_text = true

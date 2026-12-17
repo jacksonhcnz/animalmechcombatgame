@@ -173,6 +173,8 @@ func refresh() -> void:
 	var mech := GameData.get_entry("mechs", mech_id)
 	var loadout := loadout()
 	_notice_label.text = notice
+	# In Manage mechs the row holds only the notice: with none, it takes no room.
+	(_notice_label.get_parent() as Control).visible = online_key == "" or notice != ""
 	if online_key == "":
 		_preview.show_mech(mech_id, loadout, LoadoutStore.paint(mech_id), Career.mech_upgrades())
 	for slot: String in _slots:
