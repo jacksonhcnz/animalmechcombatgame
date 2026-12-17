@@ -2,6 +2,13 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.55.7
+
+- Manage mechs and the story loadout: cards no longer change size when you fit or take off an item, switch inventory tabs, or see a message. Cards on your mech and in your inventory now stay exactly the same size.
+- In Manage mechs, messages like "Took off the Nimble Hardened" now show in the Inventory bar instead of pushing the page down.
+
+Online play needs 0.55.7 on both sides.
+
 ## 0.55.6
 
 - In Manage mechs and the story loadout, the cards on your mech and the cards in your inventory are now the same size, and together they fill the page from top to bottom.
