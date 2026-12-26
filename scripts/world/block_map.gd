@@ -364,7 +364,9 @@ static func validate_catalog() -> Array[String]:
 			var hi := _vec(part.get("max", [0, 0, 0]))
 			if hi.x <= lo.x or hi.y <= lo.y or hi.z <= lo.z:
 				p.append("%s: a part's max must be above its min" % tag)
-			if lo.x < -room.x - 0.01 or hi.x > room.x + 0.01 or lo.z < -room.z - 0.01 or hi.z > room.z + 0.01 or lo.y < -0.01 or hi.y > room.y + 0.01:
+			# A part that is only drawn (detail on a face) may stand a little proud of the footprint.
+			var slack := 0.01 if is_solid(part) else 0.15
+			if lo.x < -room.x - slack or hi.x > room.x + slack or lo.z < -room.z - slack or hi.z > room.z + slack or lo.y < -0.01 or hi.y > room.y + slack:
 				p.append("%s: a part sticks out of the block's footprint" % tag)
 		if block.has("spawn") and not ["north", "south"].has(block["spawn"]):
 			p.append("%s: spawn must be north or south" % tag)

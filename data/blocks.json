@@ -27,27 +27,62 @@
 			"id": "half_wall", "name": "Half wall", "category": "Cover", "size": [1, 1, 1],
 			"parts": [
 				{"shape": "box", "min": [-4, 0, -0.8], "max": [4, 3.0, 0.8], "tone": "light"},
-				{"shape": "box", "min": [-4, 3.0, -0.9], "max": [4, 3.4, 0.9], "tone": "dark"}
+				{"shape": "box", "min": [-4, 3.0, -0.9], "max": [4, 3.4, 0.9], "tone": "dark"},
+				{"shape": "box", "min": [-2.06, 0.2, -0.86], "max": [-1.94, 2.9, -0.8], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.06, 0.2, -0.86], "max": [0.06, 2.9, -0.8], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.94, 0.2, -0.86], "max": [2.06, 2.9, -0.8], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.06, 0.2, 0.8], "max": [-1.94, 2.9, 0.86], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.06, 0.2, 0.8], "max": [0.06, 2.9, 0.86], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.94, 0.2, 0.8], "max": [2.06, 2.9, 0.86], "tone": "dark", "solid": false, "detail": true}
 			]
 		},
 		{
 			"id": "wall", "name": "Wall", "category": "Cover", "size": [1, 2, 1],
 			"parts": [
 				{"shape": "box", "min": [-4, 0, -1], "max": [4, 7.4, 1], "tone": "concrete"},
-				{"shape": "box", "min": [-4, 7.4, -1.1], "max": [4, 8, 1.1], "tone": "hazard"}
+				{"shape": "box", "min": [-4, 7.4, -1.1], "max": [4, 8, 1.1], "tone": "hazard"},
+				{"shape": "box", "min": [-2.06, 0.2, -1.06], "max": [-1.94, 7.3, -1], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.06, 0.2, -1.06], "max": [0.06, 7.3, -1], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.94, 0.2, -1.06], "max": [2.06, 7.3, -1], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.06, 0.2, 1], "max": [-1.94, 7.3, 1.06], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.06, 0.2, 1], "max": [0.06, 7.3, 1.06], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.94, 0.2, 1], "max": [2.06, 7.3, 1.06], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4, 3.5, -1.08], "max": [4, 3.7, -1], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4, 3.5, 1], "max": [4, 3.7, 1.08], "tone": "dark", "solid": false, "detail": true}
 			]
 		},
 		{
 			"id": "barrier", "name": "Barrier", "category": "Cover", "size": [1, 1, 1],
 			"parts": [
 				{"shape": "box", "min": [-3.7, 0, -0.9], "max": [3.7, 0.6, 0.9], "tone": "light"},
-				{"shape": "box", "min": [-3.7, 0.6, -0.45], "max": [3.7, 1.9, 0.45], "tone": "light"}
+				{"shape": "box", "min": [-3.7, 0.6, -0.45], "max": [3.7, 1.9, 0.45], "tone": "light"},
+				{"shape": "box", "min": [-3.7, 0.6, -0.95], "max": [3.7, 0.7, 0.95], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.293, 0.7, -0.51], "max": [-1.173, 1.85, -0.45], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.173, 0.7, -0.51], "max": [1.293, 1.85, -0.45], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.293, 0.7, 0.45], "max": [-1.173, 1.85, 0.51], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.173, 0.7, 0.45], "max": [1.293, 1.85, 0.51], "tone": "dark", "solid": false, "detail": true}
 			]
 		},
 		{
 			"id": "crate", "name": "Crate", "category": "Cover", "size": [1, 1, 1],
 			"parts": [
-				{"shape": "box", "min": [-2.2, 0, -2.2], "max": [2.2, 3.6, 2.2], "tone": "wood"}
+				{"shape": "box", "min": [-2.2, 0, -2.2], "max": [2.2, 3.6, 2.2], "tone": "wood"},
+				{"shape": "box", "min": [-2.28, 0.0, -2.28], "max": [2.28, 0.3, -2.2], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.28, 0.0, 2.2], "max": [2.28, 0.3, 2.28], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.28, 0.0, -2.2], "max": [-2.2, 0.3, 2.2], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [2.2, 0.0, -2.2], "max": [2.28, 0.3, 2.2], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.28, 3.3, -2.28], "max": [2.28, 3.6, -2.2], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.28, 3.3, 2.2], "max": [2.28, 3.6, 2.28], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.28, 3.3, -2.2], "max": [-2.2, 3.6, 2.2], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [2.2, 3.3, -2.2], "max": [2.28, 3.6, 2.2], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.28, 1.65, -2.28], "max": [2.28, 1.95, -2.2], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.28, 1.65, 2.2], "max": [2.28, 1.95, 2.28], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.28, 1.65, -2.2], "max": [-2.2, 1.95, 2.2], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [2.2, 1.65, -2.2], "max": [2.28, 1.95, 2.2], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.32, 0, -2.32], "max": [-2.08, 3.6, -2.08], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.32, 0, 2.08], "max": [-2.08, 3.6, 2.32], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [2.08, 0, -2.32], "max": [2.32, 3.6, -2.08], "tone": "bark", "solid": false, "detail": true},
+				{"shape": "box", "min": [2.08, 0, 2.08], "max": [2.32, 3.6, 2.32], "tone": "bark", "solid": false, "detail": true}
 			]
 		},
 		{
@@ -58,7 +93,23 @@
 				{"shape": "box", "min": [5, 3.6, -7], "max": [7, 5.2, -5], "tone": "concrete"},
 				{"shape": "box", "min": [-7, 3.6, 5], "max": [-5, 5.2, 7], "tone": "concrete"},
 				{"shape": "box", "min": [5, 3.6, 5], "max": [7, 5.2, 7], "tone": "concrete"},
-				{"shape": "box", "min": [-7.4, 5.2, -7.4], "max": [7.4, 6.4, 7.4], "tone": "team"}
+				{"shape": "box", "min": [-7.4, 5.2, -7.4], "max": [7.4, 6.4, 7.4], "tone": "team"},
+				{"shape": "box", "min": [-4, 2.2, -7.1], "max": [4, 2.8, -7], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4, 2.2, 7], "max": [4, 2.8, 7.1], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-7.1, 2.2, -4], "max": [-7, 2.8, 4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [7, 2.2, -4], "max": [7.1, 2.8, 4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-3.56, 0.2, -7.06], "max": [-3.44, 2.1, -7], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.06, 0.2, -7.06], "max": [0.06, 2.1, -7], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [3.44, 0.2, -7.06], "max": [3.56, 2.1, -7], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-3.56, 0.2, 7], "max": [-3.44, 2.1, 7.06], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.06, 0.2, 7], "max": [0.06, 2.1, 7.06], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [3.44, 0.2, 7], "max": [3.56, 2.1, 7.06], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-7.06, 0.2, -3.56], "max": [-7, 2.1, -3.44], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-7.06, 0.2, -0.06], "max": [-7, 2.1, 0.06], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-7.06, 0.2, 3.44], "max": [-7, 2.1, 3.56], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [7, 0.2, -3.56], "max": [7.06, 2.1, -3.44], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [7, 0.2, -0.06], "max": [7.06, 2.1, 0.06], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [7, 0.2, 3.44], "max": [7.06, 2.1, 3.56], "tone": "dark", "solid": false, "detail": true}
 			]
 		},
 		{
@@ -67,19 +118,51 @@
 				{"shape": "box", "min": [-12, 0, -1.2], "max": [-8, 8, 1.2], "tone": "concrete"},
 				{"shape": "box", "min": [8, 0, -1.2], "max": [12, 8, 1.2], "tone": "concrete"},
 				{"shape": "box", "min": [-8, 6.2, -1.2], "max": [8, 8, 1.2], "tone": "dark"},
-				{"shape": "box", "min": [-8, 5.9, -1.3], "max": [8, 6.2, 1.3], "tone": "hazard"}
+				{"shape": "box", "min": [-8, 5.9, -1.3], "max": [8, 6.2, 1.3], "tone": "hazard"},
+				{"shape": "box", "min": [-8, 6.6, -1.3], "max": [-6, 7.6, 1.3], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4, 6.6, -1.3], "max": [-2, 7.6, 1.3], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [0, 6.6, -1.3], "max": [2, 7.6, 1.3], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [4, 6.6, -1.3], "max": [6, 7.6, 1.3], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-12.08, 0, -1.28], "max": [-7.92, 0.5, -1.2], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-12.08, 0, 1.2], "max": [-7.92, 0.5, 1.28], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-12.08, 0, -1.2], "max": [-12, 0.5, 1.2], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-8, 0, -1.2], "max": [-7.92, 0.5, 1.2], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [7.92, 0, -1.28], "max": [12.08, 0.5, -1.2], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [7.92, 0, 1.2], "max": [12.08, 0.5, 1.28], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [7.92, 0, -1.2], "max": [8, 0.5, 1.2], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [12, 0, -1.2], "max": [12.08, 0.5, 1.2], "tone": "dark", "solid": false, "detail": true}
 			]
 		},
 		{
 			"id": "cube", "name": "Block", "category": "Structure", "size": [1, 1, 1],
 			"parts": [
-				{"shape": "box", "min": [-4, 0, -4], "max": [4, 4, 4], "tone": "concrete"}
+				{"shape": "box", "min": [-4, 0, -4], "max": [4, 4, 4], "tone": "concrete"},
+				{"shape": "box", "min": [-0.06, 0.3, -4.06], "max": [0.06, 3.7, -4], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.06, 0.3, 4], "max": [0.06, 3.7, 4.06], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.06, 0.3, -0.06], "max": [-4, 3.7, 0.06], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [4, 0.3, -0.06], "max": [4.06, 3.7, 0.06], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.06, 3.6, -4.06], "max": [4.06, 4.0, -4], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.06, 3.6, 4], "max": [4.06, 4.0, 4.06], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.06, 3.6, -4], "max": [-4, 4.0, 4], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [4, 3.6, -4], "max": [4.06, 4.0, 4], "tone": "dark", "solid": false, "detail": true}
 			]
 		},
 		{
 			"id": "tall_block", "name": "Tall block", "category": "Structure", "size": [1, 2, 1],
 			"parts": [
-				{"shape": "box", "min": [-4, 0, -4], "max": [4, 8, 4], "tone": "dark"}
+				{"shape": "box", "min": [-4, 0, -4], "max": [4, 8, 4], "tone": "dark"},
+				{"shape": "box", "min": [-0.06, 0.3, -4.06], "max": [0.06, 7.7, -4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.06, 0.3, 4], "max": [0.06, 7.7, 4.06], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.06, 0.3, -0.06], "max": [-4, 7.7, 0.06], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [4, 0.3, -0.06], "max": [4.06, 7.7, 0.06], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.06, 3.8, -4.06], "max": [4.06, 4.1, -4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.06, 3.8, 4], "max": [4.06, 4.1, 4.06], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.06, 3.8, -4], "max": [-4, 4.1, 4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [4, 3.8, -4], "max": [4.06, 4.1, 4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.06, 7.6, -4.06], "max": [4.06, 8.0, -4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.06, 7.6, 4], "max": [4.06, 8.0, 4.06], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.06, 7.6, -4], "max": [-4, 8.0, 4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [4, 7.6, -4], "max": [4.06, 8.0, 4], "tone": "steel", "solid": false, "detail": true}
 			]
 		},
 		{
@@ -91,25 +174,57 @@
 		{
 			"id": "deck", "name": "Deck", "category": "Structure", "size": [1, 1, 1],
 			"parts": [
-				{"shape": "box", "min": [-4, 3.2, -4], "max": [4, 4, 4], "tone": "steel"}
+				{"shape": "box", "min": [-4, 3.2, -4], "max": [4, 4, 4], "tone": "steel"},
+				{"shape": "box", "min": [-4, 2.8, -2.2], "max": [4, 3.2, -1.8], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4, 2.8, 1.8], "max": [4, 3.2, 2.2], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4, 3.92, -4.06], "max": [4, 4.0, -3.7], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4, 3.92, 3.7], "max": [4, 4.0, 4.06], "tone": "hazard", "solid": false, "detail": true}
 			]
 		},
 		{
 			"id": "support", "name": "Support", "category": "Structure", "size": [1, 1, 1],
 			"parts": [
-				{"shape": "box", "min": [-1, 0, -1], "max": [1, 4, 1], "tone": "steel"}
+				{"shape": "box", "min": [-1, 0, -1], "max": [1, 4, 1], "tone": "steel"},
+				{"shape": "box", "min": [-1.15, 0, -1.15], "max": [1.15, 0.4, -1], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.15, 0, 1], "max": [1.15, 0.4, 1.15], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.15, 0, -1], "max": [-1, 0.4, 1], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [1, 0, -1], "max": [1.15, 0.4, 1], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.15, 3.6, -1.15], "max": [1.15, 4.0, -1], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.15, 3.6, 1], "max": [1.15, 4.0, 1.15], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.15, 3.6, -1], "max": [-1, 4.0, 1], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [1, 3.6, -1], "max": [1.15, 4.0, 1], "tone": "dark", "solid": false, "detail": true}
 			]
 		},
 		{
 			"id": "railing", "name": "Railing", "category": "Structure", "size": [1, 1, 1],
 			"parts": [
-				{"shape": "box", "min": [-4, 0, -0.25], "max": [4, 1.6, 0.25], "tone": "hazard"}
+				{"shape": "box", "min": [-4, 0, -0.25], "max": [4, 1.6, 0.25], "tone": "hazard"},
+				{"shape": "box", "min": [-4, 1.6, -0.3], "max": [4, 1.75, 0.3], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-3.82, 0, -0.3], "max": [-3.58, 1.6, 0.3], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.12, 0, -0.3], "max": [0.12, 1.6, 0.3], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [3.58, 0, -0.3], "max": [3.82, 1.6, 0.3], "tone": "dark", "solid": false, "detail": true}
 			]
 		},
 		{
 			"id": "pillar", "name": "Pillar", "category": "Structure", "size": [1, 3, 1],
 			"parts": [
-				{"shape": "box", "min": [-1.6, 0, -1.6], "max": [1.6, 12, 1.6], "tone": "dark"}
+				{"shape": "box", "min": [-1.6, 0, -1.6], "max": [1.6, 12, 1.6], "tone": "dark"},
+				{"shape": "box", "min": [-1.7, 0, -1.7], "max": [1.7, 0.35, -1.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.7, 0, 1.6], "max": [1.7, 0.35, 1.7], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.7, 0, -1.6], "max": [-1.6, 0.35, 1.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.6, 0, -1.6], "max": [1.7, 0.35, 1.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.7, 4, -1.7], "max": [1.7, 4.35, -1.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.7, 4, 1.6], "max": [1.7, 4.35, 1.7], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.7, 4, -1.6], "max": [-1.6, 4.35, 1.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.6, 4, -1.6], "max": [1.7, 4.35, 1.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.7, 8, -1.7], "max": [1.7, 8.35, -1.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.7, 8, 1.6], "max": [1.7, 8.35, 1.7], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.7, 8, -1.6], "max": [-1.6, 8.35, 1.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.6, 8, -1.6], "max": [1.7, 8.35, 1.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.7, 11.65, -1.7], "max": [1.7, 12.0, -1.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.7, 11.65, 1.6], "max": [1.7, 12.0, 1.7], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.7, 11.65, -1.6], "max": [-1.6, 12.0, 1.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.6, 11.65, -1.6], "max": [1.7, 12.0, 1.6], "tone": "steel", "solid": false, "detail": true}
 			]
 		},
 		{
@@ -117,7 +232,34 @@
 			"parts": [
 				{"shape": "box", "min": [-7.3, 0.1, -1.8], "max": [7.3, 3.7, 1.8], "tone": "container"},
 				{"shape": "box", "min": [-7.8, 0, -1.9], "max": [-7.3, 3.8, 1.9], "tone": "steel"},
-				{"shape": "box", "min": [7.3, 0, -1.9], "max": [7.8, 3.8, 1.9], "tone": "steel"}
+				{"shape": "box", "min": [7.3, 0, -1.9], "max": [7.8, 3.8, 1.9], "tone": "steel"},
+				{"shape": "box", "min": [-6.183, 0.3, -1.9], "max": [-5.983, 3.5, -1.8], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [-6.183, 0.3, 1.8], "max": [-5.983, 3.5, 1.9], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.967, 0.3, -1.9], "max": [-4.767, 3.5, -1.8], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.967, 0.3, 1.8], "max": [-4.767, 3.5, 1.9], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [-3.75, 0.3, -1.9], "max": [-3.55, 3.5, -1.8], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [-3.75, 0.3, 1.8], "max": [-3.55, 3.5, 1.9], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.533, 0.3, -1.9], "max": [-2.333, 3.5, -1.8], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.533, 0.3, 1.8], "max": [-2.333, 3.5, 1.9], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.317, 0.3, -1.9], "max": [-1.117, 3.5, -1.8], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.317, 0.3, 1.8], "max": [-1.117, 3.5, 1.9], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.1, 0.3, -1.9], "max": [0.1, 3.5, -1.8], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.1, 0.3, 1.8], "max": [0.1, 3.5, 1.9], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.117, 0.3, -1.9], "max": [1.317, 3.5, -1.8], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.117, 0.3, 1.8], "max": [1.317, 3.5, 1.9], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [2.333, 0.3, -1.9], "max": [2.533, 3.5, -1.8], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [2.333, 0.3, 1.8], "max": [2.533, 3.5, 1.9], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [3.55, 0.3, -1.9], "max": [3.75, 3.5, -1.8], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [3.55, 0.3, 1.8], "max": [3.75, 3.5, 1.9], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [4.767, 0.3, -1.9], "max": [4.967, 3.5, -1.8], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [4.767, 0.3, 1.8], "max": [4.967, 3.5, 1.9], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [5.983, 0.3, -1.9], "max": [6.183, 3.5, -1.8], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [5.983, 0.3, 1.8], "max": [6.183, 3.5, 1.9], "tone": "container", "solid": false, "detail": true},
+				{"shape": "box", "min": [-7.3, 3.55, -1.86], "max": [7.3, 3.7, 1.86], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [7.8, 0.4, -1.27], "max": [7.9, 3.4, -1.13], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [7.8, 0.4, -0.47], "max": [7.9, 3.4, -0.33], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [7.8, 0.4, 0.33], "max": [7.9, 3.4, 0.47], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [7.8, 0.4, 1.13], "max": [7.9, 3.4, 1.27], "tone": "dark", "solid": false, "detail": true}
 			]
 		},
 		{
@@ -131,7 +273,41 @@
 				{"shape": "box", "min": [-7, 13, -7], "max": [7, 14.8, -6.3], "tone": "hazard"},
 				{"shape": "box", "min": [-7, 13, 6.3], "max": [7, 14.8, 7], "tone": "hazard"},
 				{"shape": "box", "min": [-7, 13, -6.3], "max": [-6.3, 14.8, 6.3], "tone": "hazard"},
-				{"shape": "box", "min": [6.3, 13, -6.3], "max": [7, 14.8, 6.3], "tone": "hazard"}
+				{"shape": "box", "min": [6.3, 13, -6.3], "max": [7, 14.8, 6.3], "tone": "hazard"},
+				{"shape": "box", "min": [-4.6, 4, -5.5], "max": [4.6, 4.35, -5.1], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.6, 4, 5.1], "max": [4.6, 4.35, 5.5], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-5.5, 4, -4.6], "max": [-5.1, 4.35, 4.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [5.1, 4, -4.6], "max": [5.5, 4.35, 4.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.6, 8, -5.5], "max": [4.6, 8.35, -5.1], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.6, 8, 5.1], "max": [4.6, 8.35, 5.5], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-5.5, 8, -4.6], "max": [-5.1, 8.35, 4.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [5.1, 8, -4.6], "max": [5.5, 8.35, 4.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 0.4, 6.0], "max": [0.8, 0.5, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 0.9, 6.0], "max": [0.8, 1.0, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 1.4, 6.0], "max": [0.8, 1.5, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 1.9, 6.0], "max": [0.8, 2.0, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 2.4, 6.0], "max": [0.8, 2.5, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 2.9, 6.0], "max": [0.8, 3.0, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 3.4, 6.0], "max": [0.8, 3.5, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 3.9, 6.0], "max": [0.8, 4.0, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 4.4, 6.0], "max": [0.8, 4.5, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 4.9, 6.0], "max": [0.8, 5.0, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 5.4, 6.0], "max": [0.8, 5.5, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 5.9, 6.0], "max": [0.8, 6.0, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 6.4, 6.0], "max": [0.8, 6.5, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 6.9, 6.0], "max": [0.8, 7.0, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 7.4, 6.0], "max": [0.8, 7.5, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 7.9, 6.0], "max": [0.8, 8.0, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 8.4, 6.0], "max": [0.8, 8.5, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 8.9, 6.0], "max": [0.8, 9.0, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 9.4, 6.0], "max": [0.8, 9.5, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 9.9, 6.0], "max": [0.8, 10.0, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 10.4, 6.0], "max": [0.8, 10.5, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 10.9, 6.0], "max": [0.8, 11.0, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 11.4, 6.0], "max": [0.8, 11.5, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.8, 11.9, 6.0], "max": [0.8, 12.0, 6.15], "tone": "hazard", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.9, 0, 6.0], "max": [-0.75, 12, 6.15], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [0.75, 0, 6.0], "max": [0.9, 12, 6.15], "tone": "steel", "solid": false, "detail": true}
 			]
 		},
 		{
@@ -139,14 +315,48 @@
 			"parts": [
 				{"shape": "box", "min": [-6.5, 0, -4], "max": [6.5, 7.2, 4], "tone": "light"},
 				{"shape": "box", "min": [-4, 0, -6.5], "max": [4, 7.2, 6.5], "tone": "light"},
-				{"shape": "box", "min": [-5.4, 7.2, -5.4], "max": [5.4, 7.8, 5.4], "tone": "steel"}
+				{"shape": "box", "min": [-5.4, 7.2, -5.4], "max": [5.4, 7.8, 5.4], "tone": "steel"},
+				{"shape": "box", "min": [-6.6, 2.3, -4.1], "max": [6.6, 2.6, -4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-6.6, 2.3, 4], "max": [6.6, 2.6, 4.1], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-6.6, 2.3, -4], "max": [-6.5, 2.6, 4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 2.3, -4], "max": [6.6, 2.6, 4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.1, 2.3, -6.6], "max": [4.1, 2.6, -6.5], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.1, 2.3, 6.5], "max": [4.1, 2.6, 6.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.1, 2.3, -6.5], "max": [-4, 2.6, 6.5], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [4, 2.3, -6.5], "max": [4.1, 2.6, 6.5], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-6.6, 5.0, -4.1], "max": [6.6, 5.3, -4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-6.6, 5.0, 4], "max": [6.6, 5.3, 4.1], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-6.6, 5.0, -4], "max": [-6.5, 5.3, 4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 5.0, -4], "max": [6.6, 5.3, 4], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.1, 5.0, -6.6], "max": [4.1, 5.3, -6.5], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.1, 5.0, 6.5], "max": [4.1, 5.3, 6.6], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [-4.1, 5.0, -6.5], "max": [-4, 5.3, 6.5], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [4, 5.0, -6.5], "max": [4.1, 5.3, 6.5], "tone": "steel", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 0.4, -0.6], "max": [6.62, 0.5, 0.6], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 0.9, -0.6], "max": [6.62, 1.0, 0.6], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 1.4, -0.6], "max": [6.62, 1.5, 0.6], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 1.9, -0.6], "max": [6.62, 2.0, 0.6], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 2.4, -0.6], "max": [6.62, 2.5, 0.6], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 2.9, -0.6], "max": [6.62, 3.0, 0.6], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 3.4, -0.6], "max": [6.62, 3.5, 0.6], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 3.9, -0.6], "max": [6.62, 4.0, 0.6], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 4.4, -0.6], "max": [6.62, 4.5, 0.6], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 4.9, -0.6], "max": [6.62, 5.0, 0.6], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 5.4, -0.6], "max": [6.62, 5.5, 0.6], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 5.9, -0.6], "max": [6.62, 6.0, 0.6], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 6.4, -0.6], "max": [6.62, 6.5, 0.6], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [6.5, 6.9, -0.6], "max": [6.62, 7.0, 0.6], "tone": "dark", "solid": false, "detail": true}
 			]
 		},
 		{
 			"id": "light_pylon", "name": "Light pylon", "category": "Decor", "size": [1, 3, 1],
 			"parts": [
 				{"shape": "box", "min": [-0.6, 0, -0.6], "max": [0.6, 10.6, 0.6], "tone": "steel"},
-				{"shape": "box", "min": [-2.2, 10.6, -1], "max": [2.2, 11.6, 1], "tone": "lamp", "glow": true}
+				{"shape": "box", "min": [-2.2, 10.6, -1], "max": [2.2, 11.6, 1], "tone": "lamp", "glow": true},
+				{"shape": "box", "min": [-0.75, 0.0, -0.75], "max": [0.75, 0.15, 0.75], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.75, 3.5, -0.75], "max": [0.75, 3.65, 0.75], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-0.75, 7.0, -0.75], "max": [0.75, 7.15, 0.75], "tone": "dark", "solid": false, "detail": true},
+				{"shape": "box", "min": [-2.3, 10.5, -1.1], "max": [2.3, 10.6, 1.1], "tone": "dark", "solid": false, "detail": true}
 			]
 		},
 		{
@@ -166,7 +376,10 @@
 			"parts": [
 				{"shape": "box", "min": [-4, 0, -4], "max": [4, 3.8, 4], "tone": "ruin"},
 				{"shape": "box", "min": [-4, 3.8, -4], "max": [1, 4, 4], "tone": "moss"},
-				{"shape": "box", "min": [1, 3.8, -4], "max": [4, 4, 4], "tone": "ruin_dark"}
+				{"shape": "box", "min": [1, 3.8, -4], "max": [4, 4, 4], "tone": "ruin_dark"},
+				{"shape": "box", "min": [-2.56, 3.2, -1.56], "max": [-2.44, 4.0, -1.44], "tone": "rust", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.74, 3.2, 1.94], "max": [1.86, 4.0, 2.06], "tone": "rust", "solid": false, "detail": true},
+				{"shape": "box", "min": [2.54, 3.2, -2.46], "max": [2.66, 4.0, -2.34], "tone": "rust", "solid": false, "detail": true}
 			]
 		},
 		{
@@ -175,7 +388,11 @@
 				{"shape": "box", "min": [-4, 0, -1], "max": [4, 8, 1], "tone": "ruin"},
 				{"shape": "box", "min": [-3.9, 0, -1.15], "max": [3.9, 1.0, 1.15], "tone": "moss"},
 				{"shape": "box", "min": [-3.2, 1.0, -1.2], "max": [-1.6, 7.9, 1.2], "tone": "vine"},
-				{"shape": "box", "min": [1.2, 2.4, -1.2], "max": [2.4, 7.9, 1.2], "tone": "vine"}
+				{"shape": "box", "min": [1.2, 2.4, -1.2], "max": [2.4, 7.9, 1.2], "tone": "vine"},
+				{"shape": "box", "min": [-2.86, 6.0, -0.06], "max": [-2.74, 7.8, 0.06], "tone": "rust", "solid": false, "detail": true},
+				{"shape": "box", "min": [-1.36, 6.0, -0.06], "max": [-1.24, 7.8, 0.06], "tone": "rust", "solid": false, "detail": true},
+				{"shape": "box", "min": [1.54, 6.0, -0.06], "max": [1.66, 7.8, 0.06], "tone": "rust", "solid": false, "detail": true},
+				{"shape": "box", "min": [2.94, 6.0, -0.06], "max": [3.06, 7.8, 0.06], "tone": "rust", "solid": false, "detail": true}
 			]
 		},
 		{
