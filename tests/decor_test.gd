@@ -157,6 +157,12 @@ func _run() -> void:
 				if Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), a, b).distance_to(Vector2(p.x, p.z)) < float(river["width"]) * 0.5:
 					wet += 1
 	_check(wet == 0, "no reeds stand in the water (%d)" % wet)
+	var ranges: Array = ford_pieces.get("range", [])
+	var near := 0
+	for p: Vector3 in ranges:
+		if Vector2(p.x, p.z).length() < maxf(ford_grid.half_x(), ford_grid.half_z()) + 1500.0:
+			near += 1
+	_check(ranges.size() > 30 and near == 0, "far mountains ring the horizon, well beyond play (%d, %d near)" % [ranges.size(), near])
 	(ford[0] as Node3D).free()
 
 	# A block map: weeds and grit on open floor only, no walk-through crates.

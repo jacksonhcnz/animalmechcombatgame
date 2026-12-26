@@ -34,6 +34,7 @@ const KINDS := {
 	"grass": [90.0, true, 80.0], "dry_grass": [90.0, true, 80.0], "flowers": [80.0, true, 80.0], "pebbles": [70.0, false, 80.0],
 	"stone": [240.0, false, 160.0], "shrub": [280.0, false, 160.0], "dry_bush": [220.0, true, 160.0], "rubble": [300.0, false, 160.0],
 	"reeds": [160.0, true, 80.0], "outcrop": [700.0, false, 160.0], "box": [600.0, false, 160.0], "barrel": [200.0, false, 160.0], "pine": [1800.0, false, 400.0], "cloud": [0.0, false, 100000.0],
+	"range": [0.0, false, 100000.0],
 }
 
 static var _meshes: Dictionary = {}
@@ -140,6 +141,7 @@ static func build_terrain(parent: Node3D, grid: Canyon.Grid, map_def: Dictionary
 	if beyond:
 		_woods_beyond(batch, grid, rng, scale.x, cliff_line)
 	_clouds(batch, maxf(grid.half_x(), grid.half_z()), rng)
+	_far_ranges(batch, grid, map_def, rng)
 	batch.commit(parent, scale.y)
 	return batch
 
@@ -615,6 +617,24 @@ static func _clouds(batch: Batch, half: float, rng: RandomNumberGenerator) -> vo
 		batch.add("cloud", Transform3D(_turned(rng.randf() * TAU, Vector3(size * rng.randf_range(1.2, 2.0), size * 0.45, size)), at), CLOUD.darkened(rng.randf_range(0.0, 0.06)))
 
 
+## Hazy mountain ranges far out on the horizon, all the way round, so the land does not simply
+## stop at a flat edge. Tinted from the map's ground towards the sky's pale horizon blue.
+static func _far_ranges(batch: Batch, grid: Canyon.Grid, map_def: Dictionary, rng: RandomNumberGenerator) -> void:
+	var rock: Array = Terrain._style.get("rock", Canyon.ROCK_TANS)
+	var haze := Color("#a9c6d8")
+	var half := maxf(grid.half_x(), grid.half_z())
+	var n := 46
+	for k in n:
+		var angle := TAU * (float(k) + rng.randf_range(-0.3, 0.3)) / float(n)
+		var far := half + rng.randf_range(1900.0, 2600.0)
+		var at := Vector3(sin(angle) * far, -20.0, cos(angle) * far)
+		var wide := rng.randf_range(380.0, 720.0)
+		var tall := rng.randf_range(140.0, 360.0)
+		var tone := Color(rock[rng.randi() % rock.size()]).lerp(haze, rng.randf_range(0.55, 0.72))
+		# Face the long side towards the middle.
+		batch.add("range", Transform3D(_turned(angle + PI * 0.5, Vector3(wide, tall, wide * 0.5)), at), tone)
+
+
 # ------------------------------------------------------------------------- block maps
 
 ## Scenery for a map built from blocks: weeds and flowers pushing up along the foot of walls on a
@@ -803,6 +823,19 @@ static func mesh_for(kind: String) -> ArrayMesh:
 				b.positions.append_array(positions)
 				b.normals.append_array(normals)
 				b.colors.append_array(colors)
+			"range":
+				# A ridge of three or four peaks, long along x.
+				var peaks := 4
+				var base := []
+				for p in peaks:
+					var x := -1.0 + 2.0 * (float(p) + 0.5) / float(peaks)
+					var top := Vector3(x + rng.randf_range(-0.12, 0.12), rng.randf_range(0.55, 1.0), rng.randf_range(-0.15, 0.15))
+					var w := 0.55
+					var c := [Vector3(top.x - w, 0, -1), Vector3(top.x + w, 0, -1), Vector3(top.x + w, 0, 1), Vector3(top.x - w, 0, 1)]
+					var shade := rng.randf_range(0.92, 1.0)
+					for q in 4:
+						var face := Color(shade, shade, shade, 1).darkened(0.08 * float(q % 2))
+						b.tri(c[q], c[(q + 1) % 4], top, face, Vector3(top.x, 0.2, 0))
 			"cloud":
 				for n in 6:
 					var at := Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.1, 0.3), rng.randf_range(-0.35, 0.35))
