@@ -18,7 +18,6 @@ An open-source, multiplayer tournament game where players pilot animal-shaped me
 
 ## Rules for this project
 
-- No AI-generated audio, icons or fonts. AI-generated art is allowed only as a placeholder (for example the current Lion, Velociraptor and Pterodactyl mech shapes) and must be listed in [CREDITS.md](CREDITS.md), so it can be found and replaced with original work later.
 - Mechs use plain flat colours. Levels are low-poly blocky shapes in flat colours.
 - Third-party assets must be open-licensed, with the licence understood and credit recorded in [CREDITS.md](CREDITS.md).
 

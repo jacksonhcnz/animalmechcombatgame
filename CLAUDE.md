@@ -3,8 +3,7 @@
 Jackson's open-source Godot 4.7.2 game: animal-shaped mechs (Lion, Velociraptor, Pterodactyl)
 fighting 3v3, with practice against bots, online play (listen, LAN, dedicated servers), a map
 editor, and a single-player story mode. Repo: github.com/jacksonhcnz/animalmechcombatgame. Read
-README.md and CONTRIBUTING.md for the project's rules (no AI-made art except listed placeholders;
-flat colours; open-licensed assets credited in CREDITS.md).
+README.md and CONTRIBUTING.md for the project's rules (flat colours; open-licensed assets credited in CREDITS.md).
 
 ## How Jackson likes to work
 
