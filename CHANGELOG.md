@@ -2,6 +2,27 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.56.0
+
+A big look upgrade for the mechs and the maps.
+
+**Mechs**
+- The Lion, Velociraptor and Pterodactyl are covered in small detail: rivets, bolts, panel seams, vents, hatches, hydraulic lines, joint hubs, belly plates, trim strips, wing ribs and running lights.
+- Eyes and running lights glow, so you can pick a mech out at night. They go dark when that part is wrecked.
+
+**Maps**
+- Grass, flowers, pebbles, stones and bushes cover the ground, with dry grass and scrub on sand. Grass, reeds and bushes sway in the wind.
+- Boulders are rounder, chunkier rocks instead of boxes. They are the same size to bump into as before.
+- Cliffs have slabs of rock jutting out, rubble at their foot and grass along their edges. Reeds line the rivers.
+- Town buildings have windows (some lit), ledges, doors, rooftop machinery, water tanks and aerials. On the overgrown map they have vines and moss and heaps of fallen stone. Crates and barrels sit along their walls.
+- Roads have kerbs and street lamps. On the overgrown map, weeds and cracks show through.
+- A proper sky that fades to haze at the horizon, drifting clouds, and far-off mountain ranges all the way round outdoor maps. Pine woods stand on the land beyond the map's sides.
+- Maps built in the map editor get weeds and flowers along the foot of walls. The editor's blocks have seams, trims, ribs, ladders, braces and rebar.
+
+None of the new scenery gets in your way: you walk and shoot straight through it, and bots ignore it. The Low graphics setting shows less of it, and High shows more. Dedicated servers don't build it at all.
+
+Online play needs 0.56.0 on both sides.
+
 ## 0.55.9
 
 - Main menu: the Server browser row is gone from the Multiplayer card. In its place a Status line shows what joining and scanning are up to, such as "No servers found on this network".
