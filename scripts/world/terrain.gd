@@ -394,7 +394,7 @@ static func build(parent: Node3D, map_def: Dictionary) -> Canyon.Grid:
 				_triangle(positions, normals, colors, faces, p00, p01, p10, i, j)
 				_triangle(positions, normals, colors, faces, p10, p01, p11, i, j)
 	for k in grid.boulders.size():
-		_box(positions, normals, colors, faces, grid.boulders[k], Color(BOULDER_TANS[k % BOULDER_TANS.size()]))
+		_boulder(positions, normals, colors, faces, grid.boulders[k], Color(BOULDER_TANS[k % BOULDER_TANS.size()]), k)
 	var building_tones: Array = _style.get("buildings", ["#b9b6ae", "#c4c0b6", "#a9a69f"])
 	for k in grid.buildings.size():
 		_box(positions, normals, colors, faces, grid.buildings[k], Color(building_tones[(k * 7) % building_tones.size()]))
@@ -440,6 +440,16 @@ static func build(parent: Node3D, map_def: Dictionary) -> Canyon.Grid:
 	var boundary: Dictionary = map_def.get("boundary", {})
 	if boundary.has("trees"):
 		_build_tree_ring(parent, grid, map_shape, float(boundary["radius"]), boundary["trees"])
+	# Grass, stones, rubble, building detail, woods beyond and clouds: drawn only.
+	var beyond_height := func(p: Vector2) -> float:
+		if map_shape.cliff.is_empty():
+			return 0.0
+		var line_z := float(map_shape.cliff["z"])
+		var run := float(map_shape.cliff["run"])
+		if absf(p.y - line_z) < run * 0.5 + 6.0:
+			return -1.0
+		return float(map_shape.cliff["height"]) if (p.y < line_z) == bool(map_shape.cliff["north"]) else 0.0
+	Decor.build_terrain(parent, grid, map_def, map_shape.flat_beyond, beyond_height, func(p: Vector2) -> bool: return map_shape.keeps_clear(p, 2.0))
 	return grid
 
 
@@ -696,22 +706,52 @@ static func _triangle(positions: PackedVector3Array, normals: PackedVector3Array
 	var normal := (b - a).cross(c - a).normalized()
 	if normal.y < 0.0:
 		normal = -normal
-	var height := (a.y + b.y + c.y) / 3.0
-	var color: Color
-	if normal.y < 1.0 / sqrt(1.0 + CLIFF_SLOPE * CLIFF_SLOPE) + 0.08:
-		# Rock face, in layers.
-		var rock: Array = _style.get("rock", Canyon.ROCK_TANS)
-		color = Color(rock[(int(floor(height / Canyon.LAYER_HEIGHT)) + floori(Canyon._hash(floori(i / 6.0), floori(j / 6.0)) / 300.0)) % rock.size()])
-	else:
-		var tones: Array = _style.get("high", Canyon.TOP_GREENS) if height > float(_style.get("high_from", HIGH_GROUND)) else _style.get("floor", Canyon.FLOOR_GREENS)
-		var middle := (a + b + c) / 3.0
-		if _town_radius > 0.0 and Vector2(middle.x, middle.z).length() < _town_radius + 6.0 and _style.has("town"):
-			tones = _style["town"]
-		color = Color(tones[Canyon._hash(floori(i / float(Canyon.PATCH)), floori(j / float(Canyon.PATCH))) % tones.size()])
-		# A little shading on slopes so the roll of the ground reads.
-		color = color.darkened((1.0 - normal.y) * 0.9)
+	var color := _ground_color((a + b + c) / 3.0, normal, i, j)
 	_emit(positions, normals, colors, a, b, c, normal, color)
 	faces.append_array(PackedVector3Array([a, b, c]))
+
+
+## Whether ground facing along `normal` is drawn as a rock face.
+static func is_rock_face(normal: Vector3) -> bool:
+	return normal.y < 1.0 / sqrt(1.0 + CLIFF_SLOPE * CLIFF_SLOPE) + 0.08
+
+
+## Whether a point lies in the town (drawn in the town's ground tones).
+static func in_town(p: Vector2) -> bool:
+	return _town_radius > 0.0 and p.length() < _town_radius + 6.0 and _style.has("town")
+
+
+## The colour of the ground at `middle` (in cell i, j) facing along `normal`: rock in layers on a
+## steep face, otherwise the floor, high-ground or town tones in patches, shaded on slopes.
+## Only valid while a map is being built (it reads the map's own colours).
+static func _ground_color(middle: Vector3, normal: Vector3, i: int, j: int) -> Color:
+	var height := middle.y
+	if is_rock_face(normal):
+		# Rock face, in layers.
+		var rock: Array = _style.get("rock", Canyon.ROCK_TANS)
+		return Color(rock[(int(floor(height / Canyon.LAYER_HEIGHT)) + floori(Canyon._hash(floori(i / 6.0), floori(j / 6.0)) / 300.0)) % rock.size()])
+	var tones: Array = _style.get("high", Canyon.TOP_GREENS) if height > float(_style.get("high_from", HIGH_GROUND)) else _style.get("floor", Canyon.FLOOR_GREENS)
+	if in_town(Vector2(middle.x, middle.z)):
+		tones = _style["town"]
+	var color := Color(tones[Canyon._hash(floori(i / float(Canyon.PATCH)), floori(j / float(Canyon.PATCH))) % tones.size()])
+	# A little shading on slopes so the roll of the ground reads.
+	return color.darkened((1.0 - normal.y) * 0.9)
+
+
+## The ground's colour and slope at a world position on the map being built: {color, normal, rock,
+## town}. Scenery (Decor) uses it to match what grows there to the ground.
+static func surface_at(grid: Canyon.Grid, x: float, z: float) -> Dictionary:
+	var step := grid.cell * 0.5
+	var hx0 := grid.height_at(x - step, z)
+	var hx1 := grid.height_at(x + step, z)
+	var hz0 := grid.height_at(x, z - step)
+	var hz1 := grid.height_at(x, z + step)
+	var normal := Vector3(hx0 - hx1, 2.0 * step, hz0 - hz1).normalized()
+	var middle := Vector3(x, grid.height_at(x, z), z)
+	var i := int(floor((x - grid.x0) / grid.cell))
+	var j := int(floor((z - grid.z0) / grid.cell))
+	return {"color": _ground_color(middle, normal, i, j), "normal": normal, "rock": is_rock_face(normal),
+		"town": in_town(Vector2(x, z)), "height": middle.y}
 
 
 ## A triangle drawn facing along `normal` (Godot draws triangles that go clockwise as seen from the front).
@@ -721,6 +761,57 @@ static func _emit(positions: PackedVector3Array, normals: PackedVector3Array, co
 		positions.append(corner)
 		normals.append(normal)
 		colors.append(color)
+
+
+## A boulder: solid as its box, but drawn as a chunky faceted rock that fills the box, its upright
+## edges cut back a little and its top broken into uneven facets (never above the box, and the
+## cut-back corners stay small, so what you see is what you bump into).
+static func _boulder(positions: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, faces: PackedVector3Array, box: AABB, color: Color, index: int) -> void:
+	var lo := box.position
+	var hi := box.end
+	var size := box.size
+	var rng := RandomNumberGenerator.new()
+	rng.seed = index * 7919 + 13
+	var bevel := minf(size.x, size.z) * 0.14
+	# An octagon round the box at a height, pulled in by `inset` (a share of the size).
+	var ring := func(y: float, inset: float, wobble: float) -> Array[Vector3]:
+		var points: Array[Vector3] = []
+		var ix := size.x * inset
+		var iz := size.z * inset
+		var corners := [
+			Vector2(lo.x + ix + bevel, lo.z + iz), Vector2(hi.x - ix - bevel, lo.z + iz), Vector2(hi.x - ix, lo.z + iz + bevel), Vector2(hi.x - ix, hi.z - iz - bevel),
+			Vector2(hi.x - ix - bevel, hi.z - iz), Vector2(lo.x + ix + bevel, hi.z - iz), Vector2(lo.x + ix, hi.z - iz - bevel), Vector2(lo.x + ix, lo.z + iz + bevel),
+		]
+		for c: Vector2 in corners:
+			var dy := rng.randf_range(-wobble, 0.0) * size.y
+			points.append(Vector3(c.x, minf(y + dy, hi.y), c.y))
+		return points
+	var foot: Array[Vector3] = ring.call(lo.y, 0.0, 0.0)
+	var waist: Array[Vector3] = ring.call(lo.y + size.y * 0.62, 0.0, 0.08)
+	var shoulder: Array[Vector3] = ring.call(hi.y - size.y * 0.08, 0.12, 0.08)
+	var peak := Vector3(lerpf(lo.x, hi.x, rng.randf_range(0.4, 0.6)), hi.y, lerpf(lo.z, hi.z, rng.randf_range(0.4, 0.6)))
+	var middle := box.get_center()
+	var shade := func(a: Vector3, b: Vector3, c: Vector3) -> void:
+		var normal := (b - a).cross(c - a).normalized()
+		if normal.dot((a + b + c) / 3.0 - middle) < 0.0:
+			normal = -normal
+		var tone := color.darkened(clampf(0.22 - normal.y * 0.22 + (0.08 if normal.z < -0.3 else 0.0), 0.0, 0.35))
+		_emit(positions, normals, colors, a, b, c, normal, tone)
+	for k in 8:
+		var n := (k + 1) % 8
+		for band: Array in [[foot, waist], [waist, shoulder]]:
+			var low: Array[Vector3] = band[0]
+			var high: Array[Vector3] = band[1]
+			shade.call(low[k], low[n], high[n])
+			shade.call(low[k], high[n], high[k])
+		shade.call(shoulder[k], shoulder[n], peak)
+	# What is solid is still the box.
+	var c := [
+		Vector3(lo.x, lo.y, lo.z), Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, lo.y, hi.z), Vector3(lo.x, lo.y, hi.z),
+		Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z),
+	]
+	for side: Array in [[4, 5, 6, 7], [0, 4, 7, 3], [1, 2, 6, 5], [0, 1, 5, 4], [3, 7, 6, 2]]:
+		faces.append_array(PackedVector3Array([c[side[0]], c[side[1]], c[side[2]], c[side[0]], c[side[2]], c[side[3]]]))
 
 
 ## A flat-coloured box (a boulder).

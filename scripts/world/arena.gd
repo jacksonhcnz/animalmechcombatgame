@@ -24,8 +24,12 @@ static func build(parent: Node3D, half: float, block_count: int, keep_clear: Arr
 ## Sky, light and ambient colour.
 static func add_environment(parent: Node3D) -> void:
 	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
+	# A sky that deepens from a pale haze at the horizon to blue overhead. The plain colour is
+	# kept too: fog takes its colour from it.
 	environment.background_color = Color("#8fc4e8")
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = Sky.new()
+	environment.sky.sky_material = sky_material(SKY_DAY)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color("#dce6f0")
 	environment.ambient_light_energy = 0.45
@@ -40,6 +44,27 @@ static func add_environment(parent: Node3D) -> void:
 	parent.add_child(sun)
 
 
+## Sky colours: overhead, at the horizon, and below the horizon.
+const SKY_DAY: Array[String] = ["#4f8fd6", "#bfe0f4", "#9fb8c4"]
+const SKY_NIGHT: Array[String] = ["#05080f", "#1a2438", "#0c1220"]
+const SKY_FOG: Array[String] = ["#a9b2b9", "#b4bcc2", "#b4bcc2"]
+
+
+## A sky shading from `colors` [overhead, horizon, below], with a soft sun.
+static func sky_material(colors: Array[String]) -> ProceduralSkyMaterial:
+	var material := ProceduralSkyMaterial.new()
+	material.sky_top_color = Color(colors[0])
+	material.sky_horizon_color = Color(colors[1])
+	material.ground_horizon_color = Color(colors[1])
+	material.ground_bottom_color = Color(colors[2])
+	material.sky_curve = 0.12
+	material.ground_curve = 0.05
+	material.sun_angle_max = 8.0
+	material.sun_curve = 0.2
+	material.sky_energy_multiplier = 1.0
+	return material
+
+
 ## Story mode's weather on a built world: "night" (a dark sky, a low blue moon, little ambient
 ## light) or "fog" (grey haze that closes in from 40 m to 260 m).
 static func apply_weather(parent: Node3D, weather: String) -> void:
@@ -49,12 +74,16 @@ static func apply_weather(parent: Node3D, weather: String) -> void:
 			match weather:
 				"night":
 					environment.background_color = Color("#0c1220")
+					if environment.sky != null:
+						environment.sky.sky_material = sky_material(SKY_NIGHT)
 					environment.ambient_light_color = Color("#3a4a6a")
 					environment.ambient_light_energy = 0.35
 					if environment.fog_enabled:
 						environment.fog_light_color = environment.background_color
 				"fog":
 					environment.background_color = Color("#b4bcc2")
+					if environment.sky != null:
+						environment.sky.sky_material = sky_material(SKY_FOG)
 					environment.fog_enabled = true
 					environment.fog_mode = Environment.FOG_MODE_DEPTH
 					environment.fog_light_color = Color("#b4bcc2")

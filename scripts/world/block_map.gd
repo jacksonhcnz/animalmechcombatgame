@@ -416,6 +416,8 @@ static func build(parent: Node3D, map_def: Dictionary) -> Canyon.Grid:
 	if is_round(map_def):
 		add_dome(parent, map_def)
 	_invisible_walls(parent, map_def)
+	# Weeds, grit and clouds: drawn only.
+	Decor.build_blocks(parent, map_def)
 	return grid
 
 
