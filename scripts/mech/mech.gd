@@ -54,6 +54,8 @@ const DEAD_COLOR := Color("#2b2b2b")
 const METAL_COLOR := Color("#d3d6da")
 ## Fixed colours for visual pieces that are not part of a mech's palette.
 const FIXED_TONES := {"metal": Color("#d3d6da"), "black": Color("#25282b"), "eye": Color("#f08a1c")}
+## Tones that glow (eyes and running lights), dimming as the part is damaged.
+const GLOW_TONES: Array[String] = ["eye"]
 
 var def: Dictionary
 var rules: Ruleset
@@ -1815,6 +1817,9 @@ func _build_visual(part_id: String, holder: Node3D, pieces: Array, palette: Dict
 		var place := Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))), _vec3(piece.get("pos", [0.0, 0.0, 0.0])))
 		var before := vertices.size()
 		_append_triangles(mesh, place, vertices, normals)
+		# Eyes and lights glow: the shader reads a vertex alpha of 0 as "lit from within".
+		if tone in GLOW_TONES:
+			color.a = 0.0
 		for k in vertices.size() - before:
 			colors.append(color)
 	if vertices.is_empty():
@@ -1854,8 +1859,10 @@ static func _pieces_shader() -> Shader:
 uniform vec3 dead_color;
 uniform float tint = 0.0;
 varying vec3 color;
+varying float glow;
 void vertex() {
 	color = mix(COLOR.rgb, dead_color, tint);
+	glow = (1.0 - COLOR.a) * (1.0 - tint);
 	if (!OUTPUT_IS_SRGB) {
 		color = mix(pow((color + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), color * (1.0 / 12.92), lessThan(color, vec3(0.04045)));
 	}
@@ -1863,6 +1870,7 @@ void vertex() {
 void fragment() {
 	ALBEDO = color;
 	ROUGHNESS = 1.0;
+	EMISSION = color * glow * 1.4;
 }
 """
 	return _shader

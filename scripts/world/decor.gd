@@ -18,7 +18,7 @@ extends RefCounted
 static var force := false
 ## Colours that never change with the map.
 const GLASS := Color("#2b3742")
-const GLASS_LIT := Color("#3e5566")
+const GLASS_LIT := Color("#c9b26a", 0.55)
 const DOOR := Color("#3a332c")
 const METAL := Color("#7c8186")
 const VINE := Color("#3f6a2c")
@@ -136,6 +136,7 @@ static func build_terrain(parent: Node3D, grid: Canyon.Grid, map_def: Dictionary
 	for k in grid.buildings.size():
 		_building(batch, grid.buildings[k], Color(building_tones[(k * 7) % building_tones.size()]), rng, overgrown)
 	_street_clutter(batch, grid, rng, scale.x)
+	_road_dressing(batch, grid, rng, overgrown)
 	if beyond:
 		_woods_beyond(batch, grid, rng, scale.x, cliff_line)
 	_clouds(batch, maxf(grid.half_x(), grid.half_z()), rng)
@@ -244,7 +245,7 @@ static func _place_on(grid: Canyon.Grid, x: float, z: float, rng: RandomNumberGe
 	var basis := Basis(Vector3.UP, rng.randf() * TAU)
 	if up != Vector3.UP and up.y > 0.3:
 		basis = Basis(Quaternion(Vector3.UP, up.normalized())) * basis
-	basis = basis.scaled(Vector3(size, size * rng.randf_range(0.85, 1.15), size))
+	basis = basis * Basis.from_scale(Vector3(size, size * rng.randf_range(0.85, 1.15), size))
 	return Transform3D(basis, Vector3(x, grid.height_at(x, z) - 0.05, z))
 
 
@@ -455,6 +456,14 @@ static func _building(batch: Batch, box: AABB, wall: Color, rng: RandomNumberGen
 	_box_piece(batch, Vector3(hi.x - 0.4, top, lo.z), Vector3(0.4, 0.9, box.size.z), trim)
 	if overgrown:
 		_box_piece(batch, Vector3(lo.x + 0.4, top, lo.z + 0.4), Vector3(box.size.x - 0.8, 0.12, box.size.z - 0.8), MOSS.darkened(rng.randf_range(0.0, 0.2)))
+		# Fallen masonry heaped against the walls.
+		if base < box.position.y + 1.5:
+			for n in rng.randi_range(1, 3):
+				var t := rng.randf()
+				var face := rng.randi() % 4
+				var x := lerpf(lo.x, hi.x, t) if face < 2 else (lo.x - 0.8 if face == 2 else hi.x + 0.8)
+				var z := lerpf(lo.z, hi.z, t) if face >= 2 else (lo.z - 0.8 if face == 0 else hi.z + 0.8)
+				batch.add("rubble", Transform3D(_turned(rng.randf() * TAU, Vector3.ONE * rng.randf_range(0.8, 1.8)), Vector3(x, base - 0.1, z)), wall.darkened(rng.randf_range(0.05, 0.25)))
 	# Machinery on the roof: boxes, a tank, an aerial.
 	var room := Vector2(box.size.x - 3.0, box.size.z - 3.0)
 	if room.x > 3.0 and room.y > 3.0:
@@ -496,12 +505,76 @@ static func _street_clutter(batch: Batch, grid: Canyon.Grid, rng: RandomNumberGe
 			var ground := grid.height_at(x, z)
 			if rng.randf() < 0.55:
 				var size := rng.randf_range(1.0, 1.6)
-				batch.add("box", Transform3D(Basis(Vector3.UP, rng.randf() * 0.5).scaled(Vector3.ONE * size), Vector3(x, ground + size * 0.5, z)), CRATE_TONES[rng.randi() % CRATE_TONES.size()])
+				batch.add("box", Transform3D(_turned(rng.randf() * 0.5, Vector3.ONE * size), Vector3(x, ground + size * 0.5, z)), CRATE_TONES[rng.randi() % CRATE_TONES.size()])
 				if rng.randf() < 0.3:
 					var small := size * 0.7
-					batch.add("box", Transform3D(Basis(Vector3.UP, rng.randf()).scaled(Vector3.ONE * small), Vector3(x, ground + size + small * 0.5, z)), CRATE_TONES[rng.randi() % CRATE_TONES.size()])
+					batch.add("box", Transform3D(_turned(rng.randf(), Vector3.ONE * small), Vector3(x, ground + size + small * 0.5, z)), CRATE_TONES[rng.randi() % CRATE_TONES.size()])
 			else:
 				batch.add("barrel", Transform3D(Basis.from_scale(Vector3(0.9, 1.2, 0.9)), Vector3(x, ground + 0.6, z)), CRATE_TONES[rng.randi() % CRATE_TONES.size()].darkened(0.1))
+
+
+## Kerbs along both edges of each road and street lamps beside it; on an overgrown map, weeds in
+## the cracks along the edges and dark cracks across the tarmac.
+static func _road_dressing(batch: Batch, grid: Canyon.Grid, rng: RandomNumberGenerator, overgrown: bool) -> void:
+	var kerb := Color("#a7a49c")
+	var pole := Color("#4c5156")
+	var lamp := Color("#fff3d0", 0.0)
+	for rd: Dictionary in grid.roads:
+		var points: Array[Vector2] = rd["points"]
+		var half := float(rd["width"]) * 0.5
+		var walked := 0.0
+		for k in points.size() - 1:
+			var a := points[k]
+			var b := points[k + 1]
+			var dir := (b - a).normalized()
+			var side := Vector2(-dir.y, dir.x)
+			var yaw := atan2(dir.x, dir.y)
+			var length := a.distance_to(b)
+			var s := 0.0
+			while s < length:
+				var step := minf(4.0, length - s)
+				var mid := a + dir * (s + step * 0.5)
+				for edge in [-1.0, 1.0]:
+					var at := mid + side * float(edge) * (half + 0.2)
+					if absf(at.x) > grid.half_x() - 2.0 or absf(at.y) > grid.half_z() - 2.0:
+						continue
+					var y := grid.height_at(at.x, at.y)
+					batch.add("box", Transform3D(_turned(yaw, Vector3(0.45, 0.4, step + 0.05)), Vector3(at.x, y + 0.12, at.y)), kerb.darkened(rng.randf_range(0.0, 0.08)))
+					if overgrown and rng.randf() < 0.35:
+						var weed := mid + side * float(edge) * (half - rng.randf_range(0.2, 1.2)) + dir * rng.randf_range(-1.5, 1.5)
+						batch.add("grass", Transform3D(_turned(rng.randf() * TAU, Vector3.ONE * rng.randf_range(0.7, 1.3)), Vector3(weed.x, grid.height_at(weed.x, weed.y) + 0.15, weed.y)), Color("#5f8a3c").darkened(rng.randf_range(0.0, 0.2)))
+				# A street lamp every 36 m, sides taking turns.
+				var here := walked + s
+				if fmod(here, 36.0) < 4.0 and here > 6.0:
+					var edge := 1.0 if fmod(here, 72.0) < 36.0 else -1.0
+					var foot := mid + side * edge * (half + 1.6)
+					if absf(foot.x) < grid.half_x() - 4.0 and absf(foot.y) < grid.half_z() - 4.0 and not _blocked_buildings(grid, foot.x, foot.y, 1.0):
+						var y := grid.height_at(foot.x, foot.y)
+						var tall := 8.0
+						var inward := Vector3(-side.x * edge, 0.0, -side.y * edge)
+						_box_piece(batch, Vector3(foot.x - 0.15, y, foot.y - 0.15), Vector3(0.3, tall, 0.3), pole)
+						var arm_mid := Vector3(foot.x, y + tall - 0.1, foot.y) + inward * 1.1
+						batch.add("box", Transform3D(_turned(yaw, Vector3(2.4, 0.2, 0.2)), arm_mid), pole)
+						batch.add("box", Transform3D(_turned(yaw, Vector3(0.8, 0.25, 0.5)), Vector3(foot.x, y + tall - 0.35, foot.y) + inward * 2.1), lamp)
+				# Cracks across an old road.
+				if overgrown and rng.randf() < 0.3:
+					var crack := mid + side * rng.randf_range(-half * 0.6, half * 0.6)
+					var turn := yaw + rng.randf_range(-0.8, 0.8) + PI * 0.5
+					batch.add("box", Transform3D(_turned(turn, Vector3(0.18, 0.04, rng.randf_range(2.0, 6.0))), Vector3(crack.x, grid.height_at(crack.x, crack.y) + 0.17, crack.y)), Color("#2f312d"))
+				s += step
+			walked += length
+
+
+## A basis turned `yaw` about the vertical, then stretched by `scale` along its own axes.
+static func _turned(yaw: float, scale: Vector3) -> Basis:
+	return Basis(Vector3.UP, yaw) * Basis.from_scale(scale)
+
+
+static func _blocked_buildings(grid: Canyon.Grid, x: float, z: float, margin: float) -> bool:
+	for box: AABB in grid.buildings:
+		if x > box.position.x - margin and x < box.end.x + margin and z > box.position.z - margin and z < box.end.z + margin:
+			return true
+	return false
 
 
 ## Stands of pines and scattered stones on the flat land beyond a map's sides, thinning out with
@@ -529,7 +602,7 @@ static func _woods_beyond(batch: Batch, grid: Canyon.Grid, rng: RandomNumberGene
 			if y < -0.5:
 				continue  # on the cliff's face
 			var tall := rng.randf_range(14.0, 26.0)
-			batch.add("pine", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * tall), Vector3(px, y - 0.4, pz)), greens[rng.randi() % greens.size()])
+			batch.add("pine", Transform3D(_turned(rng.randf() * TAU, Vector3.ONE * tall), Vector3(px, y - 0.4, pz)), greens[rng.randi() % greens.size()])
 		z += spacing
 
 
@@ -539,7 +612,7 @@ static func _clouds(batch: Batch, half: float, rng: RandomNumberGenerator) -> vo
 	for n in 70:
 		var at := Vector3(rng.randf_range(-reach, reach), rng.randf_range(420.0, 700.0), rng.randf_range(-reach, reach))
 		var size := rng.randf_range(40.0, 110.0)
-		batch.add("cloud", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size * rng.randf_range(1.2, 2.0), size * 0.45, size)), at), CLOUD.darkened(rng.randf_range(0.0, 0.06)))
+		batch.add("cloud", Transform3D(_turned(rng.randf() * TAU, Vector3(size * rng.randf_range(1.2, 2.0), size * 0.45, size)), at), CLOUD.darkened(rng.randf_range(0.0, 0.06)))
 
 
 # ------------------------------------------------------------------------- block maps
@@ -612,7 +685,7 @@ static func material_for(kind: String) -> ShaderMaterial:
 	if kind == "cloud":
 		key = "cloud"
 	if not _materials.has(key):
-		var mode := "cull_disabled" if two_sided else ("unshaded" if key == "cloud" else "cull_back")
+		var mode := "cull_disabled" if two_sided else "cull_back"
 		var move := ""
 		if sway:
 			# Wind: the higher up a piece a point is, the further it leans, in slow gusts that roll
@@ -628,13 +701,18 @@ static func material_for(kind: String) -> ShaderMaterial:
 			move = """
 	vec3 at = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec3 drift = vec3(sin(TIME * 0.006 + at.z * 0.002) * 160.0, 0.0, cos(TIME * 0.004 + at.x * 0.002) * 60.0);
-	VERTEX += inverse(mat3(MODEL_MATRIX)) * drift;"""
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * drift;
+	// Lit evenly from above, so a cloud is bright by day and dim at night, never dark underneath.
+	NORMAL = normalize(inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0));"""
 		var shader := Shader.new()
 		shader.code = """shader_type spatial;
 render_mode %s;
 varying vec3 tint;
+varying float glow;
 void vertex() {
-	tint = mix(COLOR.rgb, COLOR.rgb * INSTANCE_CUSTOM.rgb, COLOR.a);%s
+	tint = mix(COLOR.rgb, COLOR.rgb * INSTANCE_CUSTOM.rgb, COLOR.a);
+	// A copy whose colour has alpha below 1 glows (lamps, lit windows).
+	glow = 1.0 - INSTANCE_CUSTOM.a;%s
 }
 void fragment() {
 	if (!FRONT_FACING) {
@@ -642,6 +720,7 @@ void fragment() {
 	}
 	ALBEDO = tint;
 	ROUGHNESS = 1.0;
+	EMISSION = tint * glow * 1.5;
 }
 """ % [mode, move]
 		var material := ShaderMaterial.new()

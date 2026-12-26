@@ -55,6 +55,8 @@ func _save(name: String) -> void:
 func _shoot_mech(world: Node3D, mech_id: String, only: PackedStringArray) -> void:
 	Arena.add_environment(world)
 	Arena.add_block(world, Vector3(0, -0.5, 0), Vector3(400, 1, 400), Color("#7c9a68"))
+	if _arg("weather", "") != "":
+		Arena.apply_weather(world, _arg("weather", ""))
 	var rules := Ruleset.load_id("standard")
 	var mech := Mech.create(mech_id, rules)
 	world.add_child(mech)
@@ -131,6 +133,19 @@ func _shoot_map(world: Node3D, map_id: String, only: PackedStringArray) -> void:
 		if toward.length() < 1.0:
 			toward = Vector3(0, 0, -1)
 		views["spawn_" + zone] = [at, at + toward.normalized() * 60.0 + Vector3(0, -4.0, 0)]
+	var roads: Array = map_def.get("roads", [])
+	if not roads.is_empty():
+		var line: Array = roads[0]["points"]
+		var a := Vector3(float(line[0][0]), 0.0, float(line[0][1]))
+		var b := Vector3(float(line[1][0]), 0.0, float(line[1][1]))
+		var eye := a.lerp(b, 0.3) + (b - a).normalized().cross(Vector3.UP) * 3.0
+		eye.y = _ground(grid, eye, 0.0) + 5.0
+		views["road"] = [eye, a.lerp(b, 0.45) + Vector3(0, eye.y - 4.0, 0)]
+	var town: Dictionary = map_def.get("town", {})
+	if not town.is_empty():
+		var eye := Vector3(0.0, 0.0, -float(town["radius"]) * 0.75)
+		eye.y = _ground(grid, eye, 0.0) + 6.0
+		views["town"] = [eye, Vector3(0.0, eye.y + 4.0, 0.0)]
 	var rivers: Array = map_def.get("rivers", [])
 	if not rivers.is_empty():
 		var line: Array = rivers[0]["points"]
