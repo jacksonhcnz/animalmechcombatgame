@@ -33,7 +33,7 @@ const CRATE_TONES: Array[Color] = [Color("#8f6c3f"), Color("#a8432f"), Color("#2
 const KINDS := {
 	"grass": [90.0, true, 80.0], "dry_grass": [90.0, true, 80.0], "flowers": [80.0, true, 80.0], "pebbles": [70.0, false, 80.0],
 	"stone": [240.0, false, 160.0], "shrub": [280.0, false, 160.0], "dry_bush": [220.0, true, 160.0], "rubble": [300.0, false, 160.0],
-	"reeds": [160.0, true, 80.0], "outcrop": [700.0, false, 160.0], "box": [600.0, false, 160.0], "barrel": [200.0, false, 160.0], "pine": [1800.0, false, 400.0], "cloud": [0.0, false, 100000.0],
+	"reeds": [160.0, true, 80.0], "outcrop": [700.0, false, 160.0], "box": [600.0, false, 160.0], "panel": [420.0, false, 160.0], "barrel": [200.0, false, 160.0], "pine": [1800.0, false, 400.0], "cloud": [0.0, false, 100000.0],
 	"range": [0.0, false, 100000.0],
 }
 
@@ -102,8 +102,8 @@ class Batch extends RefCounted:
 			var far := float(KINDS[kind][0])
 			if far > 0.0:
 				node.visibility_range_end = far * reach
-			# Only building detail casts shadows: the rest is small or far, and its shadows would
-			# cost a second drawing for little to see.
+			# Only solid-looking boxes (ledges, rooftop kit, crates) cast shadows: flat facade
+			# panels, kerbs and small or far pieces would cost a second drawing for little to see.
 			if kind != "box":
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			holder.add_child(node)
@@ -491,7 +491,7 @@ static func _face_box(batch: Batch, corner: Vector3, along: Vector3, out: Vector
 	var end := corner + along * (from + span) + out * depth
 	var lo := Vector3(minf(start.x, end.x), y, minf(start.z, end.z))
 	var size := Vector3(maxf(absf(end.x - start.x), 0.05), height, maxf(absf(end.z - start.z), 0.05))
-	_box_piece(batch, lo, size, color)
+	batch.add("panel", Transform3D(Basis.from_scale(size), lo + size * 0.5), color)
 
 
 ## Crates, barrels and bins along the foot of the town's buildings, out of the way of the streets.
@@ -541,7 +541,7 @@ static func _road_dressing(batch: Batch, grid: Canyon.Grid, rng: RandomNumberGen
 					if absf(at.x) > grid.half_x() - 2.0 or absf(at.y) > grid.half_z() - 2.0:
 						continue
 					var y := grid.height_at(at.x, at.y)
-					batch.add("box", Transform3D(_turned(yaw, Vector3(0.45, 0.4, step + 0.05)), Vector3(at.x, y + 0.12, at.y)), kerb.darkened(rng.randf_range(0.0, 0.08)))
+					batch.add("panel", Transform3D(_turned(yaw, Vector3(0.45, 0.4, step + 0.05)), Vector3(at.x, y + 0.12, at.y)), kerb.darkened(rng.randf_range(0.0, 0.08)))
 					if overgrown and rng.randf() < 0.35:
 						var weed := mid + side * float(edge) * (half - rng.randf_range(0.2, 1.2)) + dir * rng.randf_range(-1.5, 1.5)
 						batch.add("grass", Transform3D(_turned(rng.randf() * TAU, Vector3.ONE * rng.randf_range(0.7, 1.3)), Vector3(weed.x, grid.height_at(weed.x, weed.y) + 0.15, weed.y)), Color("#5f8a3c").darkened(rng.randf_range(0.0, 0.2)))
@@ -556,13 +556,13 @@ static func _road_dressing(batch: Batch, grid: Canyon.Grid, rng: RandomNumberGen
 						var inward := Vector3(-side.x * edge, 0.0, -side.y * edge)
 						_box_piece(batch, Vector3(foot.x - 0.15, y, foot.y - 0.15), Vector3(0.3, tall, 0.3), pole)
 						var arm_mid := Vector3(foot.x, y + tall - 0.1, foot.y) + inward * 1.1
-						batch.add("box", Transform3D(_turned(yaw, Vector3(2.4, 0.2, 0.2)), arm_mid), pole)
-						batch.add("box", Transform3D(_turned(yaw, Vector3(0.8, 0.25, 0.5)), Vector3(foot.x, y + tall - 0.35, foot.y) + inward * 2.1), lamp)
+						batch.add("panel", Transform3D(_turned(yaw, Vector3(2.4, 0.2, 0.2)), arm_mid), pole)
+						batch.add("panel", Transform3D(_turned(yaw, Vector3(0.8, 0.25, 0.5)), Vector3(foot.x, y + tall - 0.35, foot.y) + inward * 2.1), lamp)
 				# Cracks across an old road.
 				if overgrown and rng.randf() < 0.3:
 					var crack := mid + side * rng.randf_range(-half * 0.6, half * 0.6)
 					var turn := yaw + rng.randf_range(-0.8, 0.8) + PI * 0.5
-					batch.add("box", Transform3D(_turned(turn, Vector3(0.18, 0.04, rng.randf_range(2.0, 6.0))), Vector3(crack.x, grid.height_at(crack.x, crack.y) + 0.17, crack.y)), Color("#2f312d"))
+					batch.add("panel", Transform3D(_turned(turn, Vector3(0.18, 0.04, rng.randf_range(2.0, 6.0))), Vector3(crack.x, grid.height_at(crack.x, crack.y) + 0.17, crack.y)), Color("#2f312d"))
 				s += step
 			walked += length
 
@@ -767,26 +767,26 @@ static func mesh_for(kind: String) -> ArrayMesh:
 					var at := Vector3(cos(a) * 0.22, 0.0, sin(a) * 0.22)
 					var top := at + Vector3(0, rng.randf_range(0.55, 0.8), 0)
 					b.blade(at, top, 0.025, Color(0.28, 0.45, 0.2, 0.0), Color(0.34, 0.55, 0.25, 0.0))
-					b.lump(top, Vector3(0.14, 0.09, 0.14), rng, Color(1, 1, 1, 1), 0.0)
+					b.lump(top, Vector3(0.14, 0.09, 0.14), rng, Color(1, 1, 1, 1), 0.0, true)
 			"pebbles":
 				for n in 4:
 					var a := rng.randf() * TAU
 					var r := rng.randf_range(0.05, 0.5)
 					var s := rng.randf_range(0.14, 0.32)
-					b.lump(Vector3(cos(a) * r, s * 0.25, sin(a) * r), Vector3(s, s * 0.6, s * rng.randf_range(0.8, 1.2)), rng, Color(1, 1, 1, 1), 0.25)
+					b.lump(Vector3(cos(a) * r, s * 0.25, sin(a) * r), Vector3(s, s * 0.6, s * rng.randf_range(0.8, 1.2)), rng, Color(1, 1, 1, 1), 0.25, true)
 			"stone":
 				b.lump(Vector3(0, 0.25, 0), Vector3(0.9, 0.6, 0.75), rng, Color(1, 1, 1, 1), 0.3)
-				b.lump(Vector3(0.45, 0.1, 0.2), Vector3(0.35, 0.25, 0.3), rng, Color(0.9, 0.9, 0.9, 1), 0.3)
+				b.lump(Vector3(0.45, 0.1, 0.2), Vector3(0.35, 0.25, 0.3), rng, Color(0.9, 0.9, 0.9, 1), 0.3, true)
 			"rubble":
 				b.lump(Vector3(0, 0.3, 0), Vector3(1.0, 0.75, 0.85), rng, Color(1, 1, 1, 1), 0.35)
 				b.lump(Vector3(-0.55, 0.12, 0.3), Vector3(0.45, 0.3, 0.4), rng, Color(0.92, 0.92, 0.92, 1), 0.35)
-				b.lump(Vector3(0.4, 0.1, -0.45), Vector3(0.35, 0.25, 0.3), rng, Color(0.85, 0.85, 0.85, 1), 0.35)
+				b.lump(Vector3(0.4, 0.1, -0.45), Vector3(0.35, 0.25, 0.3), rng, Color(0.85, 0.85, 0.85, 1), 0.35, true)
 			"shrub":
 				for n in 4:
 					var a := TAU * float(n) / 4.0 + rng.randf()
 					var r := 0.0 if n == 0 else 0.45
 					var s := rng.randf_range(0.7, 1.0) if n == 0 else rng.randf_range(0.5, 0.75)
-					b.lump(Vector3(cos(a) * r, s * 0.45, sin(a) * r), Vector3(s, s * 0.8, s), rng, Color(1, 1, 1, 1).darkened(0.08 * n), 0.22)
+					b.lump(Vector3(cos(a) * r, s * 0.45, sin(a) * r), Vector3(s, s * 0.8, s), rng, Color(1, 1, 1, 1).darkened(0.08 * n), 0.22, n > 0)
 			"dry_bush":
 				for n in 9:
 					var a := TAU * float(n) / 9.0 + rng.randf() * 0.5
@@ -800,12 +800,12 @@ static func mesh_for(kind: String) -> ArrayMesh:
 					var foot := Vector3(cos(a), 0, sin(a)) * 0.15
 					var top := foot + Vector3(0, rng.randf_range(2.0, 2.6), 0)
 					b.blade(foot, top, 0.04, Color(0.7, 0.7, 0.7, 1), Color(0.8, 0.8, 0.8, 1))
-					b.lump(top + Vector3(0, -0.2, 0), Vector3(0.09, 0.4, 0.09), rng, Color(0.36, 0.25, 0.15, 0.0), 0.05)
+					b.lump(top + Vector3(0, -0.2, 0), Vector3(0.09, 0.4, 0.09), rng, Color(0.36, 0.25, 0.15, 0.0), 0.05, true)
 			"outcrop":
 				# A slab of rock jutting from a cliff: wide, flat-topped and jagged.
 				b.lump(Vector3(0, 0, 0), Vector3(1.0, 0.45, 0.7), rng, Color(1, 1, 1, 1), 0.3)
 				b.lump(Vector3(0.3, -0.18, 0.1), Vector3(0.55, 0.35, 0.5), rng, Color(0.88, 0.88, 0.88, 1), 0.3)
-			"box":
+			"box", "panel":
 				b.cuboid(Vector3(-0.5, -0.5, -0.5), Vector3(0.5, 0.5, 0.5), Color(1, 1, 1, 1))
 			"barrel":
 				b.prism(Vector3(0, -0.5, 0), 0.5, 1.0, 8, Color(1, 1, 1, 1))
@@ -892,7 +892,8 @@ class _Builder extends RefCounted:
 
 	## A lumpy low-poly blob (an octahedron with its corners pushed about, split once), `size`
 	## across, centred on `at`. `rough` is how far the corners move, as a share of the size.
-	func lump(at: Vector3, size: Vector3, rng: RandomNumberGenerator, color: Color, rough: float) -> void:
+	## A rough blob. A coarse one (for small pieces) skips the split, at 8 faces instead of 32.
+	func lump(at: Vector3, size: Vector3, rng: RandomNumberGenerator, color: Color, rough: float, coarse := false) -> void:
 		var corners := [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, -1, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]
 		var faces := [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [0, 4, 3], [4, 1, 3], [1, 5, 3], [5, 0, 3]]
 		# Split each face in four, so the blob is rounder.
@@ -900,8 +901,8 @@ class _Builder extends RefCounted:
 		for corner: Vector3 in corners:
 			points.append(corner)
 		var mids := {}
-		var split: Array = []
-		for face: Array in faces:
+		var split: Array = [] if not coarse else faces
+		for face: Array in ([] if coarse else faces):
 			var m: Array[int] = []
 			for e in 3:
 				var p: int = face[e]

@@ -119,7 +119,9 @@ func _run() -> void:
 	var town: Array = _build("crater_town")
 	var town_pieces := _pieces(town[0])
 	var town_grid: Canyon.Grid = town[1]
-	_check((town_pieces.get("box", []) as Array).size() > town_grid.buildings.size() * 10, "buildings get windows, ledges and roof kit (%d pieces)" % (town_pieces.get("box", []) as Array).size())
+	var kit := (town_pieces.get("box", []) as Array).size() + (town_pieces.get("panel", []) as Array).size()
+	_check(kit > town_grid.buildings.size() * 10, "buildings get windows, ledges and roof kit (%d pieces)" % kit)
+	_check((town_pieces.get("panel", []) as Array).size() > 0, "flat facade panels are their own kind (they cast no shadow)")
 	var in_building := 0
 	var on_road := 0
 	for kind in ["grass", "dry_grass", "pebbles", "stone", "dry_bush", "shrub", "flowers"]:
@@ -170,7 +172,7 @@ func _run() -> void:
 	var blocks: Array = _build("shattered_towers")
 	var block_pieces := _pieces(blocks[0])
 	_check(_count(block_pieces) > 100, "a block map gets scenery (%d)" % _count(block_pieces))
-	_check(not block_pieces.has("box") and not block_pieces.has("barrel"), "no walk-through crates on a block map")
+	_check(not block_pieces.has("box") and not block_pieces.has("panel") and not block_pieces.has("barrel"), "no walk-through crates on a block map")
 	var taken := {}
 	for block: Array in map_def["blocks"]:
 		for c: Vector3i in BlockMap.cells_of(block):
