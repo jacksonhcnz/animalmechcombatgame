@@ -2,6 +2,19 @@
 
 Newest first. Builds are in `build/` as `AnimalMechCombat-<version>.exe` (the game on its own) and `AnimalMechCombat-<version>-Setup.exe` (the installer). Games online only work between players on the same version.
 
+## 0.57.0
+
+A realistic new look.
+
+- The ground, cliffs, sand, roads and concrete now have real photo textures: grass you can see the blades in, layered and cracked rock, rippled sand and stained concrete. Each map keeps its own colours.
+- Open ground rolls smoothly instead of in flat facets. Cliffs keep their sharp rock faces.
+- The mechs look like painted metal. Their paint has a sheen, light wear and a little grime, and the bare-metal parts shine.
+- New lighting: warmer, stronger sunlight, shade lit by the sky, soft glow round bright lights, and a richer colour grade. On a PC, corners and the ground under mechs get soft shadowing, and on High graphics the air has a light haze.
+- Night is a little brighter, so you can still see the ground by moonlight.
+- The Low graphics setting turns off the costlier lighting. The browser version gets the textures, sky light and glow, but not the corner shadowing or haze.
+
+Online play needs 0.57.0 on both sides.
+
 ## 0.56.0
 
 A big look upgrade for the mechs and the maps.
