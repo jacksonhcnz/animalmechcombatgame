@@ -635,13 +635,15 @@ class Geometry extends RefCounted:
 			arrays[Mesh.ARRAY_NORMAL] = surface[1]
 			arrays[Mesh.ARRAY_COLOR] = surface[2]
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			var material := StandardMaterial3D.new()
-			material.vertex_color_use_as_albedo = true
-			material.roughness = 1.0
+			var material: Material = Surface.material(Surface.BUILT)
 			if surface[3]:
-				material.emission_enabled = true
-				material.emission = Color("#fff3d0")
-				material.emission_energy_multiplier = 2.0
+				var lit := StandardMaterial3D.new()
+				lit.vertex_color_use_as_albedo = true
+				lit.roughness = 1.0
+				lit.emission_enabled = true
+				lit.emission = Color("#fff3d0")
+				lit.emission_energy_multiplier = 2.0
+				material = lit
 			mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 		var instance := MeshInstance3D.new()
 		instance.mesh = mesh

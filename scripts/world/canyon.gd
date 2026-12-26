@@ -232,10 +232,7 @@ static func build(parent: Node3D, map_def: Dictionary) -> Grid:
 	body.add_child(shape)
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = drawn.commit()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
-	mesh.material_override = material
+	mesh.material_override = Surface.material(Surface.GROUND)
 	body.add_child(mesh)
 	parent.add_child(body)
 	return grid

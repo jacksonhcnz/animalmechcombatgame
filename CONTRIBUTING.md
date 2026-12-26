@@ -13,8 +13,8 @@ By submitting art or audio you confirm you have the right to contribute it under
 
 ## Art style
 
-- Mechs: plain flat colours, no textures.
-- Levels: low-poly, blocky shapes in flat colours.
+- A realistic look: the shapes are simple, and the materials and light make them read as real. Maps and mechs are coloured by their own palettes, and photo textures and shader detail give those colours grain (ground, rock, sand, concrete, painted metal). See `scripts/world/surface.gd`.
+- Photo textures go in `assets/textures/`, at 1k, and must be open-licensed (CC0 from Poly Haven so far) and listed in CREDITS.md.
 
 ## Third-party assets
 

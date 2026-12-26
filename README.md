@@ -1,6 +1,6 @@
 # Animal Mech Combat Game
 
-An open-source, multiplayer tournament game where players pilot animal-shaped mechs from a cockpit in the animal's head. Low-poly, flat-colour visuals. Built with Godot 4.
+An open-source, multiplayer tournament game where players pilot animal-shaped mechs from a cockpit in the animal's head. Simple shapes with realistic materials and light. Built with Godot 4.
 
 **Status:** very early. There is an offline test range where you can drive the three mechs and shoot dummy targets. Multiplayer is not built yet.
 
@@ -18,7 +18,7 @@ An open-source, multiplayer tournament game where players pilot animal-shaped me
 
 ## Rules for this project
 
-- Mechs use plain flat colours. Levels are low-poly blocky shapes in flat colours.
+- A realistic look: simple shapes, coloured by each map and mech palette, with photo textures and lighting that make them read as real materials.
 - Third-party assets must be open-licensed, with the licence understood and credit recorded in [CREDITS.md](CREDITS.md).
 
 ## Try the test range

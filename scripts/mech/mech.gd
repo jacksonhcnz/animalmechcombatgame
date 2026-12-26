@@ -1818,8 +1818,11 @@ func _build_visual(part_id: String, holder: Node3D, pieces: Array, palette: Dict
 		var before := vertices.size()
 		_append_triangles(mesh, place, vertices, normals)
 		# Eyes and lights glow: the shader reads a vertex alpha of 0 as "lit from within".
+		# Bare metal (bolts, pistons, black frames) is drawn as metal, not paint: alpha 0.5.
 		if tone in GLOW_TONES:
 			color.a = 0.0
+		elif tone in ["metal", "black"]:
+			color.a = 0.5
 		for k in vertices.size() - before:
 			colors.append(color)
 	if vertices.is_empty():
@@ -1833,6 +1836,8 @@ func _build_visual(part_id: String, holder: Node3D, pieces: Array, palette: Dict
 	joined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var material := ShaderMaterial.new()
 	material.shader = _pieces_shader()
+	if Surface.enabled():
+		material.set_shader_parameter("detail", Surface.noise())
 	material.set_shader_parameter("dead_color", Vector3(DEAD_COLOR.r, DEAD_COLOR.g, DEAD_COLOR.b))
 	material.set_shader_parameter("tint", 0.0)
 	var mesh_node := MeshInstance3D.new()
@@ -1855,14 +1860,24 @@ static var _shader: Shader
 static func _pieces_shader() -> Shader:
 	if _shader == null:
 		_shader = Shader.new()
+		var detailed := Surface.enabled()
 		_shader.code = """shader_type spatial;
 uniform vec3 dead_color;
 uniform float tint = 0.0;
 varying vec3 color;
 varying float glow;
+varying float paint;
+varying vec3 model_pos;
+varying vec3 model_normal;
+varying float world_y;
+""" + (Surface.COMMON if detailed else "") + """
 void vertex() {
 	color = mix(COLOR.rgb, dead_color, tint);
-	glow = (1.0 - COLOR.a) * (1.0 - tint);
+	glow = smoothstep(0.25, 0.0, COLOR.a) * (1.0 - tint);
+	paint = COLOR.a;
+	model_pos = VERTEX;
+	model_normal = NORMAL;
+	world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - NODE_POSITION_WORLD.y;
 	if (!OUTPUT_IS_SRGB) {
 		color = mix(pow((color + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), color * (1.0 / 12.92), lessThan(color, vec3(0.04045)));
 	}
@@ -1870,6 +1885,7 @@ void vertex() {
 void fragment() {
 	ALBEDO = color;
 	ROUGHNESS = 1.0;
+""" + (Surface.PAINT_CODE if detailed else "") + """
 	EMISSION = color * glow * 1.4;
 }
 """

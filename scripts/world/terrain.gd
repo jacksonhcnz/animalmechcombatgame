@@ -393,6 +393,8 @@ static func build(parent: Node3D, map_def: Dictionary) -> Canyon.Grid:
 			else:
 				_triangle(positions, normals, colors, faces, p00, p01, p10, i, j)
 				_triangle(positions, normals, colors, faces, p10, p01, p11, i, j)
+	if Surface.enabled():
+		_smooth_ground(positions, normals, colors)
 	for k in grid.boulders.size():
 		_boulder(positions, normals, colors, faces, grid.boulders[k], Color(BOULDER_TANS[k % BOULDER_TANS.size()]), k)
 	var building_tones: Array = _style.get("buildings", ["#b9b6ae", "#c4c0b6", "#a9a69f"])
@@ -426,10 +428,7 @@ static func build(parent: Node3D, map_def: Dictionary) -> Canyon.Grid:
 	mesh_data.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = mesh_data
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
-	mesh.material_override = material
+	mesh.material_override = Surface.material(Surface.GROUND)
 	body.add_child(mesh)
 	parent.add_child(body)
 	# Rivers, a waterfall and its pool, if the map has them.
@@ -496,11 +495,7 @@ static func _build_tree_ring(parent: Node3D, grid: Canyon.Grid, shape: _Shape, r
 	var mesh := MeshInstance3D.new()
 	mesh.name = "BoundaryTrees"
 	mesh.mesh = mesh_data
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mesh.material_override = material
+	mesh.material_override = Surface.material(Surface.PLANT, true)
 	parent.add_child(mesh)
 
 
@@ -709,6 +704,31 @@ static func _triangle(positions: PackedVector3Array, normals: PackedVector3Array
 	var color := _ground_color((a + b + c) / 3.0, normal, i, j)
 	_emit(positions, normals, colors, a, b, c, normal, color)
 	faces.append_array(PackedVector3Array([a, b, c]))
+
+
+## Rolls the open ground smoothly instead of in facets: each corner shared by gentle (not rock)
+## triangles takes the average of their normals and colours, so light and colour flow across the
+## ground. Rock faces keep their facets, and where gentle ground meets rock the rock's edge stays sharp.
+static func _smooth_ground(positions: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray) -> void:
+	var normal_sum := {}
+	var color_sum := {}
+	var count := {}
+	for v in positions.size():
+		if is_rock_face(normals[v]):
+			continue
+		var key := Vector3i(roundi(positions[v].x * 10.0), roundi(positions[v].y * 10.0), roundi(positions[v].z * 10.0))
+		normal_sum[key] = normal_sum.get(key, Vector3.ZERO) + normals[v]
+		var c: Color = color_sum.get(key, Color(0, 0, 0, 0))
+		color_sum[key] = Color(c.r + colors[v].r, c.g + colors[v].g, c.b + colors[v].b, c.a + colors[v].a)
+		count[key] = int(count.get(key, 0)) + 1
+	for v in positions.size():
+		if is_rock_face(normals[v]):
+			continue
+		var key := Vector3i(roundi(positions[v].x * 10.0), roundi(positions[v].y * 10.0), roundi(positions[v].z * 10.0))
+		var n := float(count[key])
+		normals[v] = (normal_sum[key] as Vector3).normalized()
+		var c: Color = color_sum[key]
+		colors[v] = Color(c.r / n, c.g / n, c.b / n, c.a / n)
 
 
 ## Whether ground facing along `normal` is drawn as a rock face.

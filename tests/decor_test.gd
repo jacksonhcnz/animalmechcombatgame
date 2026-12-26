@@ -189,6 +189,18 @@ func _run() -> void:
 	(blocks[0] as Node3D).free()
 	var dome: Array = _build("dome")
 	_check(not _pieces(dome[0]).has("cloud"), "no clouds under a dome")
+
+	# The realistic materials: ground and blocks get the photo textures and their average colours.
+	var ground := Surface.material(Surface.GROUND) as ShaderMaterial
+	var concrete := Surface.material(Surface.BUILT) as ShaderMaterial
+	_check(ground != null and concrete != null and ground.shader != concrete.shader, "ground and blocks get their own detailed shaders")
+	var photos := ground.get_shader_parameter("photos") as Texture2DArray
+	_check(photos != null and photos.get_layers() == 4 and photos.get_width() == 1024, "the four photos are layers of one array")
+	var mean: Vector3 = ground.get_shader_parameter("grass_mean_linear")
+	_check(mean.y > mean.z and mean.length() > 0.05, "the grass photo's average colour is green (%s)" % mean)
+	_check(ground.shader.code.contains("#define GROUND") and concrete.shader.code.contains("#define BUILT"), "each shader reads only its own photos")
+	var noise := Surface.noise()
+	_check(noise.get_width() == 512 and noise.get_image().get_pixel(100, 100).r > 0.0, "the detail noise is made at once, not in the background")
 	(dome[0] as Node3D).free()
 
 	Decor.force = false

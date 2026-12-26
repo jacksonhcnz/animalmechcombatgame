@@ -731,6 +731,10 @@ varying vec3 tint;
 varying float glow;
 void vertex() {
 	tint = mix(COLOR.rgb, COLOR.rgb * INSTANCE_CUSTOM.rgb, COLOR.a);
+	// The colours are sRGB: turn them linear where the renderer works in linear light.
+	if (!OUTPUT_IS_SRGB) {
+		tint = mix(pow((tint + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), tint * (1.0 / 12.92), lessThan(tint, vec3(0.04045)));
+	}
 	// A copy whose colour has alpha below 1 glows (lamps, lit windows).
 	glow = 1.0 - INSTANCE_CUSTOM.a;%s
 }
@@ -738,8 +742,11 @@ void fragment() {
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
-	ALBEDO = tint;
+	// A little deeper than the flat colours were, to sit in the textured ground's tones.
+	ALBEDO = tint * 0.78;
 	ROUGHNESS = 1.0;
+	// Leaves and blades: little shine, so the sky does not wash them out.
+	SPECULAR = 0.1;
 	EMISSION = tint * glow * 1.5;
 }
 """ % [mode, move]

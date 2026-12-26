@@ -41,6 +41,7 @@ static func add_environment(parent: Node3D) -> void:
 	sun.rotation_degrees = Vector3(-50.0, -35.0, 0.0)
 	sun.light_energy = 0.7
 	Settings.apply_light(sun)
+	Surface.dress_environment(environment, sun, str(Settings.get_value("quality")))
 	parent.add_child(sun)
 
 
@@ -78,6 +79,11 @@ static func apply_weather(parent: Node3D, weather: String) -> void:
 						environment.sky.sky_material = sky_material(SKY_NIGHT)
 					environment.ambient_light_color = Color("#3a4a6a")
 					environment.ambient_light_energy = 0.35
+					if environment.ambient_light_source == Environment.AMBIENT_SOURCE_SKY:
+						# The realistic look lights from the sky, which is nearly black at night:
+						# take most of the shade's light from the moonlit blue instead.
+						environment.ambient_light_sky_contribution = 0.35
+						environment.ambient_light_energy = 0.7
 					if environment.fog_enabled:
 						environment.fog_light_color = environment.background_color
 				"fog":
@@ -92,7 +98,7 @@ static func apply_weather(parent: Node3D, weather: String) -> void:
 					environment.fog_depth_end = 260.0
 					environment.fog_sky_affect = 1.0
 		elif node is DirectionalLight3D and weather == "night":
-			(node as DirectionalLight3D).light_energy = 0.18
+			(node as DirectionalLight3D).light_energy = 0.36 if Surface.enabled() else 0.18
 			(node as DirectionalLight3D).light_color = Color("#9fb4ff")
 
 
