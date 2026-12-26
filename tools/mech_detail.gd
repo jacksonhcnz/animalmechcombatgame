@@ -86,12 +86,23 @@ func _dress(mech_id: String, part: Dictionary) -> void:
 			_rivet_row(Vector3.UP, 0.88, 0.2, 0.8, 0.45, 0.12, true)
 			_light(Vector3.BACK, 0.25, 0.7, "accent")
 			_light(Vector3.BACK, 0.75, 0.7, "accent")
+			# The back: a vent between the lights and bolts along the top.
+			_vent(Vector3.BACK, 0.5, 0.45, minf(size.x * 0.3, 0.7), minf(size.y * 0.2, 0.45))
+			_rivet_row(Vector3.BACK, 0.82, 0.2, 0.8, 0.4, 0.12, false, true)
+			# The belly: two dark panels with bolts, and a pair of small lights (seen from below).
+			for u in [0.32, 0.68]:
+				_panel(Vector3.DOWN, u, 0.5, minf(size.z * 0.25, 1.0), minf(size.x * 0.4, 0.9))
+			_light(Vector3.DOWN, 0.15, 0.35, "eye", true)
+			_light(Vector3.DOWN, 0.15, 0.65, "eye", true)
 		"head":
 			for sx: float in sides:
 				_rivet_row(Vector3(sx, 0, 0), 0.78, 0.35, 0.9, 0.3, 0.1)
 				_lens(Vector3(sx, 0, 0), 0.72, 0.42, minf(size.y * 0.16, 0.26))
 				_seam(Vector3(sx, 0, 0), 0.5, 0.25, 0.75)
 			_vent(Vector3.UP, 0.5, 0.78, minf(size.x * 0.35, 0.6), minf(size.z * 0.12, 0.35), true)
+			_rivet_row(Vector3.UP, 0.6, 0.25, 0.75, 0.3, 0.1, true)
+			_bolt_at(Vector3.DOWN, 0.5, 0.3, 0.12)
+			_bolt_at(Vector3.DOWN, 0.5, 0.7, 0.12)
 		"leg", "limb", "arm":
 			var long_axis := _long_axis()
 			if long_axis == 1:
@@ -103,6 +114,8 @@ func _dress(mech_id: String, part: Dictionary) -> void:
 					_bolt_at(Vector3(sx, 0, 0), 0.25, 0.86, 0.11)
 					_bolt_at(Vector3(sx, 0, 0), 0.75, 0.86, 0.11)
 					_seam_across(Vector3(sx, 0, 0), 0.5)
+				# A coloured trim strip down the front edge.
+				_strip(Vector3.FORWARD, 0.5, 0.25, 0.75, "accent")
 			elif long_axis == 2 and size.y > 0.15:
 				# A foot, paw or other part lying along the mech: bolts along its top, a toe seam.
 				_rivet_row(Vector3.UP, 0.5, 0.2, 0.8, 0.35, 0.12, true)
@@ -121,7 +134,9 @@ func _dress(mech_id: String, part: Dictionary) -> void:
 				_rivet_row(Vector3.UP, 0.5, 0.35, 0.85, 0.32, 0.1, true)
 		"wing":
 			_ribs(out)
+			_ribs(out, true)
 			_wing_light(out)
+			_rivet_row(Vector3.DOWN, 0.18, 0.15, 0.85, 0.35, 0.1, true)
 		"pod", "mast", "gimbal":
 			for sx: float in sides:
 				_bolt_at(Vector3(sx, 0, 0), 0.25, 0.5, 0.12)
@@ -139,8 +154,8 @@ func _long_axis() -> int:
 
 ## A row of rivets on a face from u0 to u1 (along it), at height v, `pitch` metres apart.
 ## `along_x` runs the row across the mech instead of along it (for top faces).
-func _rivet_row(face: Vector3, v: float, u0: float, u1: float, pitch: float, diameter: float, along_x := false) -> void:
-	var span := (_box.size.x if along_x else _box.size.z) * (u1 - u0)
+func _rivet_row(face: Vector3, v: float, u0: float, u1: float, pitch: float, diameter: float, along_x := false, _front_back := false) -> void:
+	var span := (_box.size.x if along_x or _axis_of(face) == 2 else _box.size.z) * (u1 - u0)
 	var count := maxi(2, floori(span / pitch) + 1)
 	for k in count:
 		var u := lerpf(u0, u1, float(k) / float(count - 1))
@@ -207,9 +222,32 @@ func _seam_across(face: Vector3, v: float, swap := false) -> void:
 	_put("box", [(a["p"] as Vector3).distance_to(b["p"]), 0.035, 0.03], middle, "black", 0.005)
 
 
-## A small running light.
-func _light(face: Vector3, u: float, v: float, tone: String) -> void:
+## A dark panel with a bolt at each corner (a belly plate).
+func _panel(face: Vector3, u: float, v: float, length: float, width: float) -> void:
 	var hit := _sample(face, u, v)
+	if hit.is_empty() or not _flat_enough(face, u, v, length, width):
+		return
+	_put("box", [length, width, 0.05], hit, "dark", 0.01)
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		_put("hex", [0.1, 0.05], hit, "metal", 0.01, Vector2(corner.x * length * 0.42, corner.y * width * 0.4))
+
+
+## A coloured strip down a face at u, from v0 to v1, where it is flat enough.
+func _strip(face: Vector3, u: float, v0: float, v1: float, tone: String) -> void:
+	var a := _sample(face, u, v0)
+	var b := _sample(face, u, v1)
+	if a.is_empty() or b.is_empty():
+		return
+	var axis := _axis_of(face)
+	if absf(a["p"][axis] - b["p"][axis]) > 0.06:
+		return
+	var middle := {"p": (a["p"] + b["p"]) * 0.5, "n": ((a["n"] as Vector3) + (b["n"] as Vector3)).normalized()}
+	_put("box", [minf(_box.size.x * 0.35, 0.2), (a["p"] as Vector3).distance_to(b["p"]), 0.03], middle, tone, 0.005)
+
+
+## A small running light.
+func _light(face: Vector3, u: float, v: float, tone: String, swap := false) -> void:
+	var hit := _sample(face, u, v, swap)
 	if hit.is_empty():
 		return
 	_put("box", [0.16, 0.1, 0.06], hit, "black", 0.01)
@@ -271,13 +309,14 @@ func _girth(at: float) -> float:
 
 
 ## Ribs along a wing's top, from root to tip.
-func _ribs(out: float) -> void:
+func _ribs(out: float, below := false) -> void:
+	var face := Vector3.DOWN if below else Vector3.UP
 	for u in [0.3, 0.62]:
-		var a := _sample(Vector3.UP, 0.15 if out > 0 else 0.85, u, true, true)
-		var b := _sample(Vector3.UP, 0.85 if out > 0 else 0.15, u, true, true)
+		var a := _sample(face, 0.15 if out > 0 else 0.85, u, true, true)
+		var b := _sample(face, 0.85 if out > 0 else 0.15, u, true, true)
 		if a.is_empty() or b.is_empty() or absf(a["p"].y - b["p"].y) > 0.12:
 			continue
-		var middle := {"p": (a["p"] + b["p"]) * 0.5, "n": Vector3.UP}
+		var middle := {"p": (a["p"] + b["p"]) * 0.5, "n": face}
 		var length := (a["p"] as Vector3).distance_to(b["p"])
 		_put("box", [length, 0.06, 0.04], middle, "dark", 0.01, Vector2.ZERO, false, true)
 

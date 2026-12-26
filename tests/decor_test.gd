@@ -67,7 +67,7 @@ func _run() -> void:
 	var world: Node3D = built[0]
 	var grid: Canyon.Grid = built[1]
 	var pieces := _pieces(world)
-	for kind in ["grass", "pebbles", "stone", "shrub", "rubble", "cloud"]:
+	for kind in ["grass", "pebbles", "stone", "shrub", "rubble", "outcrop", "cloud"]:
 		_check(pieces.has(kind) and (pieces[kind] as Array).size() > 10, "Mesa Basin has %s (%d)" % [kind, (pieces.get(kind, []) as Array).size()])
 	_check(world.get_node("Scenery").find_children("*", "CollisionObject3D", true, false).is_empty(), "no scenery is solid")
 	var ranged := true
@@ -79,7 +79,7 @@ func _run() -> void:
 	_check(ranged, "small pieces are only drawn near the camera")
 	var inside := 0
 	for kind: String in pieces:
-		if kind in ["cloud", "pine", "rubble"]:
+		if kind in ["cloud", "pine", "rubble", "outcrop"]:
 			continue
 		for p: Vector3 in pieces[kind]:
 			for box: AABB in grid.boulders:
@@ -146,6 +146,17 @@ func _run() -> void:
 		if absf(p.x) > ford_grid.half_x() or absf(p.z) > ford_grid.half_z():
 			outside += 1
 	_check(outside > 100 and outside == (ford_pieces.get("pine", []) as Array).size(), "woods stand only beyond the map's sides (%d)" % outside)
+	_check((ford_pieces.get("reeds", []) as Array).size() > 50, "reeds grow along the river (%d)" % (ford_pieces.get("reeds", []) as Array).size())
+	var wet := 0
+	for p: Vector3 in ford_pieces.get("reeds", []):
+		for river: Dictionary in Canyon.load_map("river_ford")["rivers"]:
+			var line: Array = river["points"]
+			for k in line.size() - 1:
+				var a := Vector2(float(line[k][0]), float(line[k][1]))
+				var b := Vector2(float(line[k + 1][0]), float(line[k + 1][1]))
+				if Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), a, b).distance_to(Vector2(p.x, p.z)) < float(river["width"]) * 0.5:
+					wet += 1
+	_check(wet == 0, "no reeds stand in the water (%d)" % wet)
 	(ford[0] as Node3D).free()
 
 	# A block map: weeds and grit on open floor only, no walk-through crates.

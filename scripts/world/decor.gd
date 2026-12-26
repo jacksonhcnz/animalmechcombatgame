@@ -33,7 +33,7 @@ const CRATE_TONES: Array[Color] = [Color("#8f6c3f"), Color("#a8432f"), Color("#2
 const KINDS := {
 	"grass": [90.0, true, 80.0], "dry_grass": [90.0, true, 80.0], "flowers": [80.0, true, 80.0], "pebbles": [70.0, false, 80.0],
 	"stone": [240.0, false, 160.0], "shrub": [280.0, false, 160.0], "dry_bush": [220.0, true, 160.0], "rubble": [300.0, false, 160.0],
-	"box": [600.0, false, 160.0], "barrel": [200.0, false, 160.0], "pine": [1800.0, false, 400.0], "cloud": [0.0, false, 100000.0],
+	"reeds": [160.0, true, 80.0], "outcrop": [700.0, false, 160.0], "box": [600.0, false, 160.0], "barrel": [200.0, false, 160.0], "pine": [1800.0, false, 400.0], "cloud": [0.0, false, 100000.0],
 }
 
 static var _meshes: Dictionary = {}
@@ -128,6 +128,8 @@ static func build_terrain(parent: Node3D, grid: Canyon.Grid, map_def: Dictionary
 	var rock_tones: Array = style.get("rock", Canyon.ROCK_TANS)
 	_ground_cover(batch, grid, rng, scale.x, clear)
 	_cliff_rubble(batch, grid, rng, rock_tones, scale.x)
+	_cliff_faces(batch, grid, rng, scale.x)
+	_reeds(batch, grid, map_def, rng, scale.x)
 	_boulder_rubble(batch, grid, rng)
 	var building_tones: Array = style.get("buildings", ["#b9b6ae", "#c4c0b6", "#a9a69f"])
 	var overgrown := str(map_def.get("id", "")).contains("overgrown")
@@ -261,6 +263,15 @@ static func _cliff_rubble(batch: Batch, grid: Canyon.Grid, rng: RandomNumberGene
 				if Terrain._cell_slope(grid, ni, nj) >= Terrain.CLIFF_SLOPE * 0.6:
 					continue
 				var there := (grid.corner(ni, nj) + grid.corner(ni + 1, nj + 1)) * 0.5
+				if there > here + 1.0 and rng.randf() < 0.6 * amount:
+					# Grass hanging on at the lip of the cliff above.
+					var lip := Vector2(grid.x0 + (float(ni) + 0.5) * grid.cell - float(d.x) * grid.cell * 0.35, grid.z0 + (float(nj) + 0.5) * grid.cell - float(d.y) * grid.cell * 0.35)
+					var top := Terrain.surface_at(grid, lip.x, lip.y)
+					if not top["rock"] and _is_green(top["color"]) and not _blocked(grid, lip.x, lip.y, 0.5):
+						for n in rng.randi_range(2, 4):
+							var ox := lip.x + rng.randf_range(-grid.cell * 0.45, grid.cell * 0.45) * absf(float(d.y))
+							var oz := lip.y + rng.randf_range(-grid.cell * 0.45, grid.cell * 0.45) * absf(float(d.x))
+							batch.add("grass", _place_on(grid, ox, oz, rng, rng.randf_range(1.0, 1.7), Vector3.UP), (top["color"] as Color).lightened(rng.randf_range(0.0, 0.12)))
 				if there > here - 1.0 or rng.randf() > 0.55 * amount:
 					continue
 				var cx := grid.x0 + (float(ni) + 0.5) * grid.cell - float(d.x) * grid.cell * 0.3
@@ -275,6 +286,72 @@ static func _cliff_rubble(batch: Batch, grid: Canyon.Grid, rng: RandomNumberGene
 					if surface["rock"]:
 						continue
 					batch.add("rubble", _place_on(grid, x, z, rng, rng.randf_range(0.6, 2.0), surface["normal"]), tone.darkened(rng.randf_range(0.0, 0.2)))
+
+
+## Slabs of rock jutting out of the cliff faces, in the colour of the layer they stand in, so a
+## face reads as broken rock rather than a smooth slope.
+static func _cliff_faces(batch: Batch, grid: Canyon.Grid, rng: RandomNumberGenerator, amount: float) -> void:
+	if grid.heights.is_empty():
+		return
+	for j in range(1, grid.nz - 1):
+		for i in range(1, grid.nx - 1):
+			if rng.randf() > 0.4 * amount or Terrain._cell_slope(grid, i, j) < Terrain.CLIFF_SLOPE * 1.1:
+				continue
+			var x := grid.x0 + (float(i) + rng.randf_range(0.2, 0.8)) * grid.cell
+			var z := grid.z0 + (float(j) + rng.randf_range(0.2, 0.8)) * grid.cell
+			if _blocked(grid, x, z, 1.0):
+				continue
+			var face := Terrain.surface_at(grid, x, z)
+			if not face["rock"]:
+				continue
+			var normal: Vector3 = face["normal"]
+			var out := Vector3(normal.x, 0.0, normal.z).normalized()
+			if out.length() < 0.5:
+				continue
+			# The slab's long side runs along the face, its depth out of it.
+			var along := Vector3.UP.cross(out).normalized()
+			var size := Vector3(rng.randf_range(4.0, 9.0), rng.randf_range(1.2, 3.0), rng.randf_range(2.0, 3.5))
+			var basis := Basis(along * size.x, Vector3.UP * size.y, out * size.z)
+			var at := Vector3(x, grid.height_at(x, z), z) + out * size.z * 0.12
+			batch.add("outcrop", Transform3D(basis, at), (face["color"] as Color).darkened(rng.randf_range(-0.06, 0.12)))
+
+
+## Reeds along the banks of each river.
+static func _reeds(batch: Batch, grid: Canyon.Grid, map_def: Dictionary, rng: RandomNumberGenerator, amount: float) -> void:
+	for river: Dictionary in map_def.get("rivers", []):
+		var points: Array = river["points"]
+		var half := float(river["width"]) * 0.5
+		for k in points.size() - 1:
+			var a := Vector2(float(points[k][0]), float(points[k][1]))
+			var b := Vector2(float(points[k + 1][0]), float(points[k + 1][1]))
+			var dir := (b - a).normalized()
+			var side := Vector2(-dir.y, dir.x)
+			var s := 0.0
+			while s < a.distance_to(b):
+				s += rng.randf_range(1.5, 3.5) / amount
+				if _patch(a.x + dir.x * s, a.y + dir.y * s, 30.0, 6.1) < 0.22:
+					continue
+				for bank in [-1.0, 1.0]:
+					var p := a + dir * s + side * float(bank) * (half + rng.randf_range(0.4, 3.5))
+					if absf(p.x) > grid.half_x() - 4.0 or absf(p.y) > grid.half_z() - 4.0 or _blocked(grid, p.x, p.y, 0.5) or _in_river(map_def, p, 0.3):
+						continue
+					var ground := Terrain.surface_at(grid, p.x, p.y)
+					if ground["rock"]:
+						continue
+					batch.add("reeds", _place_on(grid, p.x, p.y, rng, rng.randf_range(0.8, 1.3), Vector3.UP), Color("#6f8f4a").darkened(rng.randf_range(0.0, 0.2)))
+
+
+## Whether a point is in a river's water (or within `margin` of it), on any stretch of any river.
+static func _in_river(map_def: Dictionary, p: Vector2, margin: float) -> bool:
+	for river: Dictionary in map_def.get("rivers", []):
+		var line: Array = river["points"]
+		var reach := float(river["width"]) * 0.5 + margin
+		for k in line.size() - 1:
+			var a := Vector2(float(line[k][0]), float(line[k][1]))
+			var b := Vector2(float(line[k + 1][0]), float(line[k + 1][1]))
+			if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < reach:
+				return true
+	return false
 
 
 ## A few smaller stones broken off round the foot of each boulder.
@@ -530,16 +607,34 @@ static func build_blocks(parent: Node3D, map_def: Dictionary) -> Batch:
 ## vertex's alpha is 1 (stems keep their green under a flower's colour).
 static func material_for(kind: String) -> ShaderMaterial:
 	var two_sided: bool = KINDS[kind][1]
-	var key := "two" if two_sided else "one"
+	var sway := kind in ["grass", "dry_grass", "flowers", "dry_bush", "reeds", "shrub"]
+	var key := ("two" if two_sided else "one") + ("_sway" if sway else "")
 	if kind == "cloud":
 		key = "cloud"
 	if not _materials.has(key):
+		var mode := "cull_disabled" if two_sided else ("unshaded" if key == "cloud" else "cull_back")
+		var move := ""
+		if sway:
+			# Wind: the higher up a piece a point is, the further it leans, in slow gusts that roll
+			# across the map (each piece's phase comes from where it stands).
+			move = """
+	vec3 at = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float gust = sin(TIME * 1.3 + at.x * 0.05 + at.z * 0.03) * 0.6 + sin(TIME * 2.9 + at.x * 0.11) * 0.25;
+	float lean = max(VERTEX.y, 0.0) * max(VERTEX.y, 0.0) * 0.12 * gust;
+	VERTEX.x += lean;
+	VERTEX.z += lean * 0.5;"""
+		elif key == "cloud":
+			# Clouds drift slowly to and fro, so the sky is never quite still.
+			move = """
+	vec3 at = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	vec3 drift = vec3(sin(TIME * 0.006 + at.z * 0.002) * 160.0, 0.0, cos(TIME * 0.004 + at.x * 0.002) * 60.0);
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * drift;"""
 		var shader := Shader.new()
 		shader.code = """shader_type spatial;
 render_mode %s;
 varying vec3 tint;
 void vertex() {
-	tint = mix(COLOR.rgb, COLOR.rgb * INSTANCE_CUSTOM.rgb, COLOR.a);
+	tint = mix(COLOR.rgb, COLOR.rgb * INSTANCE_CUSTOM.rgb, COLOR.a);%s
 }
 void fragment() {
 	if (!FRONT_FACING) {
@@ -548,7 +643,7 @@ void fragment() {
 	ALBEDO = tint;
 	ROUGHNESS = 1.0;
 }
-""" % ("cull_disabled" if two_sided else ("unshaded" if key == "cloud" else "cull_back"))
+""" % [mode, move]
 		var material := ShaderMaterial.new()
 		material.shader = shader
 		_materials[key] = material
@@ -599,6 +694,18 @@ static func mesh_for(kind: String) -> ArrayMesh:
 					var top := Vector3(cos(a) * rng.randf_range(0.35, 0.7), rng.randf_range(0.45, 0.9), sin(a) * rng.randf_range(0.35, 0.7))
 					b.blade(Vector3.ZERO, top, 0.05, Color(0.8, 0.8, 0.8, 1), Color(1, 1, 1, 1))
 					b.blade(top * 0.6, top * 0.6 + Vector3(rng.randf_range(-0.25, 0.25), 0.25, rng.randf_range(-0.25, 0.25)), 0.03, Color(0.9, 0.9, 0.9, 1), Color(1, 1, 1, 1))
+			"reeds":
+				_blades(b, rng, 9, 2.4, 0.08, 0.18)
+				for n in 3:
+					var a := rng.randf() * TAU
+					var foot := Vector3(cos(a), 0, sin(a)) * 0.15
+					var top := foot + Vector3(0, rng.randf_range(2.0, 2.6), 0)
+					b.blade(foot, top, 0.04, Color(0.7, 0.7, 0.7, 1), Color(0.8, 0.8, 0.8, 1))
+					b.lump(top + Vector3(0, -0.2, 0), Vector3(0.09, 0.4, 0.09), rng, Color(0.36, 0.25, 0.15, 0.0), 0.05)
+			"outcrop":
+				# A slab of rock jutting from a cliff: wide, flat-topped and jagged.
+				b.lump(Vector3(0, 0, 0), Vector3(1.0, 0.45, 0.7), rng, Color(1, 1, 1, 1), 0.3)
+				b.lump(Vector3(0.3, -0.18, 0.1), Vector3(0.55, 0.35, 0.5), rng, Color(0.88, 0.88, 0.88, 1), 0.3)
 			"box":
 				b.cuboid(Vector3(-0.5, -0.5, -0.5), Vector3(0.5, 0.5, 0.5), Color(1, 1, 1, 1))
 			"barrel":

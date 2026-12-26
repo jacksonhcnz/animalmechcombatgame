@@ -131,6 +131,16 @@ func _shoot_map(world: Node3D, map_id: String, only: PackedStringArray) -> void:
 		if toward.length() < 1.0:
 			toward = Vector3(0, 0, -1)
 		views["spawn_" + zone] = [at, at + toward.normalized() * 60.0 + Vector3(0, -4.0, 0)]
+	var rivers: Array = map_def.get("rivers", [])
+	if not rivers.is_empty():
+		var line: Array = rivers[0]["points"]
+		var a := Vector3(float(line[0][0]), 0.0, float(line[0][1]))
+		var b := Vector3(float(line[1][0]), 0.0, float(line[1][1]))
+		var mid := a.lerp(b, 0.5)
+		var side := (b - a).normalized().cross(Vector3.UP) * (float(rivers[0]["width"]) * 0.5 + 10.0)
+		var eye := mid + side
+		eye.y = _ground(grid, eye, 0.0) + 4.0
+		views["river"] = [eye, mid + (b - a).normalized() * 30.0 + Vector3(0, eye.y - 6.0, 0)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	for k in 4:
